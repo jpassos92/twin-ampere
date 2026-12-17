@@ -1,0 +1,14 @@
+Here is a summary of the command-line options for `llama.cpp` (and related backends), grouped by function:
+
+*   **General Info & Debugging**: Use `-h` or `--version` for help and build info, `--list-devices` to view hardware, and `--completion-bash` for shell auto-completion.
+*   **CPU Configuration**: Manage execution resources using `-t` (threads), `-C` (CPU mask), and `--prio` (process priority), with specific batch-processing variants available via the `*-batch` suffixes.
+*   **Model Generation**: Control output length and context window size with `-c` (ctx-size) and `-n` (predict), and adjust performance with `-fa` (Flash Attention) and `--ub-auto` (dynamic buffer sizing).
+*   **Memory & Loading**: Determine how the model is stored using `-lm` (load mode: mmap, mlock, etc.) and `-ot` (override tensor buffer), alongside NUMA optimizations via `--numa`.
+*   **KV Cache Precision**: fine-tune the numerical precision of Key/Value caches using `-ctk` and `-ctv` (supporting formats like f16, q8_0, turbo) to balance memory usage and quality.
+*   **SJ-KVaRN (Advanced Cache)**: Utilize specialized cache compression options like `--sjkvarn-transform`, `--sjkvarn-tail`, and `--sjkvarn-sink` for high-efficiency long-context management.
+*   **RoPE Scaling**: Expand context windows using frequency scaling methods (`--rope-scaling`) and parameters like `--rope-freq-base` or YaRN-specific factors.
+*   **Device Offloading**: Assign specific hardware to the model via `-dev` (comma-separated device list) or `-ot` to dictate which tensors go to VRAM vs. system RAM.
+*   **MoE Placement**: Control where Mixture of Experts (MoE) weights reside using `-cmoe` (force CPU), `-ncmoe` (specific layer count), or `--moe-prefetch`.
+*   **MoE Caching & Optimization**: Manage GPU caching of CPU-resident experts with `--moe-cache` (modes: auto, soft, budget) and `--moe-cache-mib`.
+*   **MoE Skipping (Lossy)**: Improve speed by skipping low-importance experts using `--moe-skip-budget` or `--moe-skip-rank-floor` (note: this may alter output).
+*   **MoE CPU Computation**: Offload specific expert computations to the CPU to avoid PCIe bottlenecks using `--moe-cpu-split` or `--moe-cpu-share`.

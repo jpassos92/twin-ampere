@@ -137,6 +137,15 @@ tokens-per-character ratio measured once with the server's `/tokenize` endpoint
   the right pairs, so it checks that the whole window is really used. Run at 120K, 250K, 450K and
   490K tokens on one GPU, and as two 450K requests at the same time on two GPUs.
 
+### Image tasks (group K)
+
+`bench/vision.py` draws five images with matplotlib from fixed values, so no picture is downloaded
+and the answer is known: two coloured shapes with a large label, a labelled bar chart, a receipt,
+seven green dots among four orange ones, and a small table. Each is sent as a base64 PNG in an
+OpenAI-style `image_url` message part, 3 repetitions, one at a time, after the text suite. Regular
+expressions check the colours and shapes, the tallest bar and its value, the three items and the
+total, the count, and the table cell.
+
 ## 5. Answer checks
 
 `bench/checks.py`. The checks catch a broken feature, not subtle quality differences: code that

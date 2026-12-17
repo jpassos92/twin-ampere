@@ -1,0 +1,258 @@
+```python
+"""
+Thread-safe LRU Cache with per-entry TTL.
+
+Provides an LRU (Least Recently Used) cache where each entry expires
+after a configurable per-entry TTL (time-to-live) in seconds.
+
+Usage:
+    cache = LRUCache(maxsize=128, default_ttl=60.0)
+    cache.set("key", "value")
+    cache.set("key2", "value2", ttl=30.0)
+    value = cache.get("key")
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from typing import Any, Optional, Hashable, Generic, TypeVar
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+class LRUCache(Generic[K, V]):
+    """Thread-safe LRU cache with per-entry TTL support.
+
+    Args:
+        maxsize: Maximum number of entries in the cache.
+        default_ttl: Default time-to-live (in seconds) for entries.
+            If None, entries do not expire.
+    """
+
+    def __init__(self, maxsize: int = 128, default_ttl: Optional[float] = None) -> None:
+        """Initialize the LRU cache.
+
+        Args:
+            maxsize: Maximum number of entries. Must be >= 1.
+            default_ttl: Default TTL in seconds. None means no expiration.
+
+        Raises:
+            ValueError: If maxsize < 1.
+        """
+        if maxsize < 1:
+            raise ValueError("maxsize must be >= 1")
+
+        self._maxsize: int = maxsize
+        self._default_ttl: Optional[float] = default_ttl
+        self._cache: OrderedDict[K, tuple[V, Optional[float]]] = OrderedDict()
+        self._lock: threading.Lock = threading.Lock()
+
+    @property
+    def maxsize(self) -> int:
+        """Return the maximum cache size."""
+        return self._maxsize
+
+    @property
+    def default_ttl(self) -> Optional[float]:
+        """Return the default TTL in seconds."""
+        return self._default_ttl
+
+    def __len__(self) -> int:
+        """Return the number of live entries in the cache."""
+        with self._lock:
+            self._evict_expired()
+            return len(self._cache)
+
+    def __contains__(self, key: K) -> bool:
+        """Check if a key exists and is not expired."""
+        with self._lock:
+            return self._get_internal(key) is not _SENTINEL
+
+    def get(self, key: K, default: Optional[V] = None) -> Optional[V]:
+        """Retrieve a value from the cache.
+
+        Moves the entry to the end (most recently used) if found.
+        Returns None (or default) if key is missing or expired.
+
+        Args:
+            key: The cache key.
+            default: Value to return if key is not found.
+
+        Returns:
+            The cached value or default.
+        """
+        with self._lock:
+            value = self._get_internal(key)
+            if value is _SENTINEL:
+                return default
+            return value  # type: ignore[return-value]
+
+    def set(self, key: K, value: V, ttl: Optional[float] = None) -> None:
+        """Insert or update a cache entry.
+
+        Args:
+            key: The cache key.
+            value: The value to store.
+            ttl: Per-entry TTL in seconds. If None, uses default_ttl.
+        """
+        with self._lock:
+            if key in self._cache:
+                # Update existing entry
+                del self._cache[key]
+            elif len(self._cache) >= self._maxsize:
+                # Evict least recently used
+                self._cache.popitem(last=False)
+            self._cache[key] = (value, ttl if ttl is not None else self._default_ttl)
+
+    def delete(self, key: K) -> bool:
+        """Remove a key from the cache.
+
+        Args:
+            key: The cache key to remove.
+
+        Returns:
+            True if the key was removed, False if it wasn't present.
+        """
+        with self._lock:
+            if key in self._cache:
+                del self._cache[key]
+                return True
+            return False
+
+    def clear(self) -> None:
+        """Remove all entries from the cache."""
+        with self._lock:
+            self._cache.clear()
+
+    def expire_key(self, key: K) -> None:
+        """Force-expire a specific key.
+
+        Args:
+            key: The cache key to expire.
+        """
+        self.delete(key)
+
+    def keys(self) -> list[K]:
+        """Return a list of live keys, ordered from least to most recently used.
+
+        Returns:
+            List of non-expired keys.
+        """
+        with self._lock:
+            self._evict_expired()
+            return list(self._cache.keys())
+
+    def items(self) -> list[tuple[K, V]]:
+        """Return a list of (key, value) pairs for live entries.
+
+        Returns:
+            List of (key, value) tuples ordered from LRU to MRU.
+        """
+        with self._lock:
+            self._evict_expired()
+            return [(k, v) for k, (v, _) in self._cache.items()]
+
+    def _get_internal(self, key: K) -> Any:
+        """Internal get with lock held. Returns _SENTINEL if not found/expired."""
+        if key not in self._cache:
+            return _SENTINEL
+
+        value, expiry = self._cache[key]
+
+        if expiry is not None and time.monotonic() >= expiry:
+            # Entry has expired
+            del self._cache[key]
+            return _SENTINEL
+
+        # Move to end (most recently used)
+        self._cache.move_to_end(key)
+        return value
+
+    def _evict_expired(self) -> None:
+        """Remove all expired entries. Must be called with lock held."""
+        now = time.monotonic()
+        expired_keys = [
+            key for key, (_, expiry) in self._cache.items()
+            if expiry is not None and now >= expiry
+        ]
+        for key in expired_keys:
+            del self._cache[key]
+
+
+class _SentinelType:
+    """Sentinel object to distinguish missing keys from None values."""
+
+    _instance: Optional[_SentinelType] = None
+
+    def __new__(cls) -> _SentinelType:
+        if cls._instance is None:
+            cls._instance = super().__new__(cls)
+        return cls._instance
+
+    def __repr__(self) -> str:
+        return "<SENTINEL>"
+
+
+_SENTINEL = _SentinelType()
+
+
+# ---------------------------------------------------------------------------
+# Pytest Test Suite
+# ---------------------------------------------------------------------------
+
+import pytest
+import threading
+import time
+from unittest.mock import patch
+
+
+class TestLRUCacheBasicOperations:
+    """Basic cache operations: get, set, delete, clear."""
+
+    def test_set_and_get(self) -> None:
+        cache = LRUCache[str, int](maxsize=10, default_ttl=60.0)
+        cache.set("a", 1)
+        assert cache.get("a") == 1
+
+    def test_get_missing_key_returns_default(self) -> None:
+        cache = LRUCache[str, int](maxsize=10, default_ttl=60.0)
+        assert cache.get("missing") is None
+        assert cache.get("missing", 42) == 42
+
+    def test_set_overwrites_existing_key(self) -> None:
+        cache = LRUCache[str, int](maxsize=10, default_ttl=60.0)
+        cache.set("a", 1)
+        cache.set("a", 2)
+        assert cache.get("a") == 2
+        assert len(cache) == 1
+
+    def test_delete_existing_key(self) -> None:
+        cache = LRUCache[str, int](maxsize=10, default_ttl=60.0)
+        cache.set("a", 1)
+        assert cache.delete("a") is True
+        assert cache.get("a") is None
+
+    def test_delete_nonexistent_key(self) -> None:
+        cache = LRUCache[str, int](maxsize=10, default_ttl=60.0)
+        assert cache.delete("nope") is False
+
+    def test_clear(self) -> None:
+        cache = LRUCache[str, int](maxsize=10, default_ttl=60.0)
+        cache.set("a", 1)
+        cache.set("b", 2)
+        cache.clear()
+        assert len(cache) == 0
+        assert cache.get("a") is None
+
+    def test_len(self) -> None:
+        cache = LRUCache[str, int](maxsize=10, default_ttl=60.0)
+        assert len(cache) == 0
+        cache.set("a", 1)
+        cache.set("b", 2)
+        assert len(cache) == 2
+
+
+class TestLRUC

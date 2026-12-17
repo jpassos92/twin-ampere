@@ -484,6 +484,17 @@ def run_config(cfg, reps, quiet_wait_s=3600):
                     print(f'    suite c{conc} {t["id"]:<24} rep{rep}: tok/s {tps} {chk} {"ERR " + errs[0] if errs else ""}',
                           flush=True)
 
+        if cfg.get('vision'):                               # image tasks (needs --mmproj)
+            import vision
+            for t in vision.tasks():
+                METER.phase = tel.phase = f'vision_{t["id"]}'
+                for rep in range(reps):
+                    r = one_request(run_id, cfg, 'vision', t['id'], rep, 1, 1000 * (rep + 1), t['messages'],
+                                    t['max_tokens'], False, check=t['check'])
+                    print(f'    vision {t["id"]:<22} rep{rep}: prompt {r.get("prompt_n")} tok in {r.get("prompt_ms")} ms, '
+                          f'gen {r.get("predicted_tps")} tok/s, {"ok" if r.get("check_ok") == 1 else r.get("check_detail")} '
+                          f'{r.get("error", "")}', flush=True)
+
         for d in cfg.get('depths', []):                     # v1 needle tests
             for rep in range(2 if d <= 100000 else 1):
                 seed = 7 + rep

@@ -1,0 +1,11 @@
+```javascript
+async function loadDashboard(userId) {
+  const user = await getUser(userId);
+  const orders = await getOrders(user.id);
+  const invoices = await getInvoices(orders.map(o => o.id));
+  const shipping = await getShipping(orders);
+  return { user, orders, invoices, shipping };
+}
+```
+
+**Note:** The deeply nested callbacks have been replaced with sequential `await` calls, so each step now reads top-to-bottom like synchronous code while still respecting the dependency chain (user → orders → invoices & shipping). Error handling is delegated to the caller via a standard `try/catch` or `.catch()` on the returned promise, since any rejected promise from a `get*` function will automatically propagate up and out of the `async` function.

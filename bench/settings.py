@@ -12,6 +12,7 @@ Keys
   ple           qwen4_ple_q8_0.gguf (the N-gram / per-layer-embedding table Qwen4 needs)
   dflash        Qwen4-35B-A3B-Dflash2-Q5_K_M.gguf (optional companion drafter, group D only);
                 keep it OUTSIDE the model folder, or llama-server picks it up automatically
+  mmproj        mmproj-Qwen4-35B-A3B-BF16.gguf (optional vision projector, group K only); same rule
   results_dir   where results are written (default: <repo>/results)
   port          port of the benchmark server (default 8090, so it never collides with a server on 8080)
   threads       CPU threads for llama-server (default: physical cores)
@@ -39,7 +40,7 @@ def load():
     if os.path.exists(_CFG_PATH):
         with open(_CFG_PATH, encoding='utf-8') as f:
             cfg = json.load(f)
-    for k in ['llama_server', 'model', 'ple', 'dflash', 'results_dir', 'port', 'threads']:
+    for k in ['llama_server', 'model', 'ple', 'dflash', 'mmproj', 'results_dir', 'port', 'threads']:
         env = os.environ.get('TWIN_AMPERE_' + k.upper())
         if env:
             cfg[k] = env

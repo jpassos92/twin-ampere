@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Downloads the exact llamAmpere release and model files used in this study, checks their SHA-256
   hashes, and writes config.json at the repository root.
@@ -9,6 +9,7 @@
     Qwen4-35B-A3B-ATX-24GB-4.6bpw.gguf                      20.5 GB  huggingface.co/jakeatx
     qwen4_ple_q8_0.gguf                                     21.8 GB  huggingface.co/jakeatx (required PLE table)
     Qwen4-35B-A3B-Dflash2-Q5_K_M.gguf                       0.35 GB  optional, only for configs D1/D2
+    mmproj-Qwen4-35B-A3B-BF16.gguf                          0.90 GB  optional vision projector (-WithVision)
 
   Downloads resume if interrupted (curl -C -). A file already present with the right hash is not
   downloaded again. The DFlash 2 drafter is saved in a separate 'companions' folder: llama-server
@@ -19,12 +20,14 @@
 .EXAMPLE
   .\scripts\Get-Models.ps1 -Dest D:\llm                # download everything into D:\llm
   .\scripts\Get-Models.ps1 -Dest D:\llm -SkipDFlash    # without the optional drafter
+  .\scripts\Get-Models.ps1 -Dest D:\llm -WithVision    # also the vision projector (Start-Server -Vision)
   .\scripts\Get-Models.ps1 -Dest D:\llm -VerifyOnly    # only check hashes and write config.json
 #>
 param(
     # Where models and the server go (about 45 GB free space needed).
     [string]$Dest = (Join-Path (Split-Path $PSScriptRoot -Parent) 'external'),
     [switch]$SkipDFlash,
+    [switch]$WithVision,
     [switch]$VerifyOnly
 )
 $ErrorActionPreference = 'Stop'
@@ -46,6 +49,11 @@ if (-not $SkipDFlash) {
     $Files += @{ Name = 'Qwen4-35B-A3B-Dflash2-Q5_K_M.gguf'; Dir = 'companions'
                  Url  = 'https://huggingface.co/jakeatx/Qwen4-35B-A3B-ATX-Companions-GGUF/resolve/main/Qwen4-35B-A3B-Dflash2-Q5_K_M.gguf'
                  Size = 346120864; Sha = 'bbdcdd62218482022d58815521accdf676bd1126cc529b0fd67f78f5e63862d3' }
+}
+if ($WithVision) {
+    $Files += @{ Name = 'mmproj-Qwen4-35B-A3B-BF16.gguf'; Dir = 'companions'
+                 Url  = 'https://huggingface.co/jakeatx/Qwen4-35B-A3B-ATX-Companions-GGUF/resolve/main/mmproj-Qwen4-35B-A3B-BF16.gguf'
+                 Size = 902822368; Sha = '1beaf1fe78ba5a6adfbcf3dd58e40997562f015bb1c126253d55fd11f4d186ab' }
 }
 
 function Test-FileHash($path, $sha, $size) {
@@ -86,6 +94,7 @@ $config = [ordered]@{
     model        = $paths['Qwen4-35B-A3B-ATX-24GB-4.6bpw.gguf']
     ple          = $paths['qwen4_ple_q8_0.gguf']
     dflash       = $(if ($SkipDFlash) { '' } else { $paths['Qwen4-35B-A3B-Dflash2-Q5_K_M.gguf'] })
+    mmproj       = $(if ($WithVision) { $paths['mmproj-Qwen4-35B-A3B-BF16.gguf'] } else { '' })
     results_dir  = 'results'
     port         = 8090
 }

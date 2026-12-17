@@ -30,6 +30,7 @@ GROUPS = {
     'H': '50K context for small tasks',
     'I': 'Parameter tuning at 50K',
     'J': 'Low CPU impact (keep the PC usable while serving)',
+    'K': 'Vision projector (image input)',
 }
 
 
@@ -252,4 +253,18 @@ def configs(cfg):
     j('J9_dual_reference', 'reference: launcher Dual 2 x 150K at 2 users', base=dual150, suite_conc=[2])
     j('J10_dual_eco_low', 'Dual 2 x 150K, 2 threads per copy, no busy polling, low priority',
       ['-t', '2', '--poll', '0', '--prio', '-1'], base=dual150, suite_conc=[2])
+
+    # ---- K: the vision projector (mmproj, 0.9 GB BF16). Does loading it cost text speed or context,
+    #         and does it work with the launcher's drafting settings? 5 generated images with known
+    #         answers (bench/vision.py) plus suite v2. Compare K1 with G7, K2 with G2.
+    mmproj = cfg.get('mmproj') or ''
+    cd = ['--spec-type', 'draft-mtp-adaptive', '--spec-depth-policy', 'cdepth']
+    add('K1_single_150k_cdepth_vision', 'K', 'Single 150K + cdepth + vision projector, suite v2 + image tasks',
+        one150 + tuned + cd + ['--mmproj', mmproj], suite='v2', vision=True)
+    add('K2_dual_150k_cdepth_vision', 'K', 'Dual 2 x 150K + cdepth + vision projector, suite v2 at 2 users + image tasks',
+        ['-c', '0', '-np', '2', '--slot-ctx', '153600,153600', '--replicas', '2'] + tuned + cd + ['--mmproj', mmproj],
+        suite='v2', suite_conc=[2], vision=True, long=[dict(kind='ledger', tokens=140000, conc=2)])
+    add('K3_dual_150k_cdepth', 'K', 'Dual 2 x 150K + cdepth, no vision (reference for K2)',
+        ['-c', '0', '-np', '2', '--slot-ctx', '153600,153600', '--replicas', '2'] + tuned + cd,
+        suite='v2', suite_conc=[2], long=[dict(kind='ledger', tokens=140000, conc=2)])
     return C

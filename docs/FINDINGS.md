@@ -344,7 +344,35 @@ The lag felt while the server works comes from elsewhere:
 * **Other programs.** A video-rendering job on the same machine slowed the benchmark by up to 50 %
   while it ran (section 5); the reverse holds too.
 
-## 11. Power and efficiency
+## 11. Image input (group K)
+
+The model can read images with its vision projector, a separate 0.9 GB file
+(`mmproj-Qwen4-35B-A3B-BF16.gguf`, `scripts/Get-Models.ps1 -WithVision`, launcher `-Vision`). Group K
+loads it next to the `cdepth` settings and runs suite v2 plus five generated images with known
+answers (`bench/vision.py`: shapes and a label, a bar chart, a receipt, counting dots, a table
+lookup), 3 repetitions each.
+
+| Config | Users at once | Per request tok/s | Total tok/s | Text checks | Image checks |
+|---|---|---|---|---|---|
+| G7 Single 150K + cdepth, no vision | 1 | 237.4 | | 65/69 | |
+| K1 Single 150K + cdepth + vision | 1 | 246.3 | | 65/69 | 15/15 |
+| K3 Dual 2 x 150K + cdepth, no vision | 2 | 229.2 | 458 | 133/138 | |
+| K2 Dual 2 x 150K + cdepth + vision | 2 | 241.2 | 482 | 133/138 | 15/15 |
+
+Loading the projector costs nothing on text: the differences are within noise, and two
+140K-token ledger requests at once still fit and got 10/10 totals right with it loaded. The build
+keeps the projector out of VRAM between images (`--mmproj-dynamic`, on by default, log:
+"0 MiB idle vision VRAM on text turns") and borrows about 1.1 GB only while it encodes an image.
+The price is latency: each image is about 340 prompt tokens and takes 1.3 to 1.9 s to read, of which
+about 0.9 s is moving the projector onto the GPU. `--no-mmproj-dynamic` would keep it resident and
+save that time at the cost of about 1.1 GB per card; it was not measured.
+
+The image checks are strict on content but not on form: two answers first counted as wrong read
+the label correctly as "twin, then the number 42" and "TWIN42"; the check was loosened and the saved
+answers scored again. With that, all 30 image answers were right in both modes, and five more sent
+to the launcher's server afterwards were right as well.
+
+## 12. Power and efficiency
 
 ![Efficiency](../results/report/07_efficiency.png)
 
@@ -364,5 +392,6 @@ while output nearly doubles. Splitting one user over both cards is the least eff
 | Long documents | `.\Start-Server.ps1 -Context 320k -Mode Single` or `-Context 500k -Mode Dual` |
 | More than two clients that must not wait | `.\Start-Server.ps1 -Context 150k -Mode Quad` |
 | Coding, agents, tool calls, JSON | add `-DraftPolicy cdepth` (about +10 %) |
+| Requests with images | add `-Vision` (no cost on text, about 1.5 s per image) |
 | Keep working on the machine (one user) | `.\Start-Server.ps1 -Context 150k -Gpu 1 -Background` |
 | Many short prompts, prompt reading matters | `.\Start-Server.ps1 -Context 50k -Mode Dual` (prompts up to 50K tokens) |

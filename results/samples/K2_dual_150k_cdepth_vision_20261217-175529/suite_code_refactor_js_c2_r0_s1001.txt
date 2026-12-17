@@ -1,0 +1,15 @@
+```javascript
+async function loadDashboard(userId) {
+  try {
+    const user = await getUser(userId);
+    const orders = await getOrders(user.id);
+    const invoices = await getInvoices(orders.map(o => o.id));
+    const shipping = await getShipping(orders);
+    return { user, orders, invoices, shipping };
+  } catch (err) {
+    throw err;
+  }
+}
+```
+
+**What changed:** The four levels of nested callbacks were flattened into a single sequential `try`/`catch` block using `await`, so each promise-returning call runs in order and any rejection is caught by one central handler. The `done(err, result)` pattern was replaced by `return` for success and `throw` for failure, pushing error handling to the caller.

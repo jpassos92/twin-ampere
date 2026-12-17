@@ -31,6 +31,7 @@
     -DraftPolicy cdepth      about +10% for code, tool calls and JSON; slower on free prose
     -Gpu 0|1                 Single mode on one chosen card; the other card (and its monitor) stays idle
     -Background              2 threads, no busy polling, below-normal priority (-1% output)
+    -Vision                  load the vision projector: requests may include images
 
   Paths (llama-server.exe, model, PLE table) come from config.json at the repository root.
   Create it with scripts\Get-Models.ps1, or copy config.example.json and edit it.
@@ -93,6 +94,10 @@ param(
     # same speed (config F23).
     [ValidateRange(-1, 1)]
     [int]$Gpu = -1,
+
+    # Load the vision projector (mmproj, 0.9 GB, path "mmproj" in config.json) so requests can
+    # include images. Costs about 0.9 GB of VRAM per model copy (group K of the study).
+    [switch]$Vision,
 
     # Open the web UI in the browser once the server is up.
     [switch]$OpenBrowser,
@@ -254,6 +259,15 @@ if ($Spec -eq 'off') {
         $a.AddRange([string[]]@('--spec-type', 'draft-mtp-adaptive', '--spec-depth-policy', 'cdepth'))
     }
 }
+if ($Vision) {
+    $mm = $cfg.mmproj
+    if (-not $mm -or -not (Test-Path $mm)) {
+        throw "Vision projector not found: '$mm'. Run scripts\Get-Models.ps1 -WithVision, or set ""mmproj"" in config.json."
+    }
+    $a.AddRange([string[]]@('--mmproj', $mm))
+} else {
+    $a.Add('--no-mmproj')                  # never fetch or auto-load a projector unasked
+}
 if ($DraftMax -gt 0) { $a.AddRange([string[]]@('--spec-draft-n-max', "$DraftMax")) }
 if ($ApiKey)         { $a.AddRange([string[]]@('--api-key', $ApiKey)) }
 foreach ($x in $Extra) { $a.Add($x) }
@@ -283,6 +297,7 @@ if ($PleOnDisk) {
 Write-Host ''
 Write-Host ("  Context : {0}  ({1})" -f $Context, $preset.Note)
 Write-Host ("  Mode    : {0}  -> {1}" -f $Mode, $slotInfo)
+if ($Vision) { Write-Host ("  Vision  : on ({0})" -f (Split-Path $cfg.mmproj -Leaf)) }
 if ($Gpu -ge 0) { Write-Host ("  GPU     : {0} only (CUDA_VISIBLE_DEVICES={0})" -f $Gpu) }
 if ($Background) { Write-Host '  CPU     : background (2 threads per copy, no busy polling, below-normal priority)' }
 $pleWhere = 'RAM-resident'

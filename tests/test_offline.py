@@ -127,6 +127,23 @@ def test_needle():
     assert all(f'secret code for {c} is {k}' in p for c, k in codes.items())
 
 
+def test_vision_tasks():
+    import vision
+    good = {'vision_shapes_text': 'A red circle and a blue square, with the text "TWIN 42".',
+            'vision_bar_chart': 'South = 31',
+            'vision_receipt_ocr': 'Espresso 3.40, Almond croissant 4.15, Orange juice 2.95. Total: 10.50',
+            'vision_count_dots': '7', 'vision_table_lookup': '38'}
+    bad = {'vision_shapes_text': 'A green triangle.', 'vision_bar_chart': 'East = 22',
+           'vision_receipt_ocr': 'Total 10.05', 'vision_count_dots': '11', 'vision_table_lookup': '45'}
+    ts = vision.tasks()
+    assert len(ts) == 5
+    for t in ts:
+        url = t['messages'][0]['content'][0]['image_url']['url']
+        assert url.startswith('data:image/png;base64,') and len(url) > 5000
+        assert checks.run_check(t['check'], good[t['id']], {}, None)[0] is True, t['id']
+        assert checks.run_check(t['check'], bad[t['id']], {}, None)[0] is False, t['id']
+
+
 if __name__ == '__main__':
     for name, fn in list(globals().items()):
         if name.startswith('test_'):

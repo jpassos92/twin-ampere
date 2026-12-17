@@ -44,6 +44,7 @@ about 2 % are noise. Full tables: [FINDINGS.md](FINDINGS.md).
 | CUDA kernels | `GGML_CUDA_AI4_ID_TOKEN_FIRST=1` | F12 | -0.6 % |
 | | `GGML_CUDA_Q4_QKNR_QWHT=1` | F22 | -0.4 % |
 | PLE table | `LLAMA_PLE_RESIDENT` 0 / 1 | A2, A1 | same once cached; 1 in the launcher |
+| Vision | `--mmproj` (dynamic projector, the default) | K1, K2 | no effect on text speed; images 15/15 right; ~1.5 s per image |
 | CPU | `-t` 1 / 2 / 4 / 8 / 16 | J7, J5, J4, J0, A9 | within noise; ~1 core used whatever the count |
 | | `--poll` 0 / 50 / 100 | F18, J2, A1, A11 | within noise |
 | | `--prio` -1 / 0 / 2 / 3 | J6, J1, F0, F17 | within noise |
@@ -57,7 +58,7 @@ about 2 % are noise. Full tables: [FINDINGS.md](FINDINGS.md).
 | `--preset` (`16qwen4`, `12qwen4`, `10qwen4`, `8qwen4`, `*dense`, `*ink`), `--card-drafter` | Card profiles for 8 to 16 GB GPUs or other models. The Qwen4 presets exist only for smaller cards; on a 24 GB card the defaults already place everything on the GPU. |
 | `--spec-type draft-eagle3`, `draft-dspark`, `--spec-dspark-window*`, `--spec-copy-first`, `--spec-copy-json`, `--dflash-defer-injection` | Need an EAGLE3 or DSpark drafter, or a DFlash/DSpark drafter for copy-first. None exists for Qwen4 except DFlash 2 (tested in group D). |
 | `--spec-draft-*` CPU, thread, priority, device and `-ngld` options, `-cd`, `-ubd`, `-ctkd`, `-ctvd`, `--spec-draft-sjkvarn` | Settings of a separate draft model. The MTP drafter is part of the main model and inherits its settings automatically (log: "inherit the trunk's SJ-KVaRN body"). |
-| `-mm`, `--mmproj-*`, `--image-*`, `--video-*`, `--mtmd-batch-max-tokens` | Vision input. The study is text only; the vision projector was not loaded. |
+| `--mmproj-host-weights`, `--mmproj-vram-swap`, `--no-mmproj-offload`, `--image-*`, `--video-*`, `--mtmd-batch-max-tokens` | Vision tuning. Only `--mmproj` with its defaults was measured (group K, below); these change image handling, not text speed. |
 | `--rope-*`, `--yarn-*` | Context extension. 500K is within the model's trained window; no scaling needed. |
 | `--lora*`, `--control-vector*` | Adapters; none used. |
 | `--rpc`, `--numa` | Multi-machine and multi-socket CPU inference. |

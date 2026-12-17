@@ -15,7 +15,7 @@ on a pair of 24 GB RTX 3090 cards, and which settings matter. It contains:
   all written for this project and free of personal data;
 * a **monitor** (`monitor/`), a small FastAPI web page that shows a running server's queue, slots,
   speeds and GPUs;
-* the **raw results** of 92 server configurations and 4,680 measured requests, the plots, and a
+* the **raw results** of 95 server configurations and 5,059 measured requests, the plots, and a
   written analysis.
 
 Everything can be repeated on another machine: `scripts/Get-Models.ps1` downloads the exact files
@@ -60,6 +60,8 @@ about 10 % lower.
   (50K) context only speeds up prompt reading.
 * **The server needs about one CPU core per model copy.** Lag on the desktop while it works comes
   from the GPU that drives the monitor, not from the CPU.
+* **Images work at no cost to text:** with the 0.9 GB vision projector loaded, text speed is unchanged
+  and all 30 image answers were right; each image takes about 1.5 s to read.
 * **Accuracy does not fall with depth:** 7 to 10 of 10 ledger totals were right from 100K to
   490K tokens, 10/10 at 490K.
 
@@ -105,6 +107,7 @@ Or choose directly:
 .\Start-Server.ps1 -Context 150k -Mode Dual -ListenHost 0.0.0.0 -ApiKey change-me
 .\Start-Server.ps1 -Context 150k -Mode Dual -DraftPolicy cdepth   # coding / agents / JSON
 .\Start-Server.ps1 -Context 150k -Gpu 1 -Background               # keep working on the PC
+.\Start-Server.ps1 -Context 150k -Mode Dual -Vision               # accept images too
 ```
 
 | Mode | Users at once | How the GPUs are used | When to use |
@@ -125,6 +128,7 @@ Or choose directly:
 | `-DraftPolicy cdepth` | about +10 % on code, tool calls and JSON; up to 25 % slower on stories and e-mails |
 | `-Gpu 0` or `-Gpu 1` | Single mode on that card only; the other card and its monitor stay idle |
 | `-Background` | 2 CPU threads, no busy polling, below-normal priority; about -1 % output |
+| `-Vision` | load the vision projector so requests can include images (needs `Get-Models.ps1 -WithVision`); no cost on text, about 1.5 s per image |
 | `-Spec off`, `-DraftMax N`, `-PleOnDisk`, `-Headless` | see `Get-Help .\Start-Server.ps1 -Detailed` |
 
 The server speaks the OpenAI API at `http://127.0.0.1:8080/v1` and has a web chat at
@@ -182,7 +186,7 @@ What the script does, if you prefer to do it by hand:
 ```powershell
 conda env create -f environment.yml          # or: conda env update -n twin-ampere -f environment.yml --prune
 conda activate twin-ampere
-python -m pytest tests monitor\tests -q      # 40 offline tests, no GPU needed
+python -m pytest tests monitor\tests -q      # 41 offline tests, no GPU needed
 ```
 
 On Windows, run the environment's Python through `conda activate` or `conda run -n twin-ampere`;
@@ -191,7 +195,7 @@ calling `envs\twin-ampere\python.exe` directly skips the DLL search path and can
 ### 2. Models and server
 
 ```powershell
-.\scripts\Get-Models.ps1 -Dest D:\llm        # add -SkipDFlash to leave out the optional drafter (group D)
+.\scripts\Get-Models.ps1 -Dest D:\llm        # -SkipDFlash leaves out the drafter (group D), -WithVision adds the image projector
 ```
 
 It downloads the llamAmpere v0.9.0.5 release and the model files, verifies their SHA-256 hashes,
@@ -284,10 +288,11 @@ scripts/
   Quick-Bench.ps1           one-minute speed check of a running server
 bench/
   sweep.py                  the harness: start server, run tests, log, stop
-  configs.py                every configuration of the study (groups A to J)
+  configs.py                every configuration of the study (groups A to K)
   suites/suite_v1.py        7-task suite (groups A to F, J)
   suites/suite_v2.py        23-task shareable suite with checks (groups G to I)
   longctx.py                seeded long-context prompts (needle and ledger)
+  vision.py                 five generated images with known answers (group K)
   checks.py                 automatic answer checks
   queue_test.py             queue behaviour of a running server
   report.py                 plots, summary tables, JSON datasets
@@ -300,7 +305,7 @@ docs/
   METHODOLOGY.md            how everything was measured
   TUNING-COVERAGE.md        every llamAmpere option: tested, not applicable, or lossy
 results/
-  requests.csv              one row per request (5,112 rows, 4,680 without error)
+  requests.csv              one row per request (5,491 rows, 5,059 without error)
   runs.jsonl                one record per server run (arguments, load time, VRAM, CPU, preflight)
   telemetry/                nvidia-smi every 500 ms, and CPU use every second (*_cpu.csv), per run
   server_logs/              full server output of every run (local paths replaced)
