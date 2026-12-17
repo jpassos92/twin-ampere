@@ -1,0 +1,139 @@
+```python
+"""
+Thread-safe LRU cache with per-entry TTL support.
+
+Provides an LRUCache class that combines least-recently-used eviction
+with configurable per-entry time-to-live expiration.
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from typing import Generic, Hashable, Optional, Tuple, TypeVar
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+class CacheEntry(Generic[K, V]):
+    """Internal cache entry storing value and expiration metadata."""
+
+    __slots__ = ("value", "expires_at")
+
+    def __init__(self, value: V, expires_at: Optional[float]) -> None:
+        self.value = value
+        self.expires_at = expires_at
+
+    def is_expired(self, now: Optional[float] = None) -> bool:
+        """Return True if this entry has expired."""
+        if self.expires_at is None:
+            return False
+        current = now if now is not None else time.monotonic()
+        return current >= self.expires_at
+
+
+class LRUCache(Generic[K, V]):
+    """
+    Thread-safe LRU cache with per-entry TTL expiration.
+
+    Parameters
+    ----------
+    capacity : int
+        Maximum number of entries the cache can hold. Must be > 0.
+    default_ttl : float, optional
+        Default time-to-live in seconds for new entries. If None, entries
+        never expire unless overridden at insertion time.
+
+    Attributes
+    ----------
+    capacity : int
+        Maximum cache size.
+    default_ttl : float or None
+        Default TTL applied to entries that don't specify their own.
+
+    Raises
+    ------
+    ValueError
+        If capacity is not a positive integer.
+
+    Notes
+    -----
+    - All public methods are safe to call from multiple threads.
+    - TTL is measured from the moment of insertion/update using monotonic clock.
+    - Expired entries are lazily removed on access; call purge_expired() for eager cleanup.
+    - get() updates LRU ordering (counts as a use).
+    - peek() does NOT update LRU ordering.
+    """
+
+    def __init__(self, capacity: int, default_ttl: Optional[float] = None) -> None:
+        if not isinstance(capacity, int) or capacity <= 0:
+            raise ValueError("capacity must be a positive integer")
+        if default_ttl is not None and default_ttl <= 0:
+            raise ValueError("default_ttl must be a positive number or None")
+
+        self._capacity = capacity
+        self._default_ttl = default_ttl
+        self._store: OrderedDict[K, CacheEntry[K, V]] = OrderedDict()
+        self._lock = threading.RLock()
+        self._hits = 0
+        self._misses = 0
+        self._evictions = 0
+        self._expirations = 0
+
+    # -------------------------------------------------------------------------
+    # Properties
+    # -------------------------------------------------------------------------
+
+    @property
+    def capacity(self) -> int:
+        """Maximum number of entries the cache can hold."""
+        return self._capacity
+
+    @property
+    def default_ttl(self) -> Optional[float]:
+        """Default TTL in seconds for new entries, or None if no expiration."""
+        return self._default_ttl
+
+    @property
+    def size(self) -> int:
+        """Current number of entries (including potentially expired ones)."""
+        with self._lock:
+            return len(self._store)
+
+    @property
+    def stats(self) -> dict:
+        """Return cache statistics: hits, misses, evictions, expirations, size."""
+        with self._lock:
+            return {
+                "hits": self._hits,
+                "misses": self._misses,
+                "evictions": self._evictions,
+                "expirations": self._expirations,
+                "size": len(self._store),
+                "capacity": self._capacity,
+                "hit_rate": self._hits / (self._hits + self._misses)
+                if (self._hits + self._misses) > 0
+                else 0.0,
+            }
+
+    # -------------------------------------------------------------------------
+    # Core operations
+    # -------------------------------------------------------------------------
+
+    def get(self, key: K, default: Optional[V] = None) -> Optional[V]:
+        """
+        Retrieve the value for key, moving it to most-recently-used position.
+
+        Parameters
+        ----------
+        key : K
+            The cache key.
+        default : V, optional
+            Value to return if key is not found or expired.
+
+        Returns
+        -------
+        V or default
+            The cached value, or default if not found/exp

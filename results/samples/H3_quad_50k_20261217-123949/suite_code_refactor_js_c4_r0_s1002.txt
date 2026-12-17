@@ -1,0 +1,15 @@
+```javascript
+async function loadDashboard(userId, done) {
+  try {
+    const user = await getUser(userId);
+    const orders = await getOrders(user.id);
+    const invoices = await getInvoices(orders.map(o => o.id));
+    const shipping = await getShipping(orders);
+    done(null, { user, orders, invoices, shipping });
+  } catch (err) {
+    done(err);
+  }
+}
+```
+
+**What changed:** The deeply nested callback pyramid was flattened into a linear sequence of `await` calls, making the control flow read top-to-bottom like synchronous code. Error handling was consolidated into a single `try/catch` block instead of repeating the `if (err)` check at every level, though the `done` callback interface was preserved so existing callers are unaffected.

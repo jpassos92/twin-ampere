@@ -1,0 +1,21 @@
+## Bugs
+
+1. **Mutable default argument `seen=[]`** — the list persists across calls, which is almost certainly unintended; a mutable default should be avoided (use `None` and create a new list inside the function, or remove the parameter).
+2. **Infinite loop when the target is smaller than `sorted_items[0]`** — when `sorted_items[mid] > target`, `hi` is set to `mid - 1`, but when `sorted_items[mid] < target`, `lo` is set to `mid` instead of `mid + 1`, so `lo` never advances past a value equal to itself.
+
+## Corrected Function
+
+```python
+def find_index(sorted_items, target):
+    """Return the index of target in sorted_items, or -1."""
+    lo, hi = 0, len(sorted_items)
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if sorted_items[mid] == target:
+            return mid
+        if sorted_items[mid] < target:
+            lo = mid + 1
+        else:
+            hi = mid
+    return -1
+```

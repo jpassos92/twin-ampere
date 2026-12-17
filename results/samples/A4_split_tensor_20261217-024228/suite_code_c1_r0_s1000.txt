@@ -1,0 +1,134 @@
+```python
+"""
+Thread-safe LRU cache with per-entry TTL expiration.
+
+This module provides a production-quality LRU cache implementation that
+supports per-entry time-to-live (TTL) expiration, thread-safe operations,
+and optional maximum size constraints.
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from typing import Any, Callable, Generic, Hashable, Optional, TypeVar
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+@dataclass(frozen=True)
+class _CacheEntry(Generic[K, V]):
+    """Internal cache entry storing the value and its expiration time."""
+
+    key: K
+    value: V
+    expires_at: Optional[float] = None  # None means no expiration
+
+    def is_expired(self, now: float) -> bool:
+        """Return True if this entry has expired at the given time."""
+        if self.expires_at is None:
+            return False
+        return now >= self.expires_at
+
+
+@dataclass
+class CacheStats:
+    """Statistics about cache usage."""
+
+    hits: int = 0
+    misses: int = 0
+    evictions: int = 0
+    expirations: int = 0
+    sets: int = 0
+
+    @property
+    def total_lookups(self) -> int:
+        """Total number of cache lookups."""
+        return self.hits + self.misses
+
+    @property
+    def hit_rate(self) -> float:
+        """Cache hit rate as a float between 0 and 1."""
+        if self.total_lookups == 0:
+            return 0.0
+        return self.hits / self.total_lookups
+
+
+class LRUCache(Generic[K, V]):
+    """
+    Thread-safe LRU cache with per-entry TTL expiration.
+
+    This cache evicts the least recently used entries when the maximum
+    capacity is exceeded. Each entry can have an individual TTL; once
+    expired, the entry is treated as a miss and lazily removed.
+
+    Args:
+        max_size: Maximum number of entries to store. Must be > 0.
+        default_ttl: Default time-to-live in seconds for new entries.
+                     If None, entries do not expire by default.
+        on_evict: Optional callback invoked with (key, value, reason) when
+                  an entry is evicted. Reason is 'lru' or 'expired'.
+
+    Raises:
+        ValueError: If max_size is not positive.
+
+    Example:
+        >>> cache = LRUCache[str, int](max_size=128, default_ttl=60.0)
+        >>> cache.put("answer", 42)
+        >>> cache.get("answer")
+        42
+        >>> cache.get("missing") is None
+        True
+    """
+
+    def __init__(
+        self,
+        max_size: int = 128,
+        default_ttl: Optional[float] = None,
+        on_evict: Optional[Callable[[K, V, str], None]] = None,
+    ) -> None:
+        if max_size <= 0:
+            raise ValueError(f"max_size must be positive, got {max_size}")
+        if default_ttl is not None and default_ttl <= 0:
+            raise ValueError(f"default_ttl must be positive or None, got {default_ttl}")
+
+        self._max_size = max_size
+        self._default_ttl = default_ttl
+        self._on_evict = on_evict
+        self._store: OrderedDict[K, _CacheEntry[K, V]] = OrderedDict()
+        self._lock = threading.RLock()
+        self._stats = CacheStats()
+
+    # ------------------------------------------------------------------
+    # Public API
+    # ------------------------------------------------------------------
+
+    def get(self, key: K, default: Optional[V] = None) -> Optional[V]:
+        """
+        Retrieve the value associated with *key*.
+
+        Moves the entry to the end (most recently used) if found.
+        Returns *default* if the key is missing or expired.
+
+        Args:
+            key: The cache key.
+            default: Value to return on cache miss.
+
+        Returns:
+            The cached value, or *default*.
+        """
+        now = time.monotonic()
+        with self._lock:
+            entry = self._store.get(key)
+            if entry is None:
+                self._stats.misses += 1
+                return default
+
+            if entry.is_expired(now):
+                del self._store[key]
+                self._stats.misses += 1
+                self._stats.expirations += 1
+                if self._on_evict is not

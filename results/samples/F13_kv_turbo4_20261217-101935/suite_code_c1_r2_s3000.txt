@@ -1,0 +1,132 @@
+```python
+"""
+ttl_lru_cache.py — Thread-safe LRU cache with per-entry TTL expiration.
+
+Provides TTLCache, a thread-safe dictionary-like object that combines
+Least-Recently-Used eviction with configurable per-entry and global TTL.
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from typing import (
+    Any,
+    Callable,
+    Generic,
+    Hashable,
+    Iterator,
+    MutableMapping,
+    Optional,
+    TypeVar,
+)
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+class CacheMiss(Exception):
+    """Raised when a cache entry is not found or has expired."""
+
+
+class TTLCache(MutableMapping[K, V], Generic[K, V]):
+    """
+    A thread-safe LRU cache with per-entry Time-To-Live (TTL) expiration.
+
+    Parameters
+    ----------
+    maxsize : int
+        Maximum number of entries to store. When exceeded, the least-recently-used
+        entry is evicted. Must be > 0.
+    ttl : float
+        Default time-to-live in seconds for each entry. Must be > 0.
+    get_ttl : callable, optional
+        A callable that accepts a key and returns a float TTL in seconds for that
+        specific entry. If provided, overrides the default ``ttl``.
+    timer : callable
+        A function returning the current time (monotonic). Defaults to ``time.monotonic``.
+        Useful for testing with mock clocks.
+
+    Notes
+    -----
+    - Thread-safety is ensured via a reentrant lock around all public operations.
+    - Entries that have exceeded their TTL are lazily evicted on access.
+    - ``__len__`` and ``__contains__`` account for expired entries.
+    """
+
+    def __init__(
+        self,
+        maxsize: int = 128,
+        ttl: float = 60.0,
+        get_ttl: Optional[Callable[[K], float]] = None,
+        timer: Callable[[], float] = time.monotonic,
+    ) -> None:
+        if maxsize <= 0:
+            raise ValueError(f"maxsize must be > 0, got {maxsize}")
+        if ttl <= 0:
+            raise ValueError(f"ttl must be > 0, got {ttl}")
+        if get_ttl is not None and not callable(get_ttl):
+            raise TypeError("get_ttl must be callable or None")
+        if not callable(timer):
+            raise TypeError("timer must be callable")
+
+        self._maxsize = maxsize
+        self._ttl = ttl
+        self._get_ttl = get_ttl
+        self._timer = timer
+        self._lock = threading.RLock()
+        # OrderedDict maps key -> (value, expires_at)
+        self._cache: OrderedDict[K, tuple[V, float]] = OrderedDict()
+
+    # ------------------------------------------------------------------
+    # Properties
+    # ------------------------------------------------------------------
+
+    @property
+    def maxsize(self) -> int:
+        """Maximum number of entries in the cache."""
+        return self._maxsize
+
+    @property
+    def ttl(self) -> float:
+        """Default TTL in seconds for new entries."""
+        return self._ttl
+
+    # ------------------------------------------------------------------
+    # Internal helpers
+    # ------------------------------------------------------------------
+
+    def _resolve_ttl(self, key: K) -> float:
+        """Return the TTL for a given key."""
+        if self._get_ttl is not None:
+            return self._get_ttl(key)
+        return self._ttl
+
+    def _is_expired(self, key: K) -> bool:
+        """Check if the entry for *key* has expired. Caller must hold the lock."""
+        if key not in self._cache:
+            return True
+        _, expires_at = self._cache[key]
+        return self._timer() >= expires_at
+
+    def _evict_expired(self) -> None:
+        """Remove all expired entries. Caller must hold the lock."""
+        now = self._timer()
+        expired_keys = [
+            k for k, (_, expires_at) in self._cache.items() if now >= expires_at
+        ]
+        for k in expired_keys:
+            del self._cache[k]
+
+    def _evict_lru(self) -> None:
+        """Evict least-recently-used entries until size <= maxsize. Caller must hold lock."""
+        while len(self._cache) > self._maxsize:
+            self._cache.popitem(last=False)
+
+    # ------------------------------------------------------------------
+    # Public API
+    # ------------------------------------------------------------------
+
+    def __getitem__(self, key: K) -> V:
+        """

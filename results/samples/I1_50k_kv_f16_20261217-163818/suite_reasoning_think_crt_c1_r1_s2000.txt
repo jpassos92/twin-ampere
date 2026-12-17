@@ -1,0 +1,68 @@
+<think>
+We need n ≡ 2 mod 3, n ≡ 3 mod 5, n ≡ 2 mod 7.
+
+Modulus 105. Let's solve.
+
+n ≡ 2 mod 3 and n ≡ 2 mod 7 → n ≡ 2 mod 21. So n = 21k + 2. Need 21k + 2 ≡ 3 mod 5 → 21k ≡ 1 mod 5 → k ≡ 1 mod 5 (since 21 ≡ 1 mod 5). So k = 1 + 5m, n = 21(1+5m) + 2 = 23 + 105m. Smallest positive: 23.
+
+Check: 23/3 = 7 r 2 ✓. 23/5 = 4 r 3 ✓. 23/7 = 3 r 2 ✓.
+
+Show method: CRT, both constructive and maybe search. Let me present nicely.
+
+Let me also present the classic CRT construction: M = 105, M1 = 35, M2 = 21, M3 = 15. Inverses: 35 y ≡ 1 mod 3 → 35 ≡ 2 mod 3, 2y ≡ 1 mod 3 → y = 2. 21 y ≡ 1 mod 5 → 21 ≡ 1 mod 5 → y = 1. 15 y ≡ 1 mod 7 → 15 ≡ 1 mod 7 → y = 1. So n = 2·35·2 + 3·21·1 + 2·15·1 = 140 + 63 + 30 = 233. 233 mod 105 = 233 - 210 = 23. ✓
+
+Great, present both.
+</think>
+## Setting Up the Problem
+
+We want the smallest positive integer $n$ with
+
+$$n \equiv 2 \pmod 3, \qquad n \equiv 3 \pmod 5, \qquad n \equiv 2 \pmod 7.$$
+
+Since $3, 5, 7$ are pairwise coprime, the Chinese Remainder Theorem guarantees a unique solution modulo $3 \cdot 5 \cdot 7 = 105$.
+
+## Method 1: Direct Substitution
+
+**Step 1 — Combine the two "remainder 2" conditions.**
+
+Since $n \equiv 2 \pmod 3$ and $n \equiv 2 \pmod 7$, the number $n - 2$ is divisible by both 3 and 7, hence by 21:
+
+$$n \equiv 2 \pmod{21} \quad\Longrightarrow\quad n = 21k + 2.$$
+
+**Step 2 — Impose the mod 5 condition.**
+
+$$21k + 2 \equiv 3 \pmod 5$$
+
+Since $21 \equiv 1 \pmod 5$, this becomes
+
+$$k + 2 \equiv 3 \pmod 5 \quad\Longrightarrow\quad k \equiv 1 \pmod 5.$$
+
+**Step 3 — Take the smallest value.**
+
+The smallest nonnegative choice is $k = 1$:
+
+$$n = 21(1) + 2 = \boxed{23}$$
+
+## Method 2: Standard CRT Formula (check)
+
+Let $M = 105$, and $M_1 = 35,\ M_2 = 21,\ M_3 = 15$. Find inverses $y_i$ with $M_i y_i \equiv 1$ modulo the corresponding modulus:
+
+| $M_i$ | Modulus | Reduced | $y_i$ |
+|---|---|---|---|
+| 35 | 3 | $35 \equiv 2$ | $2 \cdot 2 = 4 \equiv 1$, so $y_1 = 2$ |
+| 21 | 5 | $21 \equiv 1$ | $y_2 = 1$ |
+| 15 | 7 | $15 \equiv 1$ | $y_3 = 1$ |
+
+Then
+
+$$n \equiv a_1M_1y_1 + a_2M_2y_2 + a_3M_3y_3 = 2(35)(2) + 3(21)(1) + 2(15)(1) = 140 + 63 + 30 = 233.$$
+
+$$233 \bmod 105 = 23. \checkmark$$
+
+## Verification
+
+- $23 = 3 \cdot 7 + 2$ → remainder **2** ✓
+- $23 = 5 \cdot 4 + 3$ → remainder **3** ✓
+- $23 = 7 \cdot 3 + 2$ → remainder **2** ✓
+
+**Answer: $n = 23$** (and the general solution is $n = 23 + 105t$).

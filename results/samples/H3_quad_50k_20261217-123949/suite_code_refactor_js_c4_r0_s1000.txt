@@ -1,0 +1,11 @@
+```javascript
+async function loadDashboard(userId) {
+  const user = await getUser(userId);
+  const orders = await getOrders(user.id);
+  const invoices = await getInvoices(orders.map(o => o.id));
+  const shipping = await getShipping(orders);
+  return { user, orders, invoices, shipping };
+}
+```
+
+**What changed:** Each callback was replaced by an `await` on the corresponding promise-returning `get*` function, which eliminates the deeply nested "callback pyramid" and lets each call read as a simple sequential statement. Because any rejected promise thrown by `await` propagates automatically, the four repetitive `if (err) return done(err)` guards are no longer needed; callers can handle errors with a single `.catch()` or a `try/catch` around the `await loadDashboard(...)` call.

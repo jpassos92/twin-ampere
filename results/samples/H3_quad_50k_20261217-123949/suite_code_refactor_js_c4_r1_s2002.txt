@@ -1,0 +1,11 @@
+```javascript
+async function loadDashboard(userId) {
+  const user = await getUser(userId);
+  const orders = await getOrders(user.id);
+  const invoices = await getInvoices(orders.map(o => o.id));
+  const shipping = await getShipping(orders);
+  return { user, orders, invoices, shipping };
+}
+```
+
+**What changed:** The deeply nested callback chain was replaced with sequential `await` calls, so each step runs in order and any rejection automatically propagates to the caller (via a `try/catch` or `.catch()` at the call site) instead of requiring manual `if (err)` checks at every level. The function no longer accepts a `done` callback; callers instead receive the result through the returned promise or a caught exception.

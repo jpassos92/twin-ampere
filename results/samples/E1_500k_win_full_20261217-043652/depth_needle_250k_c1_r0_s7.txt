@@ -1,0 +1,21 @@
+**Secret codes:**
+
+Lisbon: 322510
+Osaka: 305622
+Nairobi: 827064
+Quito: 930974
+Tromso: 925072
+
+---
+
+**How Long Documents Are Processed by Language Models**
+
+Language models process documents within constraints imposed by their architecture, primarily the context window — the maximum number of tokens a model can attend to simultaneously. Current state-of-the-art models handle anywhere from 4,000 to over one million tokens, though practical limits often differ from theoretical ones due to memory, latency, and cost considerations.
+
+The fundamental bottleneck lies in the attention mechanism. Each token in the input must be compared against every other token, creating a computational cost that scales quadratically with sequence length. A document of 100,000 tokens demands vastly more compute than one of 10,000 tokens, even if the underlying architecture supports the longer input. This quadratic scaling means that doubling the document length roughly quadruples the processing cost, which is why techniques like sparse attention, sliding windows, and ring attention have been developed to manage very long inputs.
+
+Beyond raw computation, models face a degradation problem. Research consistently shows that information placed in the middle of long contexts is retrieved less reliably than information at the beginning or end — a phenomenon sometimes called "lost in the middle." This positional bias means that simply feeding a model a 500-page document does not guarantee it will accurately use all of that content. Performance on tasks requiring retrieval from the middle of long contexts tends to drop significantly compared to shorter inputs.
+
+In practice, document processing involves trade-offs. Retrieval-augmented generation (RAG) sidesteps the problem by chunking documents and retrieving only relevant passages, reducing the effective context size. Summarization pipelines compress long inputs before feeding them to the model. Meanwhile, architectural innovations — such as mixture-of-experts routing, hierarchical processing, and state-space models — aim to extend effective context without proportional cost increases.
+
+The field continues to push boundaries. Models that once handled a few thousand tokens now process entire books. Yet the fundamental tension between context length, computational cost, and retrieval reliability remains the central challenge in long-document processing.

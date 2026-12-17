@@ -1,0 +1,135 @@
+```python
+"""
+Thread-safe LRU cache with per-entry TTL support.
+
+Provides a production-ready, bounded LRU cache where each entry can
+carry its own time-to-live (TTL). The cache is safe for concurrent
+use by multiple threads.
+
+Example:
+    >>> from ttllru import TTLLRUCache
+    >>> cache = TTLLRUCache(maxsize=128)
+    >>> cache.put("key", "value", ttl=60.0)
+    >>> cache.get("key")
+    'value'
+    >>> cache.get("missing")
+    None
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from typing import Any, Generic, Hashable, Optional, TypeVar
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+@dataclass(frozen=True)
+class _CacheEntry(Generic[K, V]):
+    """Internal cache entry storing the value and its expiration time."""
+
+    key: K
+    value: V
+    expires_at: Optional[float] = None  # None means no expiration
+
+    def is_expired(self, now: float) -> bool:
+        """Return True if this entry has expired relative to *now*."""
+        if self.expires_at is None:
+            return False
+        return now >= self.expires_at
+
+
+@dataclass
+class CacheStats:
+    """Snapshot of cache usage statistics."""
+
+    hits: int = 0
+    misses: int = 0
+    evictions: int = 0
+    expirations: int = 0
+    hits_total: int = 0
+    misses_total: int = 0
+
+
+class TTLLRUCache(Generic[K, V]):
+    """
+    Thread-safe LRU cache with per-entry TTL.
+
+    Entries are evicted in least-recently-used order when the cache
+    exceeds *maxsize*. Each entry may optionally specify a TTL (in
+    seconds) after which it is considered expired and will not be
+    returned by :meth:`get`.
+
+    Parameters
+    ----------
+    maxsize : int
+        Maximum number of entries the cache may hold. Must be > 0.
+    default_ttl : float or None, optional
+        Default TTL in seconds applied when :meth:`put` is called
+        without an explicit *ttl*. ``None`` means entries never expire
+        (subject to LRU eviction).
+    use_monotonic : bool, optional
+        If True (default), use :func:`time.monotonic` for expiry
+        calculations (immune to system clock adjustments).
+
+    Raises
+    ------
+    ValueError
+        If *maxsize* is not a positive integer.
+
+    Notes
+    -----
+    * The cache uses a ``threading.Lock`` for mutual exclusion. All
+      public methods are safe to call from multiple threads.
+    * Expired entries are lazily removed on access or when they reach
+      the top of the LRU order.
+    """
+
+    def __init__(
+        self,
+        maxsize: int,
+        default_ttl: Optional[float] = None,
+        use_monotonic: bool = True,
+    ) -> None:
+        if not isinstance(maxsize, int) or maxsize <= 0:
+            raise ValueError(f"maxsize must be a positive integer, got {maxsize!r}")
+        if default_ttl is not None and default_ttl <= 0:
+            raise ValueError(f"default_ttl must be positive or None, got {default_ttl!r}")
+
+        self._maxsize = maxsize
+        self._default_ttl = default_ttl
+        self._use_monotonic = use_monotonic
+        self._lock = threading.Lock()
+        self._store: OrderedDict[K, _CacheEntry[K, V]] = OrderedDict()
+        self._stats = CacheStats()
+
+    # ------------------------------------------------------------------
+    # Public API
+    # ------------------------------------------------------------------
+
+    def get(self, key: K, default: Optional[V] = None) -> Optional[V]:
+        """
+        Retrieve the value associated with *key*.
+
+        Moves the entry to the end (most-recently-used) if found and
+        not expired. Returns *default* on cache miss or expiration.
+
+        Parameters
+        ----------
+        key : Hashable
+            The cache key.
+        default : optional
+            Value to return if the key is not found or is expired.
+
+        Returns
+        -------
+        The cached value, or *default*.
+        """
+        with self._lock:
+            return self._get_internal(key, default)
+
+    def put(self, key: K, value: V, ttl: Optional[float] = None

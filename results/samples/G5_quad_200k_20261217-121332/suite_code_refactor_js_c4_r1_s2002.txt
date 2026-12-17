@@ -1,0 +1,11 @@
+```javascript
+async function loadDashboard(userId) {
+  const user = await getUser(userId);
+  const orders = await getOrders(user.id);
+  const invoices = await getInvoices(orders.map(o => o.id));
+  const shipping = await getShipping(orders);
+  return { user, orders, invoices, shipping };
+}
+```
+
+**What changed:** The callback-based `loadDashboard` was replaced with an `async` function whose nested `get*` callbacks are now sequential `await` calls, and the explicit `done(err)` error checks are removed because any rejected promise will automatically throw an error that propagates to the caller (who can handle it with `.catch()` or their own `try`/`catch`). The function now returns a promise that resolves with the dashboard data on success or rejects with the error on failure, preserving the original success/error semantics.

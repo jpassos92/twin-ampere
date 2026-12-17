@@ -1,0 +1,136 @@
+```python
+"""
+threadsafe_lru_cache.py
+
+A thread-safe LRU cache with per-entry TTL (time-to-live) expiration.
+
+Features:
+    - Evicts least-recently-used entries when capacity is exceeded.
+    - Each entry carries its own TTL in seconds.
+    - Thread-safe via a reentrant lock.
+    - Supports context-manager usage for deterministic cleanup.
+    - Statistics tracking (hits, misses, evictions, expirations).
+
+Usage:
+    cache = ThreadSafeLRUCache(capacity=128, default_ttl=60.0)
+    cache.put("key", "value", ttl=30.0)
+    value = cache.get("key")
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from typing import Any, Generic, Hashable, Optional, TypeVar
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+@dataclass(frozen=True)
+class CacheStats:
+    """Snapshot of cache statistics."""
+
+    hits: int = 0
+    misses: int = 0
+    evictions: int = 0
+    expirations: int = 0
+    current_size: int = 0
+
+
+@dataclass
+class _CacheEntry(Generic[K, V]):
+    """Internal cache entry with value and expiration metadata."""
+
+    key: K
+    value: V
+    expires_at: float  # Absolute monotonic time at which this entry expires.
+
+    @property
+    def is_expired(self) -> bool:
+        """Return True if the entry has expired."""
+        return time.monotonic() >= self.expires_at
+
+
+class ThreadSafeLRUCache(Generic[K, V]):
+    """
+    A thread-safe Least-Recently-Used (LRU) cache with per-entry TTL expiration.
+
+    This cache:
+        - Evicts the least-recently-used entry when capacity is exceeded.
+        - Lazily expires entries whose TTL has elapsed upon access.
+        - Is safe for concurrent use by multiple threads.
+
+    Attributes:
+        capacity: Maximum number of entries the cache can hold.
+        default_ttl: Default time-to-live (in seconds) applied when no TTL
+            is specified on put(). A value of None means entries never expire.
+    """
+
+    def __init__(
+        self,
+        capacity: int,
+        default_ttl: Optional[float] = None,
+    ) -> None:
+        """
+        Initialize the LRU cache.
+
+        Args:
+            capacity: Maximum number of entries. Must be a positive integer.
+            default_ttl: Default TTL in seconds. None means no expiration.
+
+        Raises:
+            ValueError: If capacity < 1 or default_ttl is negative.
+        """
+        if capacity < 1:
+            raise ValueError(f"capacity must be a positive integer, got {capacity}")
+        if default_ttl is not None and default_ttl < 0:
+            raise ValueError(f"default_ttl must be non-negative or None, got {default_ttl}")
+
+        self._capacity: int = capacity
+        self._default_ttl: Optional[float] = default_ttl
+        self._store: OrderedDict[K, _CacheEntry[K, V]] = OrderedDict()
+        self._lock: threading.RLock = threading.RLock()
+
+        # Statistics
+        self._hits: int = 0
+        self._misses: int = 0
+        self._evictions: int = 0
+        self._expirations: int = 0
+
+    # ──────────────────────────────────────────────────────────────
+    # Public API
+    # ──────────────────────────────────────────────────────────────
+
+    @property
+    def capacity(self) -> int:
+        """Return the maximum cache capacity."""
+        return self._capacity
+
+    @property
+    def default_ttl(self) -> Optional[float]:
+        """Return the default TTL in seconds, or None."""
+        return self._default_ttl
+
+    def get(self, key: K, default: Optional[V] = None) -> Optional[V]:
+        """
+        Retrieve the value associated with *key*.
+
+        If the entry exists and has not expired, its position is promoted
+        (most-recently-used). Expired entries are lazily removed.
+
+        Args:
+            key: The cache key.
+            default: Value returned if the key is missing or expired.
+
+        Returns:
+            The cached value, or *default* if not found or expired.
+        """
+        with self._lock:
+            entry = self._store.get(key)
+            if entry is None:
+                self._misses += 1
+                return default
+

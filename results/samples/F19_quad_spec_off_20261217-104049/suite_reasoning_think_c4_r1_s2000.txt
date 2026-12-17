@@ -1,0 +1,113 @@
+<think>
+We have 5 houses in a row, 1-5. Friends: Ana, Bruno, Carla, Diego, Elisa. Pets: cat, dog, fish, parrot, rabbit.
+
+Constraints:
+1. Ana lives next to the dog owner. (Ana is not the dog owner presumably — "lives next to the dog owner" implies the dog owner is a neighbor of Ana, so Ana doesn't own the dog.)
+2. The fish lives in house 3. (House 3's owner owns the fish.)
+3. Bruno lives in house 1.
+4. Carla owns the parrot and lives right of Diego (Carla's house number > Diego's).
+5. Elisa does not live at an end (so Elisa is in house 2, 3, or 4).
+6. The rabbit owner lives in house 5.
+
+Let's assign. Bruno = house 1. Rabbit in house 5, fish in house 3.
+
+Elisa in 2, 3, or 4.
+
+Carla right of Diego. Ana next to dog owner.
+
+Let's enumerate placements. People: Ana, Bruno(1), Carla, Diego, Elisa.
+
+Case analysis on Elisa.
+
+Sub-case A: Elisa in house 2. Then Ana, Carla, Diego occupy houses 3,4,5. Carla > Diego. Fish in house 3 (owner of house 3). Rabbit house 5.
+
+Options:
+- Ana 3, Carla 4, Diego 5? But Diego 5 < Carla 4 — violates Carla right of Diego. No.
+- Ana 3, Diego 4, Carla 5: OK.
+- Diego 3, Ana 4, Carla 5: OK.
+- Diego 3, Carla 4, Ana 5: OK.
+- Ana 4, Carla 3? Carla 3 < Diego... let's be systematic: houses 3,4,5 for Ana, Carla, Diego with Carla>Diego.
+  Possible: Diego3/Ana4/Carla5; Diego3/Carla4/Ana5; Diego4/Carla5/Ana3; Ana3/Diego4/Carla5. Also Diego4/Ana... wait need all assignments: permutations of {Ana, Carla, Diego} to {3,4,5} with Carla > Diego:
+  - Ana3, Diego4, Carla5 ✓
+  - Ana5, Diego3, Carla4 ✓
+  - Ana4, Diego3, Carla5 ✓
+  So 3 options.
+
+Hmm, multiple solutions? Let's check constraint 1: Ana next to dog owner.
+
+Option A1: Ana3 (fish), Diego4, Carla5 (parrot). House 5 = rabbit. But Carla owns parrot and lives in 5 → conflict, rabbit in house 5 must be Carla's pet = rabbit, contradiction. So Ana3, Diego4, Carla5 fails.
+
+Wait: house 5 owner has rabbit. Carla has parrot, so Carla ≠ house 5. So Carla not in 5, Diego not... let's redo.
+
+Actually Carla can't be in house 3 (fish) since Carla has parrot, and can't be in house 5 (rabbit). So Carla ∈ {2,4}. Also Bruno in 1.
+
+Carla > Diego.
+
+Case: Carla in 4. Then Diego ∈ {1,2,3}, but Bruno is 1, so Diego ∈ {2,3}. Elisa ∈ {2,3} (not 1 or 5 since those ends; also Ana takes the remaining). Wait Elisa in 2,3,4; 4 taken by Carla. So Elisa ∈ {2,3}. Then Ana takes the other of {2,3}.
+
+Sub-case: Diego 2, Elisa 3, Ana... houses left: 3 and 5 for Ana and Elisa. Elisa must be 2 or 3, so Elisa 3, Ana 5. But Ana in 5 — house 5 is rabbit. Ana next to dog owner: Ana in 5, neighbor is house 4 = Carla (parrot). So dog owner would need to be in house 4, but Carla has parrot. Contradiction. Hmm, unless "next to the dog owner" — Ana's only neighbor is house 4. So fails.
+
+Sub-case: Diego 3, Elisa 2, Ana 5. Ana 5 neighbor house 4 = Carla (parrot). Dog must be in 4 — contradiction.
+
+So Carla not in 4? Let's check: Actually maybe Elisa in house... let's reconsider. With Carla 4, Diego ∈{2,3}, Elisa ∈{2,3}, Ana gets the rest.
+
+Diego 2, Elisa 3: Ana 5 → failed.
+Diego 3, Elisa 2: Ana 5 → failed.
+So Carla ≠ 4. Then Carla = 2.
+
+Carla in house 2, owns parrot. Then Bruno 1, Carla 2. Ana, Diego, Elisa in {3,4,5}, with Diego < 2? Carla right of Diego means Diego < 2 → Diego in house 1. But Bruno is house 1. Contradiction!
+
+Hmm. So no solution?? Let me re-check: "Carla owns the parrot and lives right of Diego" — perhaps "right of Diego" could be interpreted as immediately right of Diego? Or "right of" meaning to the right side. Let's re-examine.
+
+Hmm, maybe I mis-assumed. Let's redo carefully: Carla not in 3 (fish owner has fish, Carla has parrot) and not in 5 (rabbit owner). Bruno in 1. So Carla ∈ {2, 4}. If Carla ∈ {2,4} and Diego < Carla.
+
+If Carla = 2: Diego < 2 → Diego = 1 = Bruno. Contradiction.
+If Carla = 4: Diego ∈ {1,2,3} minus 1 → {2,3}. Elisa ∈ {2,3,4} minus 4 → {2,3}. Ana gets the leftover of {3,5}... wait houses 3 and 5 remain for Ana and Elisa. Elisa must be in 2 or 3, so Elisa = 3, Ana = 5. Ana at 5, only neighbor is house 4 (Carla, parrot). Dog owner must be next to Ana → house 4 → Carla owns dog, contradiction. Unless Ana... hmm.
+
+So the puzzle as stated is inconsistent under the interpretation "lives right of Diego" = anywhere to the right. Under "immediately right of Diego" it's even more restrictive.
+
+Hmm wait — maybe "lives right of Diego" means Diego lives right of Carla? No, "Carla ... lives right of Diego" means Carla is to the right of Diego.
+
+Hmm, but maybe "right of" in the sense of house numbering direction... Suppose houses numbered 1-5 left to right. Yes.
+
+Alternatively maybe "the fish lives in house 3" and "the rabbit owner lives in house 5" — those are
+</think>
+## Setting up
+
+Label houses 1–5, left to right. Clues:
+
+1. Bruno → house 1
+2. Fish → house 3; Rabbit → house 5
+3. Carla → parrot, and Carla's house > Diego's house
+4. Elisa → house 2, 3, or 4 (not an end)
+5. Ana → adjacent to the dog's owner (so Ana isn't the dog owner)
+
+## Step 1: Where can Carla live?
+
+Carla owns the parrot, so she can't be in house 3 (fish) or house 5 (rabbit). Bruno already has house 1, so **Carla is in house 2 or 4.**
+
+**Carla can't be in house 2:** Diego must be to her left, i.e. in house 1 — but Bruno is there. Contradiction.
+
+So **Carla is in house 4** (with the parrot).
+
+## Step 2: Fill in the rest
+
+Diego must be left of Carla: house 2 or 3 (house 1 is Bruno's).
+Elisa must be in house 2, 3, or 4 — house 4 is taken, so house 2 or 3.
+
+So Ana and Elisa must take the two remaining houses: 3 and 5. Since Elisa can't live at an end, **Elisa → house 3, Ana → house 5.**
+
+| House | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|
+| Person | Bruno | Diego/Elisa | Elisa | Carla | Ana |
+| Pet | ? | ? | fish | parrot | rabbit |
+
+## Step 3: The contradiction
+
+Ana lives in house 5, so her **only** neighbour is house 4 — and that's Carla, the parrot owner. Clue 1 says Ana lives next to the *dog* owner, so the dog would have to be in house 4. But house 4 is the parrot.
+
+**So the puzzle as written has no solution — the clues are inconsistent.** The deduction above is forced; every branch dies at the same point.
+
+## What's wrong (and the minimal fixes)
+
+Notice *why* it fails: Ana gets pushed to house 5 (the only end left for

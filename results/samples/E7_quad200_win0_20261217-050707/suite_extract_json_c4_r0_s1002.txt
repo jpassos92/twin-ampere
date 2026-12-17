@@ -1,0 +1,67 @@
+```json
+[
+  {
+    "flag": "--spec-moe-keep",
+    "aliases": [],
+    "default": "-1",
+    "summary": "MTP draft only: experts the router picks at rank >= N run only when they are already resident in VRAM (--moe-cache); the others are left out of the draft. The verify pass is unchanged, so output is unchanged; only the draft acceptance can move."
+  },
+  {
+    "flag": "--swa-full",
+    "aliases": [],
+    "default": "false",
+    "summary": "Use full-size SWA cache."
+  },
+  {
+    "flag": "--kv-offload",
+    "aliases": ["-kvo", "--no-kv-offload", "-nkvo"],
+    "default": "enabled",
+    "summary": "Whether to enable KV cache offloading."
+  },
+  {
+    "flag": "--kv-stream-arena-mib",
+    "aliases": ["--kv-stream-stage-mib"],
+    "default": "0",
+    "summary": "Shared CUDA arena for block-streaming KV and phase compute buffers in MiB; 0 disables it."
+  },
+  {
+    "flag": "--cache-type-k",
+    "aliases": ["-ctk"],
+    "default": "f16",
+    "summary": "KV cache data type for K. Allowed values: f32, f16, bf16, f8_e4m3, q8_0, q4_0, q4_1, iq4_nl, q5_0, q5_1, turbo2 (tq2), turbo3 (tq3_0), turbo4 (tq4_0), turbo5 (tq5_0), turbo6 (tq6_0), sjkvarn4."
+  },
+  {
+    "flag": "--cache-type-v",
+    "aliases": ["-ctv"],
+    "default": "f16",
+    "summary": "KV cache data type for V. Allowed values: f32, f16, bf16, f8_e4m3, q8_0, q4_0, q4_1, iq4_nl, q5_0, q5_1, turbo2 (tq2), turbo3 (tq3_0), turbo4 (tq4_0), turbo5 (tq5_0), turbo6 (tq6_0), sjkvarn4."
+  },
+  {
+    "flag": "--cache-type-s",
+    "aliases": ["-cts"],
+    "default": "f32",
+    "summary": "Recurrent state cache data type for gated delta-net layers (Qwen3.5/3.6, Qwen3-Next, Qwen3.8-Flash-Next, Kimi Linear). Allowed values: f32, bf16, f16, q8_0."
+  },
+  {
+    "flag": "--sjkvarn-staging-type",
+    "aliases": [],
+    "default": "q8_0",
+    "summary": "SJ-KVaRN tail (and sink) storage: q8_0, tq6_0 or f16. Sink inherits q8_0 with tail-max 4864; LLAMA_SJKVARN_Q8_STAGING=0 restores legacy tq6_0 + f16 sink + tail-max 8192."
+  },
+  {
+    "flag": "--sjkvarn-sink-type",
+    "aliases": [],
+    "default": "f16 (with tq6_0 staging, staging otherwise)",
+    "summary": "SJ-KVaRN sink storage: staging or f16."
+  },
+  {
+    "flag": "--sjkvarn-body-type",
+    "aliases": [],
+    "default": "sjkvarn4",
+    "summary": "Sealed body codec: sjkvarn4 (scalar), sjkvarn4t (trellis-coded payload with built-in trained codebooks; 4-bit, or low-bit pairs 3/3, 3/2, 2/2), auto (trellis for 3/3, 3/2, 2/2 pairs, scalar otherwise), or turbo4."
+  },
+  {
+    "flag": "--tiered-tq",
+    "aliases": [],
+    "default": "",
+    "summary": "Tiered TQ cache: FP16 sink 128, sealed Turbo4

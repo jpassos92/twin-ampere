@@ -1,0 +1,128 @@
+```python
+"""
+ttl_lru_cache.py — A thread-safe LRU cache with per-entry TTL support.
+
+Features:
+    - LRU eviction when capacity is exceeded.
+    - Per-entry TTL (time-to-live) with lazy expiration.
+    - Thread-safe via reentrant locking.
+    - Statistics tracking (hits, misses, expirations, evictions).
+    - Optional background sweeper thread for proactive cleanup.
+
+Usage:
+    cache = TTLCache[int, str](maxsize=128, default_ttl=60.0)
+    cache.set("key", "value", ttl=30)
+    val = cache.get("key")
+"""
+
+from __future__ import annotations
+
+import enum
+import threading
+import time
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from typing import Generic, Hashable, Optional, TypeVar
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+class CacheEventType(enum.Enum):
+    """Events that can occur during cache operations."""
+
+    HIT = "hit"
+    MISS = "miss"
+    EXPIRED = "expired"
+    EVICTED = "evicted"
+    SET = "set"
+    DELETE = "delete"
+
+
+@dataclass(frozen=True, slots=True)
+class CacheStats:
+    """Snapshot of cache statistics."""
+
+    hits: int = 0
+    misses: int = 0
+    expirations: int = 0
+    evictions: int = 0
+    sets: int = 0
+    deletes: int = 0
+    size: int = 0
+    maxsize: int = 0
+
+    @property
+    def hit_rate(self) -> float:
+        """Return hit rate as a float between 0 and 1."""
+        total = self.hits + self.misses
+        if total == 0:
+            return 0.0
+        return self.hits / total
+
+
+@dataclass(slots=True)
+class _CacheEntry(Generic[K, V]):
+    """Internal cache entry storing value and expiration metadata."""
+
+    key: K
+    value: V
+    expires_at: Optional[float]  # None means no expiration
+    created_at: float = field(default_factory=time.monotonic)
+
+    def is_expired(self, now: Optional[float] = None) -> bool:
+        """Check whether this entry has expired."""
+        if self.expires_at is None:
+            return False
+        reference = now if now is not None else time.monotonic()
+        return reference >= self.expires_at
+
+    def remaining_ttl(self) -> Optional[float]:
+        """Return remaining TTL in seconds, or None if no expiration."""
+        if self.expires_at is None:
+            return None
+        remaining = self.expires_at - time.monotonic()
+        return max(0.0, remaining)
+
+
+class TTLCache(Generic[K, V]):
+    """
+    A thread-safe LRU cache with per-entry TTL expiration.
+
+    This cache combines the LRU eviction policy with time-based expiration.
+    Entries are evicted in LRU order when the cache exceeds its maximum size,
+    and individually expire when their TTL is exceeded.
+
+    Args:
+        maxsize: Maximum number of entries. Must be > 0.
+        default_ttl: Default time-to-live in seconds for entries.
+                     None means entries never expire.
+        sweeper_interval: If set, a background daemon thread will periodically
+                          sweep expired entries every `sweeper_interval` seconds.
+        on_event: Optional callback invoked with (CacheEventType, key) on
+                  cache events. Useful for logging/metrics.
+
+    Example:
+        >>> cache = TTLCache[str, int](maxsize=2, default_ttl=60.0)
+        >>> cache.set("a", 1)
+        >>> cache.set("b", 2)
+        >>> cache.get("a")
+        1
+        >>> cache.get("missing") is None
+        True
+    """
+
+    def __init__(
+        self,
+        maxsize: int = 128,
+        default_ttl: Optional[float] = 300.0,
+        sweeper_interval: Optional[float] = None,
+        on_event: Optional[callable] = None,
+    ) -> None:
+        if maxsize <= 0:
+            raise ValueError(f"maxsize must be positive, got {maxsize}")
+        if default_ttl is not None and default_ttl <= 0:
+            raise ValueError(f"default_ttl must be positive or None, got {default_ttl}")
+        if sweeper_interval is not None and sweeper_interval <= 0:
+            raise ValueError(
+               

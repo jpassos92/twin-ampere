@@ -1,0 +1,141 @@
+```python
+"""
+ttl_lru_cache
+=============
+
+A production-quality, thread-safe LRU cache with per-entry TTL expiration.
+
+Features
+--------
+- LRU eviction based on access recency
+- Per-entry Time-To-Live (TTL) in seconds
+- Thread-safe via ``threading.Lock``
+- Full type-hint coverage
+- Configurable max size and default TTL
+
+Example
+-------
+    >>> cache = TTLCache(maxsize=128, default_ttl=60.0)
+    >>> cache.put("key", "value", ttl=30.0)
+    >>> cache.get("key")
+    'value'
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from typing import Any, Generic, Hashable, Optional, TypeVar
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+@dataclass(frozen=True, slots=True)
+class _CacheEntry(Generic[V]):
+    """Internal representation of a cached value with expiration metadata."""
+
+    value: V
+    expires_at: float = field(default_factory=lambda: float("inf"))
+
+    @property
+    def is_expired(self) -> bool:
+        """Return True if this entry has passed its expiration time."""
+        return time.monotonic() >= self.expires_at
+
+
+class TTLCache(Generic[K, V]):
+    """
+    Thread-safe LRU cache with per-entry TTL expiration.
+
+    Parameters
+    ----------
+    maxsize : int
+        Maximum number of entries the cache can hold. Must be >= 1.
+    default_ttl : float
+        Default time-to-live (in seconds) for entries that do not
+        specify a TTL. Must be > 0 or ``float('inf')``.
+    use_monotonic : bool, optional
+        If True (default), uses ``time.monotonic`` for TTL tracking,
+        which is immune to system clock adjustments.
+
+    Raises
+    ------
+    ValueError
+        If maxsize < 1 or default_ttl <= 0.
+
+    Notes
+    -----
+    - Eviction policy: least-recently-used (LRU).
+    - Thread safety is ensured via a re-entrant lock.
+    - Expired entries are lazily evicted on access.
+    """
+
+    __slots__ = ("_cache", "_lock", "_maxsize", "_default_ttl", "_clock", "_hits", "_misses", "_evictions")
+
+    def __init__(
+        self,
+        maxsize: int,
+        default_ttl: float = float("inf"),
+        *,
+        use_monotonic: bool = True,
+    ) -> None:
+        if maxsize < 1:
+            raise ValueError(f"maxsize must be >= 1, got {maxsize}")
+        if default_ttl <= 0:
+            raise ValueError(f"default_ttl must be > 0, got {default_ttl}")
+
+        self._maxsize: int = maxsize
+        self._default_ttl: float = default_ttl
+        self._clock = time.monotonic if use_monotonic else time.time
+        self._cache: OrderedDict[K, _CacheEntry[V]] = OrderedDict()
+        self._lock = threading.RLock()
+
+        # Statistics
+        self._hits: int = 0
+        self._misses: int = 0
+        self._evictions: int = 0
+
+    # ------------------------------------------------------------------
+    # Public API
+    # ------------------------------------------------------------------
+
+    def get(self, key: K, default: Optional[V] = None) -> Optional[V]:
+        """
+        Retrieve the value associated with *key*.
+
+        If the entry has expired, it is removed and treated as a miss.
+        Accessing an entry marks it as recently used (moves to end of LRU).
+
+        Parameters
+        ----------
+        key : K
+            The cache key.
+        default : optional
+            Value to return if the key is not found or expired.
+
+        Returns
+        -------
+        The cached value, or *default* if not found/expired.
+        """
+        with self._lock:
+            entry = self._cache.get(key)
+            if entry is None:
+                self._misses += 1
+                return default
+
+            if entry.is_expired:
+                del self._cache[key]
+                self._misses += 1
+                return default
+
+            # Mark as recently used
+            self._cache.move_to_end(key)
+            self._hits += 1
+            return entry.value
+
+    def put(self, key: K, value: V, ttl: Optional[float] = None) -> None:
+        """
+        Insert or update a

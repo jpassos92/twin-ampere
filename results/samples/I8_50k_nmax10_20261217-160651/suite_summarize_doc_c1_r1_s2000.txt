@@ -1,0 +1,25 @@
+Here is a summary of the command-line documentation grouped by category:
+
+**General Usage & Hardware Setup**
+*   **Basic Info:** Use `--help` for usage instructions and `--version` to see build information.
+*   **Device Selection:** Use `--list-devices` to view available hardware and `--device` to specify which devices (e.g., GPUs) to use.
+*   **CPU Control:** Configure processing power using `--threads` (generation threads), `--threads-batch` (prompt processing threads), and `--cpu-mask` or `--cpu-range` for CPU affinity.
+*   **NUMA Support:** Use `--numa` to optimize performance on Non-Uniform Memory Access systems (options include `distribute`, `isolate`, or `numactl`).
+
+**Context, Memory & Batch Settings**
+*   **Context & Tokens:** Set the prompt context window with `--ctx-size` and limit the generation length using `--n-predict` (`-1` for infinite).
+*   **Batch Processing:** Adjust throughput using `--batch-size` (logical max) and `--ubatch-size` (physical max).
+*   **KV Cache Types:** Manage memory efficiency by defining data types for Keys and Values via `--cache-type-k` and `--cache-type-v` (e.g., `f16`, `q8_0`).
+*   **RoPE Scaling:** fine-tune context expansion using `--rope-scaling` (methods: `none`, `linear`, `yarn`) and `--rope-scale`.
+*   **Advanced Caching:** Use `--kv-offload` to manage KV cache offloading and `--swa-full` for full-size Sliding Window Attention cache.
+
+**Model Loading & Placement**
+*   **Loading Modes:** Use `--load-mode` to define how the model enters memory (e.g., `mmap` for memory mapping, `mlock` to force keeping the model in RAM).
+*   **Tensor Overrides:** Force specific layers to specific devices using `--override-tensor`.
+*   **MoE Management:** For Mixture of Experts models, use `--cpu-moe` to keep weights on the CPU or `--n-cpu-moe` to specify the number of layers to offload.
+
+**Performance & Advanced Features**
+*   **Process Priority:** Adjust the scheduling priority of the process using `--prio` (ranging from `low` to `realtime`).
+*   **Flash Attention:** Toggle specific attention optimizations using `--flash-attn` (values: `on`, `off`, `auto`).
+*   **RPC Support:** Connect to remote compute resources by providing a comma-separated list of servers via `--rpc`.
+*   **Bash Completion:** Generate a script for auto-completion in the terminal using `--completion-bash`.

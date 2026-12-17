@@ -1,0 +1,139 @@
+```python
+"""
+lru_ttl_cache.py — A thread-safe LRU cache with per-entry TTL expiration.
+
+Provides TTLLRUCache, a mapping-like container that evicts the least-recently-used
+entry when capacity is exceeded and honors per-entry time-to-live (TTL) values.
+All operations are protected by a reentrant lock for thread safety.
+
+Usage:
+    cache = TTLLRUCache(maxsize=128)
+    cache.put("key", "value", ttl=60.0)
+    value = cache.get("key")        # returns None if expired or missing
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from typing import (
+    Any,
+    Callable,
+    Dict,
+    Generator,
+    Hashable,
+    Iterator,
+    List,
+    Optional,
+    Tuple,
+    TypeVar,
+)
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+__all__ = ["TTLLRUCache", "CacheEntry", "CacheStats"]
+
+
+@dataclass(frozen=True)
+class CacheEntry:
+    """Internal representation of a single cache entry."""
+
+    key: K
+    value: V
+    expires_at: Optional[float] = None  # None means no expiration
+    created_at: float = field(default_factory=time.time)
+
+    def is_expired(self, now: Optional[float] = None) -> bool:
+        """Return True if this entry has expired."""
+        if self.expires_at is None:
+            return False
+        return (now if now is not None else time.time()) >= self.expires_at
+
+
+@dataclass
+class CacheStats:
+    """Statistics about cache usage."""
+
+    hits: int = 0
+    misses: int = 0
+    evictions: int = 0
+    expirations: int = 0
+    sets: int = 0
+
+    @property
+    def hit_rate(self) -> float:
+        """Return the cache hit rate (0.0 to 1.0)."""
+        total = self.hits + self.misses
+        return self.hits / total if total > 0 else 0.0
+
+    def reset(self) -> None:
+        """Reset all statistics counters to zero."""
+        self.hits = 0
+        self.misses = 0
+        self.evictions = 0
+        self.expirations = 0
+        self.sets = 0
+
+
+class TTLLRUCache:
+    """
+    A thread-safe LRU cache with per-entry TTL expiration.
+
+    Entries are evicted when the cache exceeds ``maxsize`` (LRU eviction)
+    or when their individual TTL has elapsed. The cache is backed by an
+    ``OrderedDict`` for O(1) access and reordering.
+
+    Parameters
+    ----------
+    maxsize : int
+        Maximum number of entries. Must be positive.
+    default_ttl : float | None
+        Default TTL in seconds applied when ``put`` is called without
+        an explicit ``ttl``. If None, entries never expire by default.
+    clock : callable, optional
+        A zero-argument callable returning the current time (for testing).
+        Defaults to ``time.time``.
+
+    Raises
+    ------
+    ValueError
+        If maxsize is not positive.
+
+    Examples
+    --------
+    >>> cache = TTLLRUCache(maxsize=2)
+    >>> cache.put("a", 1)
+    >>> cache.put("b", 2)
+    >>> cache.get("a")
+    1
+    >>> cache.put("c", 3)  # evicts "b" (LRU)
+    >>> cache.get("b") is None
+    True
+    """
+
+    def __init__(
+        self,
+        maxsize: int,
+        default_ttl: Optional[float] = None,
+        clock: Callable[[], float] = time.time,
+    ) -> None:
+        if maxsize <= 0:
+            raise ValueError(f"maxsize must be positive, got {maxsize}")
+        if default_ttl is not None and default_ttl <= 0:
+            raise ValueError(f"default_ttl must be positive or None, got {default_ttl}")
+
+        self._maxsize = maxsize
+        self._default_ttl = default_ttl
+        self._clock = clock
+        self._store: OrderedDict[K, CacheEntry] = OrderedDict()
+        self._lock = threading.RLock()
+        self._stats = CacheStats()
+
+    # ------------------------------------------------------------------ #
+    # Public API
+    # ------------------------------------------------------------------ #
+
+    def get(self, key: K, default

@@ -1,0 +1,92 @@
+# Solving the Tank-Filling Problem
+
+## The Original Problem
+
+**Given:**
+- Pipe A fills the tank in 6 hours
+- Pipe B fills the tank in 4 hours
+- Pipe C drains the tank in 12 hours
+- All three open at 8:00 AM
+- Pipe B closes at 9:30 AM
+- Find: When is the tank full?
+
+### Step 1: Assign Rates
+
+I'll define the rates as "tank per hour":
+- Rate of A = +1/6 (fills)
+- Rate of B = +1/4 (fills)
+- Rate of C = -1/12 (drains)
+
+### Step 2: Phase 1 — All three pipes open (8:00 to 9:30)
+
+Duration: 1.5 hours
+
+Combined rate = 1/6 + 1/4 - 1/12
+
+Finding common denominator (12):
+= 2/12 + 3/12 - 1/12 = **4/12 = 1/3 tank per hour**
+
+Fraction filled in 1.5 hours:
+= (1/3) × (3/2) = **1/2 of the tank**
+
+### Step 3: Phase 2 — Pipes A and C only (after 9:30)
+
+Pipe B has closed. Combined rate:
+= 1/6 - 1/12 = 2/12 - 1/12 = **1/12 tank per hour**
+
+Remaining tank to fill = 1 - 1/2 = 1/2
+
+Time needed = (1/2) ÷ (1/12) = (1/2) × 12 = **6 hours**
+
+### Step 4: Determine the finish time
+
+9:30 AM + 6 hours = **3:30 PM**
+
+✅ **The tank is full at 3:30 PM.**
+
+---
+
+## Generalized Method
+
+For problems with multiple pipes opening and closing at different times:
+
+1. **Assign each pipe a rate** (positive for filling, negative for draining).
+2. **Identify all distinct time phases** where the set of active pipes changes.
+3. **For each phase**, compute: net rate × duration = fraction of tank filled.
+4. **Track cumulative fill** across phases.
+5. **Find the phase** where the tank becomes full (solve for the exact time within that phase).
+
+---
+
+## Variation 1 (My Own)
+
+> A tank is filled by pipe X in 5 hours, by pipe Y in 3 hours, and drained by pipe Z in 10 hours. All three are open from 6:00 AM. Pipe Z is closed at 7:20 AM. When is the tank full?
+
+**Rates:**
+- X = +1/5
+- Y = +1/3
+- Z = -1/10
+
+**Phase 1: All three open (6:00 to 7:20 = 4/3 hours)**
+
+Net rate = 1/5 + 1/3 - 1/10 = 6/30 + 10/30 - 3/30 = **13/30 per hour**
+
+Fill = (13/30) × (4/3) = 52/90 = **26/45 of the tank**
+
+**Phase 2: Pipes X and Y only (after 7:20)**
+
+Rate = 1/5 + 1/3 = 6/30 + 10/30 = **16/30 = 8/15 per hour**
+
+Remaining = 1 - 26/45 = 19/45
+
+Time = (19/45) ÷ (8/15) = (19/45) × (15/8) = 19/24 hours = **47.5 minutes**
+
+**7:20 AM + 47.5 min = 8:07:30 AM**
+
+✅ **The tank is full at 8:07:30 AM.**
+
+---
+
+## Variation 2 (My Own)
+
+> A tank has pipe P (fills in 8 hours), pipe Q (fills in 6 hours), and pipe R (drains in 16 hours). At 9:00 AM, pipes P and Q open. Pipe R was already open (empty tank, so no effect initially — but let's make it meaningful). Revised: All three open at 9:00 AM. Pipe Q closes

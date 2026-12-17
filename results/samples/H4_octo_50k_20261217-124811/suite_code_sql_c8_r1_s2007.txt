@@ -1,0 +1,48 @@
+```sql
+-- (1) Revenue per author in 2025, highest first
+SELECT a.name,
+       SUM(oi.quantity * b.price) AS revenue
+FROM   authors a
+JOIN   books b        ON b.author_id = a.id
+JOIN   order_items oi ON oi.book_id = b.id
+JOIN   orders o       ON o.id = oi.order_id
+WHERE  o.created_at >= '2025-01-01'
+  AND  o.created_at < '2026-01-01'
+GROUP  BY a.name
+ORDER  BY revenue DESC;
+```
+
+```sql
+-- (2) The 5 best-selling books by quantity
+SELECT b.title,
+       SUM(oi.quantity) AS total_qty
+FROM   books b
+JOIN   order_items oi ON oi.book_id = b.id
+GROUP  BY b.title
+ORDER  BY total_qty DESC
+LIMIT  5;
+```
+
+```sql
+-- (3) Customers with more than 3 orders
+SELECT customer_email,
+       COUNT(*) AS order_count
+FROM   orders
+GROUP  BY customer_email
+HAVING COUNT(*) > 3;
+```
+
+```sql
+-- (4) Books never ordered
+SELECT b.id, b.title
+FROM   books b
+LEFT   JOIN order_items oi ON oi.book_id = b.id
+WHERE  oi.order_id IS NULL;
+```
+
+### Quick notes
+
+- **Query 1** – Joins the full chain (`authors → books → order_items → orders`), filters to 2025, then aggregates `quantity × price` per author.
+- **Query 2** – Sums `quantity` across all order items per book; `LIMIT 5` returns only the top sellers.
+- **Query 3** – Groups orders by customer email and uses `HAVING` to keep only those with more than 3 orders.
+- **Query 4** – A `LEFT JOIN` from `books` to `order_items` (instead of a subquery) preserves every book; rows where the join produced `NULL` are the ones never ordered. You could equivalently use `WHERE NOT EXISTS (SELECT 1 FROM order_items oi WHERE oi.book_id = b.id)`.

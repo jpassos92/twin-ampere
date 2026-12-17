@@ -1,0 +1,13 @@
+## Refactored Code
+
+```javascript
+async function loadDashboard(userId) {
+  const user = await getUser(userId);
+  const orders = await getOrders(user.id);
+  const invoices = await getInvoices(orders.map(o => o.id));
+  const shipping = await getShipping(orders);
+  return { user, orders, invoices, shipping };
+}
+```
+
+**What changed:** The four nested callbacks were replaced with sequential `await` calls, flattening the code into a straightforward linear flow while preserving the same execution order. Each `get*` call now throws on failure (via promise rejection) instead of checking `err` manually, so the caller handles errors by wrapping `loadDashboard` in a `try/catch` or `.catch()` rather than receiving them through a `done` callback.

@@ -1,0 +1,144 @@
+```python
+"""
+lru_ttl_cache.py
+
+A thread-safe LRU cache with per-entry TTL expiration.
+
+Features:
+    - O(1) insertion, eviction, and lookup using OrderedDict.
+    - Per-entry time-to-live (TTL) expiration.
+    - Optional default TTL for entries without explicit TTL.
+    - Thread-safe via reentrant locking.
+    - Configurable max capacity with LRU eviction.
+    - Full type hints and docstrings.
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from typing import (
+    Any,
+    Callable,
+    Generic,
+    Hashable,
+    Optional,
+    TypeVar,
+)
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+class LRUTTLCache(Generic[K, V]):
+    """
+    A thread-safe Least-Recently-Used (LRU) cache with per-entry TTL expiration.
+
+    Parameters
+    ----------
+    maxsize : int
+        Maximum number of entries the cache can hold. Must be >= 1.
+    default_ttl : float or None
+        Default time-to-live in seconds for entries. If None, entries do not
+        expire unless a per-entry TTL is specified at set time.
+    timer : callable
+        A zero-argument callable returning the current time in seconds.
+        Defaults to ``time.monotonic``.
+
+    Raises
+    ------
+    ValueError
+        If ``maxsize`` is less than 1.
+
+    Examples
+    --------
+    >>> cache = LRUTTLCache(maxsize=128, default_ttl=60.0)
+    >>> cache.set("key", "value", ttl=30.0)
+    >>> cache.get("key")
+    'value'
+    """
+
+    __slots__ = ("_cache", "_lock", "_maxsize", "_default_ttl", "_timer", "_hits", "_misses")
+
+    def __init__(
+        self,
+        maxsize: int,
+        default_ttl: Optional[float] = None,
+        timer: Callable[[], float] = time.monotonic,
+    ) -> None:
+        if maxsize < 1:
+            raise ValueError(f"maxsize must be >= 1, got {maxsize}")
+        if default_ttl is not None and default_ttl <= 0:
+            raise ValueError(f"default_ttl must be positive or None, got {default_ttl}")
+
+        self._cache: OrderedDict[K, tuple[V, Optional[float]]] = OrderedDict()
+        # Each value stored as (value, expiry_time_or_None)
+        self._lock = threading.RLock()
+        self._maxsize = maxsize
+        self._default_ttl = default_ttl
+        self._timer = timer
+        self._hits: int = 0
+        self._misses: int = 0
+
+    # ------------------------------------------------------------------
+    # Public API
+    # ------------------------------------------------------------------
+
+    def get(self, key: K, default: Optional[V] = None) -> Optional[V]:
+        """
+        Retrieve the value associated with *key*.
+
+        Returns the cached value if the key exists and has not expired,
+        otherwise returns *default* and removes the expired entry.
+
+        Parameters
+        ----------
+        key : K
+            The cache key.
+        default : optional
+            Value to return if the key is missing or expired.
+
+        Returns
+        -------
+        V or None
+        """
+        with self._lock:
+            if key not in self._cache:
+                self._misses += 1
+                return default
+
+            value, expiry = self._cache[key]
+
+            if expiry is not None and self._timer() >= expiry:
+                # Entry has expired
+                del self._cache[key]
+                self._misses += 1
+                return default
+
+            # Move to end to mark as recently used
+            self._cache.move_to_end(key)
+            self._hits += 1
+            return value
+
+    def set(self, key: K, value: V, ttl: Optional[float] = None) -> None:
+        """
+        Insert or update a cache entry.
+
+        Parameters
+        ----------
+        key : K
+            The cache key.
+        value : V
+            The value to store.
+        ttl : float or None
+            Time-to-live in seconds for this entry. If None, uses
+            ``default_ttl``. If both are None, entry never expires.
+
+        Raises
+        ------
+        ValueError
+            If *ttl* is provided and is <= 0.
+        """
+        if ttl is not None and ttl <= 0:
+            raise ValueError(f"ttl must be positive or None,

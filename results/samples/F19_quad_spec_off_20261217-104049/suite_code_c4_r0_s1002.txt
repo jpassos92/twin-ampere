@@ -1,0 +1,138 @@
+```python
+# ttl_lru_cache.py
+"""
+Thread-safe LRU cache with per-entry TTL.
+
+Features
+--------
+- Bounded capacity with least-recently-used eviction.
+- Per-entry time-to-live (TTL) in seconds.
+- Thread-safe via a reentrant lock.
+- Useful statistics (hits, misses, evictions, expirations).
+
+Notes
+-----
+- Expiration is evaluated lazily on access.
+- `ttl` may be provided per call via `set()`; otherwise the cache-wide default is used.
+- A TTL of 0 disables expiration for that entry.
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from dataclasses import dataclass
+from types import TracebackType
+from typing import Any, Callable, Iterator, Mapping, Optional, Tuple, Type
+
+
+__all__ = ["TTLCache", "CacheStats", "CacheEntry"]
+
+
+@dataclass(frozen=True)
+class CacheEntry:
+    """Immutable snapshot of a cache entry for inspection."""
+
+    key: Any
+    value: Any
+    ttl: float
+    created_at: float
+    expires_at: Optional[float]
+
+
+@dataclass(frozen=True)
+class CacheStats:
+    """Immutable snapshot of cache statistics."""
+
+    hits: int
+    misses: int
+    evictions: int
+    expirations: int
+    size: int
+    capacity: int
+
+
+class TTLCache:
+    """A thread-safe LRU cache with per-entry TTL (in seconds).
+
+    Parameters
+    ----------
+    capacity : int
+        Maximum number of entries to store. Must be > 0.
+    default_ttl : float, optional
+        Default TTL in seconds applied to entries that don't specify a TTL.
+        Use ``None`` or 0 to disable expiration by default. Must be >= 0.
+    time_fn : Callable[[], float], optional
+        Time provider returning seconds since epoch. Defaults to ``time.monotonic``.
+    """
+
+    __slots__ = (
+        "_capacity",
+        "_default_ttl",
+        "_time_fn",
+        "_lock",
+        "_data",
+        "_hits",
+        "_misses",
+        "_evictions",
+        "_expirations",
+    )
+
+    def __init__(
+        self,
+        capacity: int,
+        default_ttl: Optional[float] = None,
+        time_fn: Callable[[], float] = time.monotonic,
+    ) -> None:
+        if capacity <= 0:
+            raise ValueError("capacity must be a positive integer")
+        if default_ttl is not None and default_ttl < 0:
+            raise ValueError("default_ttl must be >= 0 or None")
+
+        self._capacity: int = int(capacity)
+        self._default_ttl: Optional[float] = None if default_ttl in (None, 0) else float(default_ttl)
+        self._time_fn: Callable[[], float] = time_fn
+
+        self._lock = threading.RLock()
+        self._data: OrderedDict[Any, Tuple[Any, Optional[float]]] = OrderedDict()
+        # Each value is a tuple: (value, expires_at) where expires_at is None to mean no expiry.
+
+        self._hits: int = 0
+        self._misses: int = 0
+        self._evictions: int = 0
+        self._expirations: int = 0
+
+    # ------------------------------------------------------------------
+    # Public API
+    # ------------------------------------------------------------------
+    def get(self, key: Any, default: Optional[Any] = None) -> Optional[Any]:
+        """Get value by key.
+
+        Returns ``default`` if the key is missing or expired. Expired entries
+        are removed lazily and counted as expirations.
+        """
+        with self._lock:
+            if key not in self._data:
+                self._misses += 1
+                return default
+
+            value, expires_at = self._data[key]
+            now = self._time_fn()
+            if expires_at is not None and now >= expires_at:
+                # Lazy expiration
+                del self._data[key]
+                self._expirations += 1
+                self._misses += 1
+                return default
+
+            # Mark as recently used
+            self._data.move_to_end(key)
+            self._hits += 1
+            return value
+
+    def set(self, key: Any, value: Any, ttl: Optional[float] = None) -> None:
+        """Set a value with optional TTL in seconds.
+
+        If ``ttl`` is None, the cache-wide ``default_ttl`` is used. If the
+        effective TTL is 0 or None, the entry does

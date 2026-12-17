@@ -1,0 +1,129 @@
+```python
+"""
+threadsafe_lru_ttl_cache.py
+
+A thread-safe LRU cache with per-entry TTL support.
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from typing import Any, Generic, Hashable, Optional, TypeVar
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+class CacheEntry(Generic[K, V]):
+    """Represents a single cache entry with a value and expiration time."""
+
+    __slots__ = ("key", "value", "expires_at")
+
+    def __init__(self, key: K, value: V, expires_at: Optional[float]) -> None:
+        self.key = key
+        self.value = value
+        self.expires_at = expires_at
+
+    def is_expired(self) -> bool:
+        """Return True if this entry has expired."""
+        if self.expires_at is None:
+            return False
+        return time.monotonic() >= self.expires_at
+
+
+class LRUTTLCache(Generic[K, V]):
+    """
+    A thread-safe LRU cache with per-entry TTL (time-to-live).
+
+    Features:
+        - LRU eviction when capacity is exceeded.
+        - Per-entry TTL; entries expire after their individual TTL.
+        - Thread-safe: all public methods are protected by a reentrant lock.
+        - O(1) amortized get, put, and eviction.
+
+    Args:
+        capacity: Maximum number of entries the cache can hold.
+        default_ttl: Default TTL in seconds for entries. None means no expiration.
+    """
+
+    def __init__(self, capacity: int, default_ttl: Optional[float] = None) -> None:
+        if capacity <= 0:
+            raise ValueError("capacity must be a positive integer")
+        if default_ttl is not None and default_ttl <= 0:
+            raise ValueError("default_ttl must be a positive number or None")
+
+        self._capacity = capacity
+        self._default_ttl = default_ttl
+        self._store: OrderedDict[K, CacheEntry[K, V]] = OrderedDict()
+        self._lock = threading.RLock()
+
+    @property
+    def capacity(self) -> int:
+        """Return the maximum number of entries."""
+        return self._capacity
+
+    @property
+    def default_ttl(self) -> Optional[float]:
+        """Return the default TTL in seconds, or None."""
+        return self._default_ttl
+
+    def __len__(self) -> int:
+        """Return the number of non-expired entries in the cache."""
+        with self._lock:
+            self._evict_expired()
+            return len(self._store)
+
+    def __contains__(self, key: K) -> bool:
+        """Check if key exists and is not expired."""
+        with self._lock:
+            return self._get_entry(key) is not None
+
+    def get(self, key: K, default: Optional[V] = None) -> Optional[V]:
+        """
+        Retrieve the value for *key*.
+
+        Moves the entry to the most-recently-used position.
+        Returns *default* if the key is missing or expired.
+        """
+        with self._lock:
+            entry = self._get_entry(key)
+            if entry is None:
+                return default
+            self._store.move_to_end(key)
+            return entry.value
+
+    def put(self, key: K, value: V, ttl: Optional[float] = None) -> None:
+        """
+        Insert or update a cache entry.
+
+        Args:
+            key: Cache key.
+            value: Value to store.
+            ttl: Time-to-live in seconds for this entry.
+                 Uses default_ttl if None. Pass 0 or negative to mean
+                 no expiration for this entry specifically.
+        """
+        effective_ttl = ttl if ttl is not None else self._default_ttl
+        expires_at: Optional[float] = None
+        if effective_ttl is not None and effective_ttl > 0:
+            expires_at = time.monotonic() + effective_ttl
+
+        with self._lock:
+            if key in self._store:
+                self._store.move_to_end(key)
+                self._store[key] = CacheEntry(key, value, expires_at)
+            else:
+                if len(self._store) >= self._capacity:
+                    self._evict_lru()
+                self._store[key] = CacheEntry(key, value, expires_at)
+
+    def delete(self, key: K) -> bool:
+        """
+        Remove *key* from the cache.
+
+        Returns True if the key was present, False otherwise.
+        """
+        with self._lock:
+            if key in self._store:

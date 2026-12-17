@@ -1,0 +1,15 @@
+```javascript
+async function loadDashboard(userId, done) {
+  try {
+    const user = await getUser(userId);
+    const orders = await getOrders(user.id);
+    const invoices = await getInvoices(orders.map(o => o.id));
+    const shipping = await getShipping(orders);
+    done(null, { user, orders, invoices, shipping });
+  } catch (err) {
+    done(err);
+  }
+}
+```
+
+**What changed:** The nested callbacks were flattened into a linear sequence of `await` calls, each assuming a promise-returning version of the original `get*` function, while the outer `done`-style callback signature and error-forwarding behaviour are preserved. A single `try/catch` block replaces the four repetitive per-step error checks, routing any thrown rejection to `done(err)` exactly as each previous `if (err) return done(err)` did.

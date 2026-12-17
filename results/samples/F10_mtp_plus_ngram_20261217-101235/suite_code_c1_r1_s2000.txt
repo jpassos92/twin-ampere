@@ -1,0 +1,133 @@
+```python
+"""
+threadsafe_lru_cache.py
+
+A production-quality, thread-safe LRU cache with per-entry TTL expiration.
+
+Features:
+    - Least Recently Used (LRU) eviction when capacity is exceeded.
+    - Per-entry Time-To-Live (TTL); expired entries are lazily evicted on access.
+    - Thread-safe via an internal reentrant lock.
+    - Context-manager protocol for deterministic cleanup.
+    - Full type-hint annotations and docstrings.
+
+Usage:
+    from threadsafe_lru_cache import TTLCache
+
+    cache = TTLCache(maxsize=128, default_ttl=60.0)
+    cache.put("key", "value", ttl=30.0)
+    value = cache.get("key")
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from typing import (
+    Any,
+    Callable,
+    Generic,
+    Hashable,
+    Iterator,
+    Optional,
+    Tuple,
+    TypeVar,
+)
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+@dataclass(frozen=True, slots=True)
+class _CacheEntry(Generic[V]):
+    """Internal storage record for a single cache item.
+
+    Attributes:
+        value: The cached value.
+        expires_at: Monotonic timestamp (via ``time.monotonic``) at which the
+            entry is considered expired.  A value of ``float('inf')`` means
+            the entry never expires.
+    """
+
+    value: V
+    expires_at: float
+
+
+class TTLCache(Generic[K, V]):
+    """Thread-safe LRU cache with per-entry TTL expiration.
+
+    Parameters:
+        maxsize: Maximum number of entries the cache will hold.  Must be a
+            positive integer.  When the cache is full, the least-recently-used
+            entry is evicted.
+        default_ttl: Default time-to-live in seconds applied to entries when
+            no explicit *ttl* is given at insertion time.  Use ``None`` for
+            entries that never expire.  Must be a positive number or ``None``.
+        time_fn: Callable returning the current monotonic time (defaults to
+            ``time.monotonic``).  Exposed for testing purposes.
+
+    Raises:
+        ValueError: If *maxsize* is not a positive integer, or if *default_ttl*
+            is neither ``None`` nor a positive number.
+
+    Example:
+        >>> cache = TTLCache[str, int](maxsize=3, default_ttl=10.0)
+        >>> cache.put("a", 1)
+        >>> cache.get("a")
+        1
+        >>> cache.get("missing") is None
+        True
+    """
+
+    __slots__ = (
+        "_cache",
+        "_default_ttl",
+        "_lock",
+        "_maxsize",
+        "_time_fn",
+        "_hits",
+        "_misses",
+        "_evictions",
+        "_expired_count",
+    )
+
+    def __init__(
+        self,
+        maxsize: int,
+        default_ttl: Optional[float] = None,
+        *,
+        time_fn: Callable[[], float] = time.monotonic,
+    ) -> None:
+        if not isinstance(maxsize, int) or maxsize <= 0:
+            raise ValueError(f"maxsize must be a positive integer, got {maxsize!r}")
+        if default_ttl is not None and (not isinstance(default_ttl, (int, float)) or default_ttl <= 0):
+            raise ValueError(
+                f"default_ttl must be a positive number or None, got {default_ttl!r}"
+            )
+
+        self._maxsize: int = maxsize
+        self._default_ttl: Optional[float] = float(default_ttl) if default_ttl is not None else None
+        self._time_fn: Callable[[], float] = time_fn
+        self._cache: OrderedDict[K, _CacheEntry[V]] = OrderedDict()
+        self._lock: threading.RLock = threading.RLock()
+
+        # Statistics counters
+        self._hits: int = 0
+        self._misses: int = 0
+        self._evictions: int = 0
+        self._expired_count: int = 0
+
+    # ------------------------------------------------------------------
+    # Public API
+    # ------------------------------------------------------------------
+
+    def get(
+        self,
+        key: K,
+        default: Optional[V] = None,
+    ) -> Optional[V]:
+        """Retrieve the value associated with *key*.
+
+        If the entry exists but has expired, it is removed and

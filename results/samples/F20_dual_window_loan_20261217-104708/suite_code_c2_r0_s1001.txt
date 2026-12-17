@@ -1,0 +1,140 @@
+```python
+"""
+ttllru.py — Thread-safe LRU cache with per-entry TTL expiration.
+
+Features:
+    - O(1) get / put using an OrderedDict-based LRU eviction policy.
+    - Per-entry time-to-live (TTL) in seconds.
+    - Fully thread-safe via a reentrant lock.
+    - Configurable maximum capacity with automatic LRU eviction.
+    - Optional lazy and eager (background-thread) expiration.
+    - Statistics tracking (hits, misses, expirations, evictions).
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from typing import (
+    Any,
+    Callable,
+    Generic,
+    Hashable,
+    Iterator,
+    Optional,
+    TypeVar,
+)
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+# ---------------------------------------------------------------------------
+# Cache entry
+# ---------------------------------------------------------------------------
+
+@dataclass(slots=True)
+class _CacheEntry(Generic[K, V]):
+    """Internal storage record for a single cache entry."""
+
+    key: K
+    value: V
+    expires_at: Optional[float]  # absolute monotonic deadline; None ⇒ never
+
+    def is_expired(self, now: float) -> bool:
+        """Return ``True`` if the entry has exceeded its TTL."""
+        return self.expires_at is not None and now >= self.expires_at
+
+
+# ---------------------------------------------------------------------------
+# Statistics
+# ---------------------------------------------------------------------------
+
+@dataclass(slots=True)
+class CacheStats:
+    """Snapshot of cache usage statistics."""
+
+    hits: int = 0
+    misses: int = 0
+    expirations: int = 0
+    evictions: int = 0
+    sets: int = 0
+
+    @property
+    def hit_ratio(self) -> float:
+        """Return the hit ratio, or 0.0 if no lookups have been made."""
+        total = self.hits + self.misses
+        return self.hits / total if total else 0.0
+
+
+# ---------------------------------------------------------------------------
+# TTLLRUCache
+# ---------------------------------------------------------------------------
+
+class TTLLRUCache(Generic[K, V]):
+    """Thread-safe LRU cache with per-entry TTL expiration.
+
+    Parameters
+    ----------
+    max_size:
+        Maximum number of entries the cache may hold.  Must be ≥ 1.
+    default_ttl:
+        Default time-to-live (in seconds) applied to entries that do not
+        specify an explicit ``ttl`` in :pymeth:`put`.  ``None`` means
+        entries never expire by default.
+    on_evict:
+        Optional callback invoked with ``(key, value)`` whenever an entry
+        is removed due to LRU eviction or explicit deletion.
+
+    Examples
+    --------
+    >>> cache: TTLLRUCache[str, int] = TTLLRUCache(max_size=128)
+    >>> cache.put("answer", 42, ttl=60)
+    >>> cache.get("answer")
+    42
+    """
+
+    def __init__(
+        self,
+        max_size: int = 128,
+        default_ttl: Optional[float] = None,
+        on_evict: Optional[Callable[[K, V], Any]] = None,
+    ) -> None:
+        if max_size < 1:
+            raise ValueError("max_size must be ≥ 1")
+        if default_ttl is not None and default_ttl <= 0:
+            raise ValueError("default_ttl must be positive or None")
+
+        self._max_size = max_size
+        self._default_ttl = default_ttl
+        self._on_evict = on_evict
+        self._lock = threading.RLock()
+        self._store: OrderedDict[K, _CacheEntry[K, V]] = OrderedDict()
+        self._stats = CacheStats()
+
+        # Background sweeper (optional, started via start_sweeper)
+        self._sweeper_thread: Optional[threading.Thread] = None
+        self._sweeper_stop = threading.Event()
+
+    # -- public helpers -----------------------------------------------------
+
+    @property
+    def max_size(self) -> int:
+        """Return the configured maximum cache size."""
+        return self._max_size
+
+    @property
+    def stats(self) -> CacheStats:
+        """Return a snapshot of :class:`CacheStats`."""
+        with self._lock:
+            return CacheStats(
+                hits=self._stats.hits,
+                misses=self._stats.misses,
+                expirations=self._stats.expirations,
+                evictions=self._stats.evictions,
+                sets=self._stats.sets,
+            )
+
+    def

@@ -1,0 +1,22 @@
+Here is a summary of the documentation for a new user, grouped by function:
+
+**General & System Information**
+*   **Help & Info**: Use `-h`, `--usage`, or `--version` for help and build info; use `--list-devices` to see available hardware.
+*   **Threading**: Control CPU usage with `-t` (generation threads), `-tb` (batch threads), and `--prio` (process priority).
+*   **CPU Affinity**: Pin execution to specific cores using `-C` (mask), `-Cr` (range), and `--numa` (NUMA optimization).
+
+**Model Generation & Context**
+*   **Context Size**: Set the prompt context window with `-c` and the number of tokens to generate with `-n`.
+*   **Batching**: Define processing sizes using `-b` (logical) and `-ub` (physical) batch sizes.
+*   **RoPE Scaling**: Manage context expansion via `--rope-scaling` (methods like yarn/linear) and `--rope-freq-base`.
+
+**Memory Management & Caching (KV)**
+*   **Cache Types**: Define KV cache precision with `-ctk` (Key) and `-ctv` (Value) (e.g., f16, q8_0), and state cache with `-cts`.
+*   **Memory Loading**: Choose how the model loads into memory with `-lm` (e.g., mmap, mlock to keep in RAM).
+*   **Offloading**: Use `-kvo` to enable KV cache offloading and `--kv-gpu-tokens` to manage how many cells stay in GPU memory.
+*   **SJ-KVaRN**: A specialized tiered cache system with extensive options (`--sjkvarn-*`) for managing "sealed" vs. "unsealed" memory states.
+
+**Device & MoE (Mixture of Experts) Configuration**
+*   **Device Selection**: Use `--device` to specify which GPUs or hardware to use for offloading.
+*   **MoE Placement**: Manage expert weights with `--cpu-moe` (keep on CPU) or `--n-cpu-moe` (keep first N layers on CPU).
+*   **MoE Caching**: Optimize expert performance using `--moe-cache` to keep "hot" experts in spare VRAM.

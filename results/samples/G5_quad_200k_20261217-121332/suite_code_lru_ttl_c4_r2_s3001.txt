@@ -1,0 +1,250 @@
+```python
+"""
+ttl_lru_cache.py
+
+A thread-safe LRU (Least Recently Used) cache with per-entry TTL (Time-To-Live) support.
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from typing import Any, Generic, Hashable, Optional, TypeVar
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+class TTLLRUCache(Generic[K, V]):
+    """A thread-safe LRU cache with per-entry TTL expiration.
+
+    Args:
+        capacity: Maximum number of entries the cache can hold.
+        default_ttl: Default time-to-live in seconds for each entry. Can be
+            overridden on a per-set basis.
+
+    Raises:
+        ValueError: If capacity is not a positive integer.
+    """
+
+    def __init__(self, capacity: int, default_ttl: float = 60.0) -> None:
+        if capacity <= 0:
+            raise ValueError("Capacity must be a positive integer.")
+        if default_ttl <= 0:
+            raise ValueError("default_ttl must be a positive number.")
+        self._capacity: int = capacity
+        self._default_ttl: float = default_ttl
+        self._cache: OrderedDict[K, tuple[V, float]] = OrderedDict()
+        self._lock: threading.Lock = threading.Lock()
+
+    @property
+    def capacity(self) -> int:
+        """Return the maximum capacity of the cache."""
+        return self._capacity
+
+    @property
+    def default_ttl(self) -> float:
+        """Return the default TTL in seconds."""
+        return self._default_ttl
+
+    def __len__(self) -> int:
+        """Return the number of non-expired entries currently in the cache."""
+        with self._lock:
+            self._evict_expired()
+            return len(self._cache)
+
+    def __contains__(self, key: K) -> bool:
+        """Check if a key exists in the cache and has not expired."""
+        with self._lock:
+            if key in self._cache:
+                value, expires_at = self._cache[key]
+                if time.monotonic() < expires_at:
+                    return True
+                del self._cache[key]
+            return False
+
+    def get(self, key: K, default: Optional[V] = None) -> Optional[V]:
+        """Retrieve the value associated with the key.
+
+        If the entry has expired, it is removed and the default is returned.
+        Accessing an entry marks it as recently used.
+
+        Args:
+            key: The cache key to look up.
+            default: Value to return if the key is not found or has expired.
+
+        Returns:
+            The cached value, or default if not found/expired.
+        """
+        with self._lock:
+            if key not in self._cache:
+                return default
+            value, expires_at = self._cache[key]
+            if time.monotonic() >= expires_at:
+                del self._cache[key]
+                return default
+            # Move to end to mark as recently used
+            self._cache.move_to_end(key)
+            return value
+
+    def set(self, key: K, value: V, ttl: Optional[float] = None) -> None:
+        """Insert or update a cache entry.
+
+        If the cache is at capacity, the least recently used entry is evicted.
+
+        Args:
+            key: The cache key.
+            value: The value to store.
+            ttl: Time-to-live in seconds for this entry. If None, uses default_ttl.
+
+        Raises:
+            ValueError: If ttl is not a positive number.
+        """
+        if ttl is not None and ttl <= 0:
+            raise ValueError("ttl must be a positive number.")
+        effective_ttl = ttl if ttl is not None else self._default_ttl
+        expires_at = time.monotonic() + effective_ttl
+
+        with self._lock:
+            if key in self._cache:
+                self._cache.move_to_end(key)
+                self._cache[key] = (value, expires_at)
+            else:
+                if len(self._cache) >= self._capacity:
+                    # Evict least recently used (first item)
+                    self._cache.popitem(last=False)
+                self._cache[key] = (value, expires_at)
+
+    def delete(self, key: K) -> bool:
+        """Remove a specific entry from the cache.
+
+        Args:
+            key: The cache key to remove.
+
+        Returns:
+            True if the key was removed, False if it didn't exist.
+        """
+        with self._lock:
+            if key in self._cache:
+                del self._cache[key]
+                return True
+            return False
+
+    def clear(self) -> None:
+        """Remove all entries from the cache."""
+        with self._lock:
+            self._cache.clear()
+
+    def keys(self) -> list[K]:
+        """Return a list of non-expired keys, from most to least recently used."""
+        with self._lock:
+            self._evict_expired()
+            return list(reversed(list(self._cache.keys())))
+
+    def items(self) -> list[tuple[K, V]]:
+        """Return a list of (key, value) pairs for non-expired entries.
+
+        Ordered from most to least recently used.
+        """
+        with self._lock:
+            self._evict_expired()
+            return [
+                (k, v[0]) for k, v in reversed(list(self._cache.items()))
+            ]
+
+    def _evict_expired(self) -> None:
+        """Remove all expired entries from the cache. Must be called with lock held."""
+        now = time.monotonic()
+        expired_keys = [
+            k for k, (_, expires_at) in self._cache.items() if now >= expires_at
+        ]
+        for k in expired_keys:
+            del self._cache[k]
+
+
+# =============================================================================
+# pytest test suite
+# =============================================================================
+
+import pytest
+import threading
+import time
+from unittest.mock import patch
+
+
+class TestTTLLRUCacheBasicOperations:
+    """Tests for basic cache operations."""
+
+    def test_init_validates_capacity(self):
+        with pytest.raises(ValueError):
+            TTLLRUCache(capacity=0)
+        with pytest.raises(ValueError):
+            TTLLRUCache(capacity=-5)
+
+    def test_init_validates_default_ttl(self):
+        with pytest.raises(ValueError):
+            TTLLRUCache(capacity=10, default_ttl=0)
+        with pytest.raises(ValueError):
+            TTLLRUCache(capacity=10, default_ttl=-1)
+
+    def test_set_and_get(self):
+        cache = TTLLRUCache[str, int](capacity=10, default_ttl=60.0)
+        cache.set("key1", 42)
+        assert cache.get("key1") == 42
+
+    def test_get_missing_key_returns_default(self):
+        cache = TTLLRUCache[str, int](capacity=10)
+        assert cache.get("nonexistent") is None
+        assert cache.get("nonexistent", 99) == 99
+
+    def test_set_overwrites_existing_key(self):
+        cache = TTLLRUCache[str, str](capacity=10)
+        cache.set("k", "v1")
+        cache.set("k", "v2")
+        assert cache.get("k") == "v2"
+        assert len(cache) == 1
+
+    def test_len(self):
+        cache = TTLLRUCache[int, int](capacity=5)
+        assert len(cache) == 0
+        cache.set(1, 100)
+        cache.set(2, 200)
+        assert len(cache) == 2
+
+    def test_contains(self):
+        cache = TTLLRUCache[str, int](capacity=10)
+        cache.set("present", 1)
+        assert "present" in cache
+        assert "absent" not in cache
+
+    def test_delete_existing_key(self):
+        cache = TTLLRUCache[str, int](capacity=10)
+        cache.set("x", 1)
+        assert cache.delete("x") is True
+        assert cache.get("x") is None
+        assert len(cache) == 0
+
+    def test_delete_nonexistent_key(self):
+        cache = TTLLRUCache[str, int](capacity=10)
+        assert cache.delete("ghost") is False
+
+    def test_clear(self):
+        cache = TTLLRUCache[int, int](capacity=10)
+        cache.set(1, 1)
+        cache.set(2, 2)
+        cache.set(3, 3)
+        cache.clear()
+        assert len(cache) == 0
+        assert cache.get(1) is None
+
+    def test_set_invalid_ttl(self):
+        cache = TTLLRUCache[str, int](capacity=10)
+        with pytest.raises(ValueError):
+            cache.set("k", 1, ttl=0)
+        with pytest.raises(ValueError):
+            cache.set("k", 1, ttl=-5)
+
+
+class TestTTLLRUCacheEviction:
+    """Tests for LRU eviction behavior."""

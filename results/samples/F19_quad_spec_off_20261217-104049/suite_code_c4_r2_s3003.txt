@@ -1,0 +1,135 @@
+```python
+"""
+threadsafe_lru_cache.py
+
+A thread-safe Least-Recently-Used (LRU) cache with per-entry Time-To-Live (TTL) support.
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from typing import Any, Generic, Hashable, Optional, TypeVar
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+class CacheEntry(Generic[K, V]):
+    """Represents a single cache entry with value and expiration time."""
+
+    __slots__ = ("value", "expires_at")
+
+    def __init__(self, value: V, expires_at: Optional[float]) -> None:
+        """
+        Initialize a cache entry.
+
+        Args:
+            value: The cached value.
+            expires_at: Unix timestamp when this entry expires, or None for no expiration.
+        """
+        self.value = value
+        self.expires_at = expires_at
+
+    def is_expired(self, now: Optional[float] = None) -> bool:
+        """
+        Check if this entry has expired.
+
+        Args:
+            now: Current timestamp override for testing. Defaults to time.time().
+
+        Returns:
+            True if the entry is expired, False otherwise.
+        """
+        if self.expires_at is None:
+            return False
+        current = now if now is not None else time.time()
+        return current >= self.expires_at
+
+
+class ThreadSafeLRUCache(Generic[K, V]):
+    """
+    A thread-safe LRU cache with per-entry TTL support.
+
+    This cache evicts the least recently used entries when the maximum capacity
+    is reached. Each entry can have an individual TTL (time-to-live) in seconds.
+    Expired entries are treated as missing and are lazily removed.
+
+    All public methods are thread-safe and can be called concurrently.
+
+    Example:
+        >>> cache = ThreadSafeLRUCache[str, int](capacity=2, default_ttl=10.0)
+        >>> cache.put("a", 1)
+        >>> cache.put("b", 2, ttl=5.0)
+        >>> cache.get("a")
+        1
+        >>> cache.get("c")
+        None
+    """
+
+    def __init__(self, capacity: int, default_ttl: Optional[float] = None) -> None:
+        """
+        Initialize the LRU cache.
+
+        Args:
+            capacity: Maximum number of entries the cache can hold. Must be positive.
+            default_ttl: Default TTL in seconds for entries. None means no expiration.
+
+        Raises:
+            ValueError: If capacity is not positive or default_ttl is negative.
+        """
+        if capacity <= 0:
+            raise ValueError(f"capacity must be positive, got {capacity}")
+        if default_ttl is not None and default_ttl < 0:
+            raise ValueError(f"default_ttl must be non-negative or None, got {default_ttl}")
+
+        self._capacity = capacity
+        self._default_ttl = default_ttl
+        self._cache: OrderedDict[K, CacheEntry[K, V]] = OrderedDict()
+        self._lock = threading.Lock()
+
+    @property
+    def capacity(self) -> int:
+        """Return the maximum capacity of the cache."""
+        return self._capacity
+
+    @property
+    def default_ttl(self) -> Optional[float]:
+        """Return the default TTL in seconds, or None."""
+        return self._default_ttl
+
+    def __len__(self) -> int:
+        """Return the number of non-expired entries in the cache."""
+        with self._lock:
+            self._evict_expired()
+            return len(self._cache)
+
+    def __contains__(self, key: K) -> bool:
+        """Check if a key exists in the cache and is not expired."""
+        with self._lock:
+            entry = self._cache.get(key)
+            if entry is None:
+                return False
+            if entry.is_expired():
+                del self._cache[key]
+                return False
+            self._cache.move_to_end(key)
+            return True
+
+    def get(self, key: K, default: Optional[V] = None) -> Optional[V]:
+        """
+        Retrieve a value from the cache.
+
+        If the key exists and has not expired, moves it to the end (most recently used)
+        and returns its value. Otherwise, returns the default value.
+
+        Args:
+            key: The cache key.
+            default: Value to return if key is not found or expired.
+
+        Returns:
+            The cached value, or default if not found/expired.
+        """
+        with self._lock:
+            entry = self._cache.get

@@ -1,0 +1,139 @@
+```python
+"""
+lru_ttl_cache.py
+
+A thread-safe, per-entry-TTL, LRU cache with full type hints and docstrings.
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from typing import (
+    Any,
+    Callable,
+    Dict,
+    Generic,
+    Hashable,
+    Optional,
+    Tuple,
+    TypeVar,
+    Union,
+)
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+class CacheEntry(Generic[K, V]):
+    """A single cache entry storing a value, its creation time, and TTL."""
+
+    __slots__ = ("key", "value", "expires_at", "created_at")
+
+    def __init__(self, key: K, value: V, ttl: Optional[float]) -> None:
+        self.key: K = key
+        self.value: V = value
+        now: float = time.monotonic()
+        self.created_at: float = now
+        self.expires_at: Optional[float] = now + ttl if ttl is not None else None
+
+    def is_expired(self) -> bool:
+        """Return True if this entry has exceeded its TTL."""
+        if self.expires_at is None:
+            return False
+        return time.monotonic() >= self.expires_at
+
+    def remaining_ttl(self) -> Optional[float]:
+        """Return seconds remaining before expiration, or None if no TTL."""
+        if self.expires_at is None:
+            return None
+        remaining = self.expires_at - time.monotonic()
+        return max(0.0, remaining)
+
+
+class LRUTTLCache(Generic[K, V]):
+    """
+    Thread-safe LRU cache with per-entry TTL.
+
+    Parameters
+    ----------
+    capacity : int
+        Maximum number of entries to store. Must be > 0.
+    default_ttl : Optional[float]
+        Default time-to-live in seconds for cache entries.
+        If None, entries never expire unless overridden at put-time.
+    on_evict : Optional[Callable[[K, V], None]]
+        Optional callback invoked with (key, value) when an entry is evicted.
+
+    Raises
+    ------
+    ValueError
+        If capacity is not a positive integer.
+    """
+
+    def __init__(
+        self,
+        capacity: int,
+        default_ttl: Optional[float] = None,
+        on_evict: Optional[Callable[[K, V], None]] = None,
+    ) -> None:
+        if not isinstance(capacity, int) or capacity <= 0:
+            raise ValueError(f"capacity must be a positive integer, got {capacity!r}")
+        if default_ttl is not None and default_ttl <= 0:
+            raise ValueError(f"default_ttl must be positive or None, got {default_ttl!r}")
+
+        self._capacity: int = capacity
+        self._default_ttl: Optional[float] = default_ttl
+        self._on_evict: Optional[Callable[[K, V], None]] = on_evict
+        self._store: OrderedDict[K, CacheEntry[K, V]] = OrderedDict()
+        self._lock: threading.Lock = threading.Lock()
+
+        # Stats
+        self._hits: int = 0
+        self._misses: int = 0
+        self._evictions: int = 0
+
+    # ------------------------------------------------------------------
+    # Public API
+    # ------------------------------------------------------------------
+
+    def get(self, key: K, default: Optional[V] = None) -> Optional[V]:
+        """
+        Retrieve the value associated with *key*.
+
+        Moves the entry to the end (most-recently-used) on hit.
+        Returns *default* if the key is missing or expired.
+        """
+        with self._lock:
+            entry = self._store.get(key)
+            if entry is None:
+                self._misses += 1
+                return default
+
+            if entry.is_expired():
+                del self._store[key]
+                self._misses += 1
+                return default
+
+            # Move to end → most recently used
+            self._store.move_to_end(key)
+            self._hits += 1
+            return entry.value
+
+    def put(self, key: K, value: V, ttl: Optional[float] = None) -> None:
+        """
+        Insert or update a cache entry.
+
+        Parameters
+        ----------
+        key : K
+            Cache key.
+        value : V
+            Value to store.
+        ttl : Optional[float]
+            Per-entry TTL in seconds. Falls back to default_ttl if None.
+        """
+        effective_ttl = ttl if ttl is not None else self._default_ttl
+
+        with self

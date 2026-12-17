@@ -1,0 +1,135 @@
+```python
+"""
+ttl_lru_cache — A thread-safe LRU cache with per-entry TTL expiration.
+
+Features:
+    - O(1) get/set/evict using OrderedDict internals.
+    - Per-entry time-to-live (TTL) in seconds.
+    - Thread-safe via reentrant locking.
+    - Optional max-size eviction (LRU order).
+    - Context-manager support for deterministic cleanup.
+    - Stats tracking (hits, misses, evictions, expirations).
+
+Example:
+    >>> cache = TTLCache(max_size=128, default_ttl=60.0)
+    >>> cache.put("key", "value")
+    >>> cache.get("key")
+    'value'
+    >>> cache.clear()
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from typing import Any, Generic, Hashable, Optional, TypeVar
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+__all__ = ["TTLCache", "CacheStats"]
+
+
+@dataclass(frozen=True)
+class CacheStats:
+    """Snapshot of cache operational statistics."""
+
+    hits: int = 0
+    misses: int = 0
+    evictions: int = 0
+    expirations: int = 0
+    current_size: int = 0
+
+
+@dataclass
+class _Entry(Generic[K, V]):
+    """Internal cache entry with value and expiration timestamp."""
+
+    value: V
+    expires_at: Optional[float]  # None means no expiration
+
+    def is_expired(self, now: float) -> bool:
+        """Return True if this entry has passed its TTL."""
+        if self.expires_at is None:
+            return False
+        return now >= self.expires_at
+
+
+class TTLCache(Generic[K, V]):
+    """
+    Thread-safe LRU cache with per-entry TTL expiration.
+
+    Parameters
+    ----------
+    max_size : int
+        Maximum number of entries. Must be >= 1. When the cache is full,
+        the least-recently-used entry is evicted on insertion.
+    default_ttl : float or None
+        Default time-to-live in seconds for entries. ``None`` means entries
+        never expire unless explicitly overridden at put-time.
+    time_fn : callable
+        A zero-argument callable returning the current time as a float
+        (default: :func:`time.monotonic`). Useful for testing.
+
+    Raises
+    ------
+    ValueError
+        If ``max_size`` < 1 or ``default_ttl`` < 0.
+
+    Notes
+    -----
+    - All public methods are thread-safe.
+    - Expiration is lazy: expired entries are removed on access or eviction,
+      not by a background thread.
+    - ``get`` does *not* count as a use for LRU ordering; only ``put``
+      and ``__getitem__`` promote entries. Use ``get_and_promote`` if you
+      need promotion on read.
+    """
+
+    def __init__(
+        self,
+        max_size: int = 128,
+        default_ttl: Optional[float] = 60.0,
+        time_fn: Any = time.monotonic,
+    ) -> None:
+        if max_size < 1:
+            raise ValueError(f"max_size must be >= 1, got {max_size}")
+        if default_ttl is not None and default_ttl < 0:
+            raise ValueError(f"default_ttl must be >= 0 or None, got {default_ttl}")
+
+        self._max_size = max_size
+        self._default_ttl = default_ttl
+        self._time_fn = time_fn
+        self._store: OrderedDict[K, _Entry[K, V]] = OrderedDict()
+        self._lock = threading.RLock()
+
+        # Stats counters (guarded by lock for reads via stats property)
+        self._hits: int = 0
+        self._misses: int = 0
+        self._evictions: int = 0
+        self._expirations: int = 0
+
+    # ------------------------------------------------------------------
+    # Public API
+    # ------------------------------------------------------------------
+
+    def put(
+        self,
+        key: K,
+        value: V,
+        ttl: Optional[float] = None,
+    ) -> None:
+        """
+        Insert or update a cache entry.
+
+        Parameters
+        ----------
+        key : K
+            Hashable cache key.
+        value : V
+            Value to store.
+        ttl : float or None
+            Per-entry TTL in seconds. ``None`` uses the cache default.
+            A ttl of 0 means immediate expiration (entry

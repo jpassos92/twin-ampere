@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}llama-server monitor{% endblock %}</title>
+<link rel="stylesheet" href="{{ url_for('static', path='style.css') }}">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">llama-server monitor</div>
+  <nav>
+    <a href="/" class="{{ 'on' if page == 'live' }}">Live</a>
+    <a href="/results" class="{{ 'on' if page == 'results' }}">Benchmark results</a>
+    <a href="/api/status">JSON</a>
+    <a href="/api/docs">API</a>
+  </nav>
+  <div class="target">{{ settings.server_url }}</div>
+</header>
+<main>
+{% block content %}{% endblock %}
+</main>
+<footer>monitor {{ version }} &middot; poll {{ settings.poll_s }} s &middot; history {{ (settings.history_s / 60) | round | int }} min</footer>
+{% block scripts %}{% endblock %}
+</body>
+</html>

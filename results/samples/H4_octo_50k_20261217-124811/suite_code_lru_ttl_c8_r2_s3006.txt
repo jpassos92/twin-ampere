@@ -1,0 +1,279 @@
+```python
+"""
+ttl_lru_cache.py — Thread-safe LRU cache with per-entry TTL.
+
+Usage:
+    cache = TTLLRUCache(maxsize=128)
+    cache.put("key", "value", ttl=60.0)
+    value = cache.get("key")
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from typing import Any, Dict, Optional, Tuple
+
+
+# ---------------------------------------------------------------------------
+# Internal storage node
+# ---------------------------------------------------------------------------
+
+class _CacheEntry:
+    """Represents a single cached item with its value and expiration time."""
+
+    __slots__ = ("value", "expires_at")
+
+    def __init__(self, value: Any, expires_at: float) -> None:
+        self.value: Any = value
+        self.expires_at: float = expires_at
+
+    def is_expired(self) -> bool:
+        """Return True if the entry's TTL has elapsed."""
+        return time.monotonic() > self.expires_at
+
+
+# ---------------------------------------------------------------------------
+# Public cache class
+# ---------------------------------------------------------------------------
+
+class TTLLRUCache:
+    """
+    A thread-safe Least-Recently-Used (LRU) cache where every entry carries
+    its own Time-To-Live (TTL) in seconds.
+
+    Parameters
+    ----------
+    maxsize : int
+        Maximum number of entries the cache can hold. Must be >= 1.
+    default_ttl : float
+        Default TTL (in seconds) applied when *put* is called without an
+        explicit ``ttl`` argument. Must be > 0.
+
+    Notes
+    -----
+    * All public methods are safe to call from multiple threads.
+    * Expired entries are evicted lazily on access and proactively when
+      the cache is full.
+    * ``time.monotonic`` is used so the cache is immune to wall-clock jumps.
+    """
+
+    def __init__(self, maxsize: int = 128, default_ttl: float = 300.0) -> None:
+        if maxsize < 1:
+            raise ValueError("maxsize must be >= 1")
+        if default_ttl <= 0:
+            raise ValueError("default_ttl must be > 0")
+
+        self._maxsize: int = maxsize
+        self._default_ttl: float = default_ttl
+        self._cache: OrderedDict[str, _CacheEntry] = OrderedDict()
+        self._lock: threading.Lock = threading.Lock()
+
+        # Statistics counters (best-effort under concurrency)
+        self._hits: int = 0
+        self._misses: int = 0
+        self._evictions: int = 0
+
+    # ------------------------------------------------------------------
+    # Properties
+    # ------------------------------------------------------------------
+
+    @property
+    def maxsize(self) -> int:
+        """Maximum number of entries the cache can hold."""
+        return self._maxsize
+
+    @property
+    def default_ttl(self) -> float:
+        """Default TTL in seconds for new entries."""
+        return self._default_ttl
+
+    @property
+    def size(self) -> int:
+        """Current number of (potentially expired) entries in the cache."""
+        with self._lock:
+            return len(self._cache)
+
+    @property
+    def stats(self) -> Dict[str, int]:
+        """Return a snapshot of cache hit/miss/eviction counters."""
+        with self._lock:
+            return {
+                "hits": self._hits,
+                "misses": self._misses,
+                "evictions": self._evictions,
+            }
+
+    # ------------------------------------------------------------------
+    # Core API
+    # ------------------------------------------------------------------
+
+    def get(self, key: str) -> Optional[Any]:
+        """
+        Retrieve the value associated with *key*.
+
+        Returns the cached value if the entry exists and has not expired,
+        otherwise returns ``None``. Accessing a live entry marks it as
+        recently used.
+        """
+        with self._lock:
+            entry = self._cache.get(key)
+            if entry is None:
+                self._misses += 1
+                return None
+
+            if entry.is_expired():
+                # Remove expired entry
+                del self._cache[key]
+                self._misses += 1
+                return None
+
+            # Move to end to mark as recently used
+            self._cache.move_to_end(key)
+            self._hits += 1
+            return entry.value
+
+    def put(self, key: str, value: Any, ttl: Optional[float] = None) -> None:
+        """
+        Insert or update *key* in the cache with the given *value* and *ttl*.
+
+        Parameters
+        ----------
+        key : str
+            Cache key.
+        value : Any
+            Value to store.
+        ttl : float, optional
+            Time-to-live in seconds. If ``None``, uses ``default_ttl``.
+        """
+        if ttl is not None and ttl <= 0:
+            raise ValueError("ttl must be > 0")
+
+        effective_ttl = ttl if ttl is not None else self._default_ttl
+        expires_at = time.monotonic() + effective_ttl
+
+        with self._lock:
+            if key in self._cache:
+                # Update existing entry
+                self._cache.move_to_end(key)
+                self._cache[key] = _CacheEntry(value, expires_at)
+                return
+
+            # Evict if at capacity
+            if len(self._cache) >= self._maxsize:
+                self._evict_one()
+
+            self._cache[key] = _CacheEntry(value, expires_at)
+
+    def delete(self, key: str) -> bool:
+        """
+        Remove *key* from the cache.
+
+        Returns ``True`` if the key existed, ``False`` otherwise.
+        """
+        with self._lock:
+            if key in self._cache:
+                del self._cache[key]
+                return True
+            return False
+
+    def clear(self) -> None:
+        """Remove all entries from the cache."""
+        with self._lock:
+            self._cache.clear()
+
+    def purge_expired(self) -> int:
+        """
+        Proactively remove all expired entries.
+
+        Returns the number of entries removed.
+        """
+        removed = 0
+        with self._lock:
+            expired_keys = [
+                k for k, entry in self._cache.items() if entry.is_expired()
+            ]
+            for k in expired_keys:
+                del self._cache[k]
+                removed += 1
+        return removed
+
+    def keys(self) -> list[str]:
+        """Return a snapshot of non-expired keys (oldest first)."""
+        with self._lock:
+            return [
+                k for k, entry in self._cache.items() if not entry.is_expired()
+            ]
+
+    def __contains__(self, key: str) -> bool:
+        """Return True if *key* exists and is not expired."""
+        with self._lock:
+            entry = self._cache.get(key)
+            if entry is None:
+                return False
+            if entry.is_expired():
+                del self._cache[key]
+                return False
+            return True
+
+    def __len__(self) -> int:
+        """Return the number of entries (including potentially expired ones)."""
+        with self._lock:
+            return len(self._cache)
+
+    def __repr__(self) -> str:
+        return (
+            f"TTLLRUCache(maxsize={self._maxsize}, "
+            f"default_ttl={self._default_ttl}, size={len(self._cache)})"
+        )
+
+    # ------------------------------------------------------------------
+    # Internal helpers
+    # ------------------------------------------------------------------
+
+    def _evict_one(self) -> None:
+        """Evict the least-recently-used entry. Caller must hold the lock."""
+        # First, try to evict an expired entry from the front
+        while self._cache:
+            key, entry = next(iter(self._cache.items()))
+            if entry.is_expired():
+                del self._cache[key]
+                self._evictions += 1
+                return
+            # If not expired, evict the LRU (first item)
+            self._cache.popitem(last=False)
+            self._evictions += 1
+            return
+
+
+# ========================================================================
+# Decorator convenience
+# ========================================================================
+
+def ttl_lru_cache(maxsize: int = 128, default_ttl: float = 300.0):
+    """
+    Decorator that wraps a function with a TTL-LRU cache.
+
+    Usage::
+
+        @ttl_lru_cache(maxsize=64, default_ttl=60)
+        def expensive(x: int) -> int:
+            return x ** 2
+
+    The returned object has ``.cache`` (the :class:`TTLLRUCache` instance),
+    ``.cache_clear()``, and ``.cache_info()`` methods.
+    """
+    import functools
+    import inspect
+
+    def decorator(func):
+        cache = TTLLRUCache(maxsize=maxsize, default_ttl=default_ttl)
+
+        @functools.wraps(func)
+        def wrapper(*args, **kwargs):
+            key = _make_key(args, kwargs)
+            result = cache.get(key)
+            if result is not None:
+                return result
+            result = func(*

@@ -1,0 +1,19 @@
+Lisbon: 867344
+Osaka: 784051
+Nairobi: 667743
+Quito: 453511
+Tromso: 627476
+
+---
+
+**How Long Documents Are Processed by Language Models**
+
+Language models process documents by converting text into tokens, encoding those tokens into numerical representations, and running them through multiple layers of neural network computation. The time required to process a document depends on several interrelated factors, including the model's architecture, the length of the input, the hardware available, and the specific implementation details of the inference pipeline.
+
+At the most fundamental level, processing time scales with the number of tokens in the input. A document containing thousands of tokens requires more matrix multiplications during both the prefill phase and subsequent generation phases. The prefill phase, where the model reads and encodes the entire input context, is particularly compute-intensive because it involves parallel attention computations across all input positions. Longer documents mean larger attention matrices, which grow quadratically in standard transformer architectures unless optimizations like sliding window attention or sparse attention patterns are employed.
+
+Hardware plays a decisive role. A GPU with high memory bandwidth can process tokens faster than one with limited throughput. Techniques like quantization reduce the precision of model weights, allowing faster computation and lower memory usage. Batching multiple requests together can improve throughput, though it introduces latency trade-offs. Speculative decoding, where a smaller draft model proposes candidate tokens that a larger model verifies, can accelerate generation without sacrificing quality.
+
+Context window size imposes an additional constraint. Models with larger context windows can process longer documents in a single pass, but doing so demands proportionally more memory. When documents exceed the context window, strategies such as chunking, retrieval-augmented generation, or hierarchical summarization become necessary, each affecting processing time differently.
+
+In practice, modern inference engines employ techniques like continuous batching, KV-cache management, and prefetching to minimize latency. The result is a system where document processing time is not simply a function of length but of the complex interplay between model design, hardware capability, and optimization strategy. Understanding these dynamics is essential for deploying language models efficiently in real-world applications.

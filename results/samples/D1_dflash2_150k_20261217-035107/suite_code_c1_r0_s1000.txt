@@ -1,0 +1,141 @@
+```python
+"""
+Thread-safe LRU cache with per-entry TTL support.
+
+Provides an LRU (Least Recently Used) cache where each entry can have
+its own time-to-live (TTL). The cache is thread-safe and supports
+concurrent access from multiple threads.
+
+Usage:
+    from ttl_lru_cache import TTLCache
+
+    cache = TTLCache(maxsize=128, default_ttl=60.0)
+    cache.put("key", "value", ttl=30.0)
+    value = cache.get("key")
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from typing import Any, Generic, Hashable, Optional, TypeVar
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+@dataclass
+class _CacheEntry(Generic[K, V]):
+    """Internal storage for a cache entry with metadata."""
+
+    key: K
+    value: V
+    expires_at: Optional[float] = field(default=None)  # None means no expiration
+
+    def is_expired(self) -> bool:
+        """Check whether this entry has exceeded its TTL."""
+        if self.expires_at is None:
+            return False
+        return time.monotonic() >= self.expires_at
+
+
+class TTLCache(Generic[K, V]):
+    """
+    A thread-safe LRU cache with per-entry TTL (time-to-live).
+
+    Parameters
+    ----------
+    maxsize : int
+        Maximum number of entries in the cache. Must be > 0.
+        When the cache is full, the least recently used entry is evicted.
+    default_ttl : float or None
+        Default time-to-live in seconds for entries that don't specify
+        their own TTL. If None, entries never expire by default.
+    eviction_policy : str
+        Eviction policy, currently only "lru" is supported.
+
+    Attributes
+    ----------
+    maxsize : int
+        Maximum cache size.
+    default_ttl : float or None
+        Default TTL for new entries.
+    hits : int
+        Number of cache hits.
+    misses : int
+        Number of cache misses.
+    evictions : int
+        Number of LRU evictions.
+    expirations : int
+        Number of TTL-based expirations.
+
+    Raises
+    ------
+    ValueError
+        If maxsize < 1 or default_ttl is not positive (when not None).
+
+    Examples
+    --------
+    >>> import time
+    >>> cache = TTLCache(maxsize=2, default_ttl=1.0)
+    >>> cache.put("a", 1)
+    >>> cache.put("b", 2)
+    >>> cache.get("a")
+    1
+    >>> cache.put("c", 3)  # Evicts "b" (LRU)
+    >>> cache.get("b") is None
+    True
+    >>> time.sleep(1.1)
+    >>> cache.get("a") is None
+    True
+    """
+
+    def __init__(
+        self,
+        maxsize: int,
+        default_ttl: Optional[float] = None,
+        eviction_policy: str = "lru",
+    ) -> None:
+        if maxsize < 1:
+            raise ValueError(f"maxsize must be >= 1, got {maxsize}")
+        if default_ttl is not None and default_ttl <= 0:
+            raise ValueError(f"default_ttl must be positive or None, got {default_ttl}")
+        if eviction_policy != "lru":
+            raise ValueError(f"Unsupported eviction policy: {eviction_policy}")
+
+        self._maxsize = maxsize
+        self._default_ttl = default_ttl
+        self._lock = threading.Lock()
+        self._cache: OrderedDict[K, _CacheEntry[K, V]] = OrderedDict()
+
+        # Statistics
+        self._hits = 0
+        self._misses = 0
+        self._evictions = 0
+        self._expirations = 0
+
+    @property
+    def maxsize(self) -> int:
+        """Maximum number of entries the cache can hold."""
+        return self._maxsize
+
+    @property
+    def default_ttl(self) -> Optional[float]:
+        """Default TTL in seconds, or None if entries don't expire by default."""
+        return self._default_ttl
+
+    @property
+    def hits(self) -> int:
+        """Number of cache hits."""
+        with self._lock:
+            return self._hits
+
+    @property
+    def misses(self) -> int:
+        """Number of cache misses."""
+        with self._lock:
+            return self._misses
+
+    @property

@@ -1,0 +1,17 @@
+Lisbon: 867344
+Osaka: 784051
+Nairobi: 667743
+Quito: 453511
+Tromso: 627476
+
+---
+
+Language models process documents through a pipeline of tokenization, embedding, and transformer-based attention mechanisms, but the length of these documents is constrained by architectural, computational, and practical limits. The field has evolved rapidly, yet the challenge of handling long documents remains one of the most active areas of research.
+
+At the core of the constraint is the transformer's self-attention mechanism, which scales quadratically with sequence length. A document with twice as many tokens requires four times the computational resources for attention computation. This fundamental bottleneck means that simply throwing more hardware at the problem yields diminishing returns. Models with a context window of 4,096 tokens handle moderate paragraphs comfortably, while those with 128,000 or even 1,000,000 token windows can ingest entire books, but performance does not always scale linearly with window size.
+
+Techniques such as sparse attention, sliding window attention, rotary position embeddings, and ring attention have been developed to mitigate these costs. Mixture-of-experts architectures route different portions of a document through specialized subnetworks, reducing per-token computation. Quantization and key-value cache compression allow more tokens to fit in limited GPU memory. Speculative decoding and chunked processing break long inputs into manageable segments that are synthesized into a coherent response.
+
+Beyond architecture, practical considerations shape how documents are processed. Retrieval-augmented generation sidesteps the need to fit entire documents into context by retrieving only the most relevant passages. Summarization pipelines condense lengthy inputs before feeding them to the model. These workarounds reflect an important reality: longer is not always better. Models can suffer from "lost in the middle" phenomena, where information buried in the center of a long context receives less attention than content at the beginning or end.
+
+The future of long-document processing likely involves hybrid approaches—combining efficient attention patterns, smarter memory management, and external knowledge retrieval to handle documents of virtually any length while maintaining the quality of understanding and generation.

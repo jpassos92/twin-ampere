@@ -1,0 +1,274 @@
+```python
+"""
+Thread-safe LRU Cache with per-entry TTL.
+
+Usage:
+    cache = LRUCache(maxsize=128, default_ttl=60.0)
+    cache.put("key", "value", ttl=30.0)
+    value = cache.get("key")
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from typing import Any, Callable, Dict, Optional, Tuple
+
+
+class LRUCache:
+    """A thread-safe Least Recently Used (LRU) cache with per-entry TTL support.
+
+    Parameters
+    ----------
+    maxsize : int
+        Maximum number of entries the cache can hold. Must be >= 1.
+    default_ttl : float
+        Default time-to-live in seconds for cache entries. Must be > 0.
+        Can be overridden per-entry via the ``ttl`` parameter of :meth:`put`.
+    on_evict : callable, optional
+        A callback invoked with ``(key, value)`` when an entry is evicted
+        (either due to LRU policy or TTL expiry during eviction).
+
+    Raises
+    ------
+    ValueError
+        If ``maxsize`` < 1 or ``default_ttl`` <= 0.
+
+    Examples
+    --------
+    >>> cache = LRUCache(maxsize=2, default_ttl=10.0)
+    >>> cache.put("a", 1)
+    >>> cache.put("b", 2)
+    >>> cache.get("a")
+    1
+    >>> cache.put("c", 3)  # Evicts "b" (LRU)
+    >>> cache.get("b") is None
+    True
+    """
+
+    def __init__(
+        self,
+        maxsize: int = 128,
+        default_ttl: float = 300.0,
+        on_evict: Optional[Callable[[str, Any], None]] = None,
+    ) -> None:
+        if maxsize < 1:
+            raise ValueError(f"maxsize must be >= 1, got {maxsize}")
+        if default_ttl <= 0:
+            raise ValueError(f"default_ttl must be > 0, got {default_ttl}")
+
+        self._maxsize: int = maxsize
+        self._default_ttl: float = default_ttl
+        self._on_evict: Optional[Callable[[str, Any], None]] = on_evict
+
+        # _store maps key -> (value, expiry_timestamp)
+        self._store: OrderedDict[str, Tuple[Any, float]] = OrderedDict()
+        self._lock: threading.Lock = threading.Lock()
+
+        # Statistics
+        self._hits: int = 0
+        self._misses: int = 0
+        self._evictions: int = 0
+
+    # ------------------------------------------------------------------
+    # Public API
+    # ------------------------------------------------------------------
+
+    def get(self, key: str) -> Optional[Any]:
+        """Retrieve the value associated with *key*.
+
+        Returns the cached value if the entry exists and has not expired,
+        otherwise returns ``None``. Accessing an entry marks it as recently
+        used (moves it to the end of the LRU order).
+
+        Parameters
+        ----------
+        key : str
+            The cache key.
+
+        Returns
+        -------
+        Optional[Any]
+            The cached value, or ``None`` if the key is missing or expired.
+        """
+        with self._lock:
+            if key not in self._store:
+                self._misses += 1
+                return None
+
+            value, expiry = self._store[key]
+
+            if self._is_expired(expiry):
+                self._remove_entry(key)
+                self._misses += 1
+                return None
+
+            # Move to end (most recently used)
+            self._store.move_to_end(key)
+            self._hits += 1
+            return value
+
+    def put(self, key: str, value: Any, ttl: Optional[float] = None) -> None:
+        """Insert or update a cache entry.
+
+        If the cache is at capacity, the least-recently-used entry is evicted
+        to make room.
+
+        Parameters
+        ----------
+        key : str
+            The cache key.
+        value : Any
+            The value to store.
+        ttl : float, optional
+            Time-to-live in seconds for this entry. Defaults to
+            ``default_ttl`` if not provided. Must be > 0.
+
+        Raises
+        ------
+        ValueError
+            If ``ttl`` is provided and <= 0.
+        """
+        if ttl is not None and ttl <= 0:
+            raise ValueError(f"ttl must be > 0, got {ttl}")
+
+        effective_ttl = ttl if ttl is not None else self._default_ttl
+        expiry = time.monotonic() + effective_ttl
+
+        with self._lock:
+            if key in self._store:
+                # Update existing entry
+                self._store.move_to_end(key)
+                self._store[key] = (value, expiry)
+                return
+
+            # Evict if at capacity
+            while len(self._store) >= self._maxsize:
+                self._evict_lru()
+
+            self._store[key] = (value, expiry)
+
+    def delete(self, key: str) -> bool:
+        """Remove a specific entry from the cache.
+
+        Parameters
+        ----------
+        key : str
+            The cache key to remove.
+
+        Returns
+        -------
+        bool
+            ``True`` if the key was removed, ``False`` if it didn't exist.
+        """
+        with self._lock:
+            if key in self._store:
+                self._remove_entry(key)
+                return True
+            return False
+
+    def clear(self) -> None:
+        """Remove all entries from the cache."""
+        with self._lock:
+            self._store.clear()
+            self._hits = 0
+            self._misses = 0
+            self._evictions = 0
+
+    def purge_expired(self) -> int:
+        """Remove all expired entries from the cache.
+
+        Returns
+        -------
+        int
+            Number of expired entries removed.
+        """
+        removed = 0
+        with self._lock:
+            expired_keys = [
+                k for k, (_, expiry) in self._store.items() if self._is_expired(expiry)
+            ]
+            for key in expired_keys:
+                self._remove_entry(key)
+                removed += 1
+        return removed
+
+    @property
+    def size(self) -> int:
+        """Current number of entries in the cache (including potentially expired ones)."""
+        with self._lock:
+            return len(self._store)
+
+    @property
+    def maxsize(self) -> int:
+        """Maximum capacity of the cache."""
+        return self._maxsize
+
+    @property
+    def default_ttl(self) -> float:
+        """Default TTL in seconds for new entries."""
+        return self._default_ttl
+
+    @property
+    def stats(self) -> Dict[str, int]:
+        """Return cache statistics: hits, misses, evictions."""
+        with self._lock:
+            return {
+                "hits": self._hits,
+                "misses": self._misses,
+                "evictions": self._evictions,
+            }
+
+    def keys(self) -> list:
+        """Return a list of non-expired keys in LRU order (least recent first)."""
+        with self._lock:
+            return [
+                k
+                for k, (_, expiry) in self._store.items()
+                if not self._is_expired(expiry)
+            ]
+
+    def __contains__(self, key: str) -> bool:
+        """Check if a key exists and is not expired."""
+        with self._lock:
+            if key not in self._store:
+                return False
+            _, expiry = self._store[key]
+            if self._is_expired(expiry):
+                self._remove_entry(key)
+                return False
+            return True
+
+    def __len__(self) -> int:
+        return self.size
+
+    def __repr__(self) -> str:
+        return (
+            f"LRUCache(maxsize={self._maxsize}, "
+            f"default_ttl={self._default_ttl}, "
+            f"size={self.size})"
+        )
+
+    # ------------------------------------------------------------------
+    # Private helpers (must be called while holding self._lock)
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _is_expired(expiry: float) -> bool:
+        """Check if an expiry timestamp has passed."""
+        return time.monotonic() >= expiry
+
+    def _remove_entry(self, key: str) -> None:
+        """Remove entry by key, invoking on_evict if set. Caller must hold lock."""
+        if key in self._store:
+            value, _ = self._store.pop(key)
+            self._evictions += 1
+            if self._on_evict is not None:
+                self._on_evict(key, value)
+
+    def _evict_lru(self) -> None:
+        """Evict the least-recently-used entry. Caller must hold lock."""
+        if self._store:
+            key, (value, _) = self._store.popitem(last=False)
+            self._evictions +=

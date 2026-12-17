@@ -1,0 +1,15 @@
+```javascript
+async function loadDashboard(userId) {
+  try {
+    const user = await getUser(userId);
+    const orders = await getOrders(user.id);
+    const invoices = await getInvoices(orders.map(o => o.id));
+    const shipping = await getShipping(orders);
+    return { user, orders, invoices, shipping };
+  } catch (err) {
+    throw err;
+  }
+}
+```
+
+**What changed:** The deeply nested callbacks were replaced with a linear sequence of `await` calls, eliminating the "pyramid of doom" while preserving the same order of execution and short-circuit-on-error behaviour — if any promise rejects, the error propagates out of the `try` block and is rethrown. The `done` callback was removed entirely in favour of the caller handling the returned promise (via `.then()`/`.catch()` or an outer `try`/`catch`), which is the idiomatic async/await contract.

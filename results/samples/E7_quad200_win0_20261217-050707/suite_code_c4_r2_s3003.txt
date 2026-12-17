@@ -1,0 +1,145 @@
+```python
+"""
+lru_ttl_cache.py
+
+A thread-safe, fixed-capacity LRU cache with per-entry TTL (time-to-live).
+
+Features:
+    - O(1) get / put / delete operations (doubly-linked list + dict).
+    - Per-entry TTL with configurable default and per-call overrides.
+    - Thread-safe via a reentrant lock.
+    - Statistics: hits, misses, evictions, expirations.
+    - Iteration in most-recently-used order.
+    - Context-manager support for scoped use.
+    - Configurable clock for deterministic testing.
+"""
+
+from __future__ import annotations
+
+import threading
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from types import TracebackType
+from typing import (
+    Any,
+    Callable,
+    Generic,
+    Hashable,
+    Iterator,
+    Optional,
+    Tuple,
+    Type,
+    TypeVar,
+)
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+# ---------------------------------------------------------------------------
+# Exceptions
+# ---------------------------------------------------------------------------
+
+
+class CacheMiss(KeyError):
+    """Raised when a key is not found in the cache (or has expired)."""
+
+    def __init__(self, key: Any) -> None:
+        super().__init__(key)
+        self.key = key
+
+
+class CacheFull(Exception):
+    """Raised by ``put`` when the cache is full and eviction is disallowed."""
+
+
+# ---------------------------------------------------------------------------
+# Cache entry
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class _Entry(Generic[K, V]):
+    """Internal storage node for a single cache value."""
+
+    key: K
+    value: V
+    expire_at: Optional[float]  # None ⇒ never expires
+    # Linked-list pointers (doubly-linked list for O(1) LRU bookkeeping)
+    prev: Optional["_Entry[K, V]"] = field(default=None, repr=False)
+    next: Optional["_Entry[K, V]"] = field(default=None, repr=False)
+
+
+# ---------------------------------------------------------------------------
+# Cache statistics
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class CacheStats:
+    """Snapshot of cache operational statistics."""
+
+    hits: int = 0
+    misses: int = 0
+    evictions: int = 0
+    expirations: int = 0
+    sets: int = 0
+    deletes: int = 0
+
+    @property
+    def hit_rate(self) -> float:
+        total = self.hits + self.misses
+        return self.hits / total if total else 0.0
+
+
+# ---------------------------------------------------------------------------
+# LRUTTLCache
+# ---------------------------------------------------------------------------
+
+
+class LRUTTLCache(Generic[K, V]):
+    """
+    Thread-safe LRU cache with per-entry TTL.
+
+    Parameters
+    ----------
+    capacity : int
+        Maximum number of entries the cache may hold.  Must be ≥ 1.
+    default_ttl : float | None
+        Default time-to-live (in **seconds**) applied to each entry when
+        ``put()`` does not supply an explicit ``ttl``.  ``None`` means
+        entries never expire.
+    clock : callable, optional
+        A zero-argument callable returning the current time in seconds.
+        Defaults to :func:`time.monotonic`.  Override for testing.
+
+    Examples
+    --------
+    >>> cache = LRUTTLCache[str, int](capacity=3, default_ttl=60)
+    >>> cache.put("a", 1)
+    >>> cache.get("a")
+    1
+    >>> cache.stats().hits
+    1
+    """
+
+    def __init__(
+        self,
+        capacity: int,
+        default_ttl: Optional[float] = None,
+        clock: Callable[[], float] = None,
+    ) -> None:
+        if capacity < 1:
+            raise ValueError(f"capacity must be ≥ 1, got {capacity}")
+        if default_ttl is not None and default_ttl < 0:
+            raise ValueError(f"default_ttl must be ≥ 0 or None, got {default_ttl}")
+
+        self._capacity = capacity
+        self._default_ttl = default_ttl
+        self._clock: Callable[[], float] = clock or _default_clock
+        self._lock = threading.RLock()
+
+        # Sentinel nodes simplify edge-case handling in the doubly-linked list.
+        self._head = _Entry[K, V](key=None, value=None, expire_at=None)  # type: ignore[arg-type]
+        self._tail = _Entry[K, V](key=None, value=None, expire_at=None)  # type: ignore[arg-type]
+        self._head.next = self._tail

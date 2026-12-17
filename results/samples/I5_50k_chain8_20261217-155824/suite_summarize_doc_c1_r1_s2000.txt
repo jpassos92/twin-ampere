@@ -1,0 +1,22 @@
+Here is a summary of the command-line documentation grouped by category:
+
+**General Usage & Hardware Setup**
+*   **Basic Info:** Use `--help` for usage instructions and `--version` to see build information.
+*   **Device Selection:** Use `--list-devices` to see available hardware and `--device` to specify which devices (e.g., GPUs) to use for offloading.
+*   **CPU Control:** specific thread counts (`-t`), CPU affinity masks (`-C`), and priority levels (`--prio`) can be set to control how the processor handles the load.
+*   **Memory Loading:** Use `--load-mode` to choose how the model is read from disk (e.g., `mmap`, `mlock` to force RAM retention) and `--numa` to optimize for non-uniform memory access systems.
+
+**Generation Parameters**
+*   **Context & Length:** Set the prompt context window size with `-c` and the number of tokens to generate with `-n`.
+*   **Batching:** Adjust logical and physical batch sizes using `-b` and `-ub` to manage throughput versus memory usage.
+*   **Performance Tuning:** Enable specific attention mechanisms with `-fa` (Flash Attention) and configure "RoPE" scaling factors (`--rope-scale`, `--yarn-*`) to adjust how the model handles context length and frequency.
+
+**KV Cache Management (Memory Optimization)**
+*   **Data Types:** Use `-ctk` and `-ctv` to set the precision of the Key/Value cache (e.g., `f16`, `q8_0`, or various `turbo` formats) to save VRAM.
+*   **Offloading:** Use `--no-kv-offload` to keep cache on CPU, or `--kv-gpu-tokens` to define how many cache cells remain on the GPU.
+*   **SJ-KVaRN (Advanced Cache):** A suite of options (`--sjkvarn-*`) allows for tiered caching, keeping recent "tail" positions in high speed while compressing or "sealing" older history into RAM or specific formats.
+
+**Mixture of Experts (MoE) Handling**
+*   **CPU vs. GPU split:** Use `-cmoe` or `-ncmoe` to keep specific layers of "Mixture of Experts" models on the CPU while offloading the rest to the GPU.
+*   **Expert Caching:** Utilize `--moe-cache` options to keep frequently used experts in spare VRAM, reducing the need to fetch them from system RAM during generation.
+*   **Expert Skipping:** Use `--moe-skip` or `--moe-skip-budget` to intentionally skip less important experts (a "lossy" optimization) to speed up generation when VRAM is tight.

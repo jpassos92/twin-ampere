@@ -1,0 +1,121 @@
+```python
+"""
+ttl_lru_cache
+=============
+
+A thread-safe LRU (Least Recently Used) cache with per-entry Time-To-Live (TTL)
+expiration.
+
+Features:
+    - O(1) get / put / eviction via OrderedDict
+    - Per-entry TTL with automatic lazy expiration
+    - Thread-safe via reentrant locking
+    - Optional max-size cap and default TTL
+    - Full type-hint coverage and public API documentation
+
+Usage::
+
+    from ttl_lru_cache import TTLLRUCache
+
+    cache: TTLLRUCache[str, int] = TTLLRUCache(maxsize=128, default_ttl=60.0)
+    cache.put("answer", 42, ttl=120)
+    value = cache.get("answer")  # 42  (if not expired)
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from typing import Generic, Hashable, Optional, TypeVar
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+__all__ = ["TTLLRUCache", "CacheEntry"]
+
+
+class CacheEntry(Generic[V]):
+    """Immutable-ish container holding a cached value and its expiration time.
+
+    Attributes:
+        value: The cached value.
+        expires_at: Monotonic timestamp (seconds) at which the entry expires,
+                    or ``math.inf`` if the entry never expires.
+    """
+
+    __slots__ = ("value", "expires_at")
+
+    def __init__(self, value: V, expires_at: float) -> None:
+        self.value = value
+        self.expires_at = expires_at
+
+    def is_expired(self, now: float) -> bool:
+        """Return ``True`` if this entry has expired relative to *now*."""
+        return now >= self.expires_at
+
+    def __repr__(self) -> str:
+        return f"CacheEntry(value={self.value!r}, expires_at={self.expires_at})"
+
+
+class TTLLRUCache(Generic[K, V]):
+    """Thread-safe LRU cache with per-entry TTL expiration.
+
+    Parameters:
+        maxsize: Maximum number of entries.  Must be a positive integer.
+                 When the cache is full, the least-recently-used entry is
+                 evicted on the next :meth:`put`.
+        default_ttl: Default time-to-live (in **seconds**) for entries that
+                     are inserted without an explicit *ttl*.  Pass ``None``
+                     (the default) to keep entries forever.
+        use_monotonic: If ``True`` (default), expiration is based on
+                       :func:`time.monotonic`.  Set to ``False`` to use
+                       :func:`time.time` instead (e.g. for wall-clock
+                       alignment across processes).
+
+    Raises:
+        ValueError: If *maxsize* is not a positive integer.
+
+    Notes:
+        - All public methods acquire a lock; the cache is safe for concurrent
+          use from multiple threads.
+        - Eviction is lazy: expired entries are removed only when accessed or
+          when space is needed.
+    """
+
+    def __init__(
+        self,
+        maxsize: int,
+        default_ttl: Optional[float] = None,
+        use_monotonic: bool = True,
+    ) -> None:
+        if not isinstance(maxsize, int) or maxsize <= 0:
+            raise ValueError(f"maxsize must be a positive integer, got {maxsize!r}")
+        if default_ttl is not None and default_ttl <= 0:
+            raise ValueError(f"default_ttl must be positive or None, got {default_ttl!r}")
+
+        self._maxsize: int = maxsize
+        self._default_ttl: Optional[float] = default_ttl
+        self._clock = time.monotonic if use_monotonic else time.time
+        self._lock: threading.Lock = threading.Lock()
+        self._store: OrderedDict[K, CacheEntry[V]] = OrderedDict()
+        self._hits: int = 0
+        self._misses: int = 0
+
+    # ------------------------------------------------------------------
+    # Public API
+    # ------------------------------------------------------------------
+
+    def get(self, key: K, default: Optional[V] = None) -> Optional[V]:
+        """Retrieve the value for *key*.
+
+        If the entry exists and has **not** expired, it is promoted to
+        most-recently-used and returned.  Otherwise the entry is removed
+        and *default* is returned.
+
+        Args:
+            key: The cache key.
+            default: Value to return on a miss or expiration.
+
+        Returns:
+            The cached value, or

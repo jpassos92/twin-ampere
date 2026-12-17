@@ -1,0 +1,141 @@
+```python
+"""
+ttl_lru_cache.py — Thread-safe LRU cache with per-entry TTL expiration.
+
+Provides TTLLRUCache, a generic, thread-safe cache that evicts the least
+recently used entry when capacity is exceeded and expires entries after
+a configurable per-entry TTL.
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from types import TracebackType
+from typing import (
+    Any,
+    Callable,
+    Generic,
+    Hashable,
+    Optional,
+    TypeVar,
+)
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+class TTLLRUCache(Generic[K, V]):
+    """Thread-safe LRU cache with per-entry TTL expiration.
+
+    Parameters
+    ----------
+    capacity : int
+        Maximum number of entries the cache may hold. Must be >= 1.
+    default_ttl : float
+        Default time-to-live (in seconds) for entries when no explicit
+        ``ttl`` is provided at insertion time. Must be > 0.
+    monotonic : bool, optional
+        If True (default), use ``time.monotonic`` for clock reference.
+        If False, use ``time.time``.
+
+    Raises
+    ------
+    ValueError
+        If ``capacity`` < 1 or ``default_ttl`` <= 0.
+
+    Examples
+    --------
+    >>> cache = TTLLRUCache[str, int](capacity=3, default_ttl=60.0)
+    >>> cache.put("a", 1)
+    >>> cache.get("a")
+    1
+    """
+
+    __slots__ = ("_capacity", "_default_ttl", "_clock", "_store", "_lock", "_hits", "_misses", "_evictions", "_expirations")
+
+    def __init__(
+        self,
+        capacity: int,
+        default_ttl: float,
+        *,
+        monotonic: bool = True,
+    ) -> None:
+        if capacity < 1:
+            raise ValueError(f"capacity must be >= 1, got {capacity}")
+        if default_ttl <= 0:
+            raise ValueError(f"default_ttl must be > 0, got {default_ttl}")
+
+        self._capacity = capacity
+        self._default_ttl = default_ttl
+        self._clock: Callable[[], float] = time.monotonic if monotonic else time.time
+        self._store: OrderedDict[K, tuple[V, float]] = OrderedDict()
+        self._lock = threading.RLock()
+
+        # Statistics counters
+        self._hits = 0
+        self._misses = 0
+        self._evictions = 0
+        self._expirations = 0
+
+    # ------------------------------------------------------------------
+    # Public API
+    # ------------------------------------------------------------------
+
+    def get(self, key: K, default: Optional[V] = None) -> Optional[V]:
+        """Retrieve the value for *key*, returning *default* if missing or expired.
+
+        Moves the entry to the most-recently-used position on a hit.
+        """
+        with self._lock:
+            entry = self._store.get(key)
+            if entry is None:
+                self._misses += 1
+                return default
+
+            value, expires_at = entry
+            if self._clock() >= expires_at:
+                # Expired — remove lazily
+                del self._store[key]
+                self._expirations += 1
+                self._misses += 1
+                return default
+
+            # Mark as recently used
+            self._store.move_to_end(key)
+            self._hits += 1
+            return value
+
+    def put(self, key: K, value: V, ttl: Optional[float] = None) -> None:
+        """Insert or update *key* with *value*.
+
+        Parameters
+        ----------
+        key : K
+            Cache key.
+        value : V
+            Cache value.
+        ttl : float, optional
+            Time-to-live in seconds for this entry. Falls back to
+            ``default_ttl`` if not provided. Must be > 0.
+
+        Raises
+        ------
+        ValueError
+            If ``ttl`` is provided and <= 0.
+        """
+        if ttl is not None:
+            if ttl <= 0:
+                raise ValueError(f"ttl must be > 0, got {ttl}")
+            effective_ttl = ttl
+        else:
+            effective_ttl = self._default_ttl
+
+        now = self._clock()
+        expires_at = now + effective_ttl
+
+        with self._lock:
+            if key in self._store:
+                self._store.move_to_end(key)
+                self._store[key]

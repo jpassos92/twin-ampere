@@ -1,0 +1,19 @@
+Lisbon: 794431
+Osaka: 226629
+Nairobi: 998193
+Quito: 504645
+Tromso: 780928
+
+---
+
+## How Long Documents Are Processed by Language Models
+
+The processing of long documents by language models represents one of the most significant engineering and scientific challenges in modern natural language processing. At the heart of this challenge lies the transformer architecture's attention mechanism, whose computational complexity scales quadratically with sequence length. A document containing ten thousand tokens requires the model to compute attention across a matrix a hundred times larger than one with a thousand tokens, making the relationship between document length and processing cost steeply nonlinear.
+
+Context windows have expanded dramatically over recent years. Early transformer models were limited to a few hundred tokens, barely enough to process a short paragraph. Today's models routinely handle windows of 32,000 to 128,000 tokens, and experimental architectures push toward one million tokens or more. This expansion enables models to ingest entire books, legal contracts, or codebases in a single pass. However, raw context length alone does not guarantee effective processing. Research has shown that models often suffer from "lost in the middle" phenomena, where information positioned in the center of very long inputs receives less attention than content at the beginning or end.
+
+Several techniques address these limitations. Sliding window attention processes documents in overlapping chunks, trading global coherence for computational feasibility. Sparse attention patterns reduce the quadratic burden by restricting which tokens attend to which others. Techniques like ring attention distribute long-sequence processing across multiple devices, while architectures such as state space models offer linear scaling alternatives to transformers. Retrieval-augmented generation sidesteps the problem entirely by chunking documents and retrieving only relevant passages.
+
+Practical considerations further complicate the picture. Memory consumption grows with sequence length, often becoming the bottleneck before compute does. Key-value caches, which store attention representations for efficient autoregressive generation, can consume gigabytes of GPU memory for very long inputs. Quantization, offloading, and eviction strategies help manage these constraints, but each introduces trade-offs in quality or speed.
+
+The frontier of long-document processing remains active, with new architectures and optimization techniques emerging regularly to balance the competing demands of depth, accuracy, and efficiency.

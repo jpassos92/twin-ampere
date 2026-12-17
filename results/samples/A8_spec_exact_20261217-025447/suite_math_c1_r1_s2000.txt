@@ -1,0 +1,84 @@
+# Solving the Tank-Filling Problem
+
+## The Original Problem
+
+**Given:**
+- Pipe A fills the tank in 6 hours (rate: +1/6 per hour)
+- Pipe B fills the tank in 4 hours (rate: +1/4 per hour)
+- Pipe C drains the tank in 12 hours (rate: −1/12 per hour)
+- All three open at 8:00 AM
+- Pipe B closes at 9:30 AM
+- Find when the tank is full.
+
+---
+
+## Step-by-Step Solution
+
+### Step 1: Identify the phases
+
+The problem has two phases because pipe B closes at 9:30 (1.5 hours after start).
+
+**Phase 1:** 8:00 to 9:30 — all three pipes open (duration: 1.5 hours)
+**Phase 2:** After 9:30 — only pipes A and C open
+
+### Step 2: Compute the net fill rate during Phase 1
+
+$$\text{Rate}_1 = \frac{1}{6} + \frac{1}{4} - \frac{1}{12}$$
+
+Finding a common denominator (12):
+
+$$\text{Rate}_1 = \frac{2}{12} + \frac{3}{12} - \frac{1}{12} = \frac{4}{12} = \frac{1}{3} \text{ tank/hour}$$
+
+### Step 3: Compute how much is filled during Phase 1
+
+$$\text{Fill in Phase 1} = \frac{1}{3} \times 1.5 = \frac{1}{3} \times \frac{3}{2} = \frac{1}{2} \text{ tank}$$
+
+### Step 4: Compute the net fill rate during Phase 2
+
+After B closes, only A (filling) and C (draining) remain:
+
+$$\text{Rate}_2 = \frac{1}{6} - \frac{1}{12} = \frac{2}{12} - \frac{1}{12} = \frac{1}{12} \text{ tank/hour}$$
+
+### Step 5: Compute how long Phase 2 needs to finish the tank
+
+Remaining to fill: $1 - \frac{1}{2} = \frac{1}{2}$ tank
+
+$$\text{Time for Phase 2} = \frac{1/2}{1/12} = \frac{1}{2} \times 12 = 6 \text{ hours}$$
+
+### Step 6: Determine when the tank is full
+
+$$\text{Full time} = 9\text{:}30 + 6 \text{ hours} = \boxed{3\text{:}30 \text{ PM}}$$
+
+---
+
+## Generalization of the Method
+
+The general approach for any tank problem with multiple pipes and changing states:
+
+1. **Assign rates** as fractions of the tank per unit time (filling = positive, draining = negative).
+2. **Identify phases** — time intervals where the set of active pipes changes.
+3. **For each phase**, compute the net rate and the cumulative fill.
+4. **Check** after each phase whether the tank is already full.
+5. **For the final phase**, solve for the additional time needed to reach exactly 1 full tank.
+6. **Sum the times** to get the total duration or completion clock time.
+
+---
+
+## Variation 1
+
+> A tank can be filled by pipe A in 5 hours, by pipe B in 8 hours, and drained by pipe C in 10 hours. All three are opened at 6:00 AM. Pipe C is closed after 2 hours, and pipe B is closed after 4 hours total. When is the tank full?
+
+### Solution
+
+**Rates:**
+- A: +1/5, B: +1/4... let me use the given values: A = +1/5, B = +1/8, C = −1/10
+
+**Phase 1 (6:00–8:00, 2 hours): All three open**
+
+$$\text{Rate}_1 = \frac{1}{5} + \frac{1}{8} - \frac{1}{10}$$
+
+Common denominator = 40:
+
+$$= \frac{8}{40} + \frac{5}{40} - \frac{4}{40} = \frac{9}{40} \text{ tank/hour}$$
+
+Fill: $\frac{9}{4

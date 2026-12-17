@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Benchmark results - llama-server monitor{% endblock %}
+{% block content %}
+<section class="card">
+  <h2>Benchmark runs</h2>
+  <p class="note">Read from <code>{{ results_dir }}</code> (<code>runs.jsonl</code>, <code>requests.csv</code> written by
+    <code>bench/sweep.py</code>). Set another folder with <code>--results-dir</code> or <code>MONITOR_RESULTS_DIR</code>.
+    Medians and means use requests without errors.</p>
+  {% if not exists %}
+    <p class="muted">Folder not found.</p>
+  {% elif not summary %}
+    <p class="muted">No runs.jsonl or requests.csv in this folder.</p>
+  {% else %}
+  <div class="tablewrap">
+  <table class="data">
+    <thead><tr>
+      <th>Config</th><th>Description</th><th>Status</th><th class="r">Load s</th><th class="r">VRAM delta MiB</th>
+      <th class="r">Requests</th><th class="r">Errors</th><th class="r">Prompt tok/s<br><span class="muted">median</span></th>
+      <th class="r">Gen tok/s<br><span class="muted">median</span></th><th class="r">Gen tok/s<br><span class="muted">mean</span></th>
+      <th class="r">Draft accept %</th><th class="r">Checks</th><th>Started</th>
+    </tr></thead>
+    <tbody>
+    {% for r in summary %}
+      <tr class="{{ 'sel' if run and (run == r.run_id or run == r.config) }}">
+        <td><a href="/results?run={{ r.run_id | urlencode }}#requests" title="{{ r.args }}">{{ r.config or r.run_id }}</a></td>
+        <td class="wrap">{{ r.desc }}</td>
+        <td><span class="pill {{ 'ok' if r.status == 'ok' else 'bad' }}">{{ r.status or '-' }}</span></td>
+        <td class="r">{{ r.load_s | n }}</td>
+        <td class="r">{{ r.vram or '-' }}</td>
+        <td class="r">{{ r.n_requests }}</td>
+        <td class="r">{{ r.n_errors if r.n_errors else '' }}</td>
+        <td class="r">{{ r.prompt_tps_median | n }}</td>
+        <td class="r"><b>{{ r.gen_tps_median | n }}</b></td>
+        <td class="r">{{ r.gen_tps_mean | n }}</td>
+        <td class="r">{{ r.draft_accept_mean | n }}</td>
+        <td class="r">{% if r.checks_total %}{{ r.checks_ok }}/{{ r.checks_total }}{% endif %}</td>
+        <td class="nowrap">{{ r.start | t }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+</section>
+
+{% if run %}
+<section class="card" id="requests">
+  <h2>Requests of {{ run }} <a class="small" href="/results">close</a> <a class="small" href="/api/results?run={{ run | urlencode }}">JSON</a></h2>
+  {% if not rows %}
+    <p class="muted">No requests for this run.</p>
+  {% else %}
+  <div class="tablewrap">
+  <table class="data">
+    <thead><tr>
+      <th>Test</th><th>Task</th><th class="r">Rep</th><th class="r">Conc.</th><th class="r">Prompt n</th><th class="r">Prompt tok/s</th>
+      <th class="r">Gen n</th><th class="r">Gen tok/s</th><th class="r">Draft accept %</th><th class="r">Wall s</th><th>Finish</th><th>Check</th><th>Error</th>
+    </tr></thead>
+    <tbody>
+    {% for q in rows %}
+      <tr>
+        <td>{{ q.test }}</td><td>{{ q.task }}</td><td class="r">{{ q.rep }}</td><td class="r">{{ q.concurrency | n(0) }}</td>
+        <td class="r">{{ q.prompt_n | n(0) }}</td><td class="r">{{ q.prompt_tps | n }}</td>
+        <td class="r">{{ q.predicted_n | n(0) }}</td><td class="r">{{ q.predicted_tps | n }}</td>
+        <td class="r">{{ q.draft_accept_pct | n }}</td><td class="r">{{ q.wall_s | n(2) }}</td>
+        <td>{{ q.finish_reason }}</td>
+        <td>{% if q.check_ok in ('True', 'true', '1') %}<span class="pill ok">ok</span>{% elif q.check_ok %}<span class="pill bad" title="{{ q.check_detail }}">fail</span>{% endif %}</td>
+        <td class="wrap err">{{ q.error }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

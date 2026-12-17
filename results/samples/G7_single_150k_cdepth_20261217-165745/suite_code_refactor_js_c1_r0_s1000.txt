@@ -1,0 +1,15 @@
+```javascript
+async function loadDashboard(userId, done) {
+  try {
+    const user = await getUser(userId);
+    const orders = await getOrders(user.id);
+    const invoices = await getInvoices(orders.map(o => o.id));
+    const shipping = await getShipping(orders);
+    done(null, { user, orders, invoices, shipping });
+  } catch (err) {
+    done(err);
+  }
+}
+```
+
+**What changed:** The nested callbacks were replaced with sequential `await` calls inside a single `try/catch`, which eliminates the "callback pyramid" while preserving the exact same control flow. Any error thrown by a rejected promise is caught by the `catch` block and forwarded to `done`, mirroring the original behaviour where each `if (err)` branch short-circuited to `done(err)`.

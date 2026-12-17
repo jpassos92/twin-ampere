@@ -1,0 +1,139 @@
+```python
+"""
+ttl_lru_cache.py — Thread-safe LRU cache with per-entry TTL expiration.
+
+Provides ``TTLCache``, a generic, hashable-key, typed cache that evicts
+the least-recently-used entry when capacity is exceeded and individually
+expires entries after their configured time-to-live.
+
+Usage::
+
+    cache: TTLCache[str, int] = TTLCache(maxsize=128, default_ttl=60.0)
+    cache.set("answer", 42, ttl=30)
+    value = cache.get("answer")  # 42 (if within TTL)
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from typing import Generic, Hashable, Optional, TypeVar
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+__all__ = ["TTLCache", "CacheMiss"]
+
+
+class CacheMiss(Exception):
+    """Raised when a cache lookup fails (expired or absent)."""
+
+
+@dataclass(frozen=True, slots=True)
+class _Entry(Generic[V]):
+    """Internal immutable cache entry."""
+
+    value: V
+    expires_at: float  # absolute monotonic timestamp
+
+
+@dataclass
+class TTLCache(Generic[K, V]):
+    """
+    Thread-safe LRU cache with per-entry TTL.
+
+    Parameters
+    ----------
+    maxsize : int
+        Maximum number of entries. Must be > 0.
+    default_ttl : float
+        Default time-to-live in seconds for entries that do not
+        specify an explicit ``ttl``. Must be > 0.
+    use_monotonic : bool
+        If True (default), use ``time.monotonic`` for TTL tracking.
+        Set to False to use ``time.time`` (wall-clock).
+
+    Raises
+    ------
+    ValueError
+        If *maxsize* or *default_ttl* are not positive.
+    """
+
+    maxsize: int
+    default_ttl: float = 300.0
+    use_monotonic: bool = field(default=True, repr=True)
+
+    _store: OrderedDict[K, _Entry[V]] = field(init=False, repr=False)
+    _lock: threading.Lock = field(init=False, repr=False)
+    _hits: int = field(init=False, default=0, repr=False)
+    _misses: int = field(init=False, default=0, repr=False)
+
+    def __post_init__(self) -> None:
+        if self.maxsize <= 0:
+            raise ValueError("maxsize must be a positive integer")
+        if self.default_ttl <= 0:
+            raise ValueError("default_ttl must be a positive number")
+        self._store = OrderedDict()
+        self._lock = threading.Lock()
+        self._hits = 0
+        self._misses = 0
+
+    # ------------------------------------------------------------------
+    # Public API
+    # ------------------------------------------------------------------
+
+    def get(
+        self,
+        key: K,
+        default: Optional[V] = None,
+    ) -> Optional[V]:
+        """
+        Retrieve the value for *key*.
+
+        Returns *default* if the key is missing or expired.
+        Moves the entry to the end (most-recently-used) on hit.
+        """
+        with self._lock:
+            entry = self._store.get(key)
+            if entry is None:
+                self._misses += 1
+                return default
+            if self._is_expired(entry):
+                del self._store[key]
+                self._misses += 1
+                return default
+            self._store.move_to_end(key)
+            self._hits += 1
+            return entry.value
+
+    def get_or_set(
+        self,
+        key: K,
+        factory: object,
+        ttl: Optional[float] = None,
+    ) -> V:
+        """
+        Return cached value for *key*, or compute, store, and return it.
+
+        Parameters
+        ----------
+        key : K
+            Cache key.
+        factory : callable
+            Zero-argument callable that produces the value.
+        ttl : float, optional
+            Per-entry TTL in seconds.
+
+        Returns
+        -------
+        V
+        """
+        sentinel = object()
+        value: Optional[V] = self.get(key, default=sentinel)  # type: ignore[arg-type]
+        if value is not sentinel:
+            return value  # type: ignore[return-value]
+        new_value = factory()  # type: ignore[operator]
+        self.set(key, new_value, ttl=ttl)
+        return new_value  # type: ignore[return

@@ -1,0 +1,29 @@
+Here is a summary of the documentation, grouped by function:
+
+**General & CPU Management**
+*   **Info & Help:** Use `--help`, `--usage`, `--version`, or `--cache-list` to view program info or cached models.
+*   **Thread Control:** specific thread counts for generation (`-t`) and batch processing (`-tb`) can be defined.
+*   **Processor Affinity:** Use `--cpu-mask` (`-C`) or `--cpu-range` (`-Cr`) to bind execution to specific CPU cores, with separate settings for batch processing (`--cpu-mask-batch`).
+*   **Process Priority:** Adjust system priority via `--prio` (normal, medium, high, realtime) and `--poll` for work-waiting behavior.
+
+**Model Generation & Context**
+*   **Context Size:** Set the prompt context limit using `-c` (`--ctx-size`) and the number of tokens to generate with `-n` (`--predict`).
+*   **Batching:** Control logical (`-b`) and physical (`-ub`) batch sizes; `--ub-auto` allows for dynamic sizing.
+*   **RoPE Scaling:** Manage context expansion using methods like `--rope-scaling` (linear, yarn) or specific scaling factors like `--rope-scale`.
+*   **YaRN Scaling:** Fine-tune context extrapolation with specific YaRN parameters (`--yarn-orig-ctx`, `--yarn-ext-factor`, etc.).
+
+**Hardware, Memory & Model Loading**
+*   **Device Selection:** Use `--device` (`-dev`) to select specific hardware for offloading and `--list-devices` to see options.
+*   **Memory Loading:** Choose how the model loads into RAM via `-lm` (`--load-mode`), such as `mmap`, `mlock`, or `mmap+mlock`.
+*   **Lazy Loading:** Use `-lzm` (`--lazy-mode`) to read specific tensors on-demand rather than keeping them resident.
+*   **NUMA:** Optimize for Non-Uniform Memory Access systems using `--numa` (distribute, isolate, or numactl).
+
+**KV Cache & Performance**
+*   **Cache Types:** Define data types for Key (`-ctk`) and Value (`-ctv`) caches (e.g., f16, q8_0) to balance memory and speed.
+*   **Flash Attention:** Toggle Flash Attention usage with `-fa` (`--flash-attn`).
+*   **Offloading:** specific flags to enable/disable KV cache offloading (`-kvo`) and weight repacking (`--repack`).
+
+**Mixture of Experts (MoE) Optimization**
+*   **CPU Offloading:** Use `--cpu-moe` (`-cmoe`) or `-ncmoe` to keep MoE weights on the CPU, either for all layers or a specific count.
+*   **GPU Caching:** specific options like `--moe-cache` to cache hot experts in spare VRAM and `--moe-prefetch` to stage uncached experts.
+*   **Expert Skipping:** Use `--moe-skip` (lossy) or `--moe-skip-budget` to intentionally skip lightweight experts not currently in VRAM to save bandwidth

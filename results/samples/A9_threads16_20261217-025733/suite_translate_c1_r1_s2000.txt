@@ -1,0 +1,40 @@
+----- parâmetros comuns -----
+
+-h,    --help, --usage                  imprime o uso e sai
+--version                               mostra a versão e informações de compilação
+-cl,   --cache-list                     mostra a lista de modelos no cache
+--completion-bash                       imprime script de conclusão bash que pode ser fonte (source-able) para llama.cpp
+-t,    --threads N                      número de threads de CPU a serem usadas durante a geração (padrão: -1)
+                                        (env: LLAMA_ARG_THREADS)
+-tb,   --threads-batch N                número de threads a serem usadas durante o processamento em lote e do prompt
+                                        (padrão: mesmo que --threads)
+-C,    --cpu-mask M                     máscara de afinidade de CPU: hexadecimal de comprimento arbitrário.
+                                        Complementa cpu-range (padrão: "")
+-Cr,   --cpu-range lo-hi                intervalo de CPUs para afinidade. Complementa --cpu-mask
+--cpu-strict <0|1>                      usa posicionamento estrito de CPU (padrão: 0)
+--prio N                                define a prioridade de processo/thread: baixa(-1), normal(0), média(1),
+                                        alta(2), tempo real(3) (padrão: 0)
+--poll <0...100>                        usa nível de polling para aguardar trabalho (0 - sem polling, padrão: 50)
+-Cb,   --cpu-mask-batch M               máscara de afinidade de CPU: hexadecimal de comprimento arbitrário.
+                                        Complementa cpu-range-batch (padrão: mesmo que --cpu-mask)
+-Crb,  --cpu-range-batch lo-hi          intervalos de CPUs para afinidade. Complementa --cpu-mask-batch
+--cpu-strict-batch <0|1>                usa posicionamento estrito de CPU (padrão: mesmo que --cpu-strict)
+--prio-batch N                          define a prioridade de processo/thread: 0-normal, 1-média, 2-alta,
+                                        3-tempo real (padrão: 0)
+--poll-batch <0|1>                      usa polling para aguardar trabalho (padrão: mesmo que --poll)
+-c,    --ctx-size N                     tamanho do contexto do prompt (padrão: 0, 0 = carregado do modelo)
+                                        (env: LLAMA_ARG_CTX_SIZE)
+-n,    --predict, --n-predict N         número de tokens a serem previstos (padrão: -1, -1 = infinito)
+                                        (env: LLAMA_ARG_N_PREDICT)
+-b,    --batch-size N                   tamanho máximo lógico do lote (padrão: 2048)
+                                        (env: LLAMA_ARG_BATCH)
+-ub,   --ubatch-size N                  tamanho máximo físico do lote (padrão: 512)
+                                        (env: LLAMA_ARG_UBATCH)
+--ub-auto, --no-ub-auto                 escada ub dinâmica a partir do limite máximo de pico do preset da placa /
+                                        do modelo quando -ub/-b não são informados
+                                        (--no-ub-auto: a regra da v0.8.0.1: os presets executam seu -ub/-b fixo,
+                                        exceto one-slot 24dense
+                                        e nenhum preset, que mantêm o teto de 24 GB por arquitetura; padrão:
+                                        habilitado)
+                                        (env: LLAMA_ARG_UB_AUTO)
+--keep N                               

@@ -1,0 +1,129 @@
+```python
+"""
+ttl_lru_cache.py — A thread-safe LRU cache with per-entry TTL support.
+
+This module provides a production-quality LRU cache implementation where each
+cache entry can have its own time-to-live (TTL) value. The cache is fully
+thread-safe and supports typed keys/values.
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from typing import (
+    Any,
+    Callable,
+    Generic,
+    Hashable,
+    Optional,
+    TypeVar,
+)
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+@dataclass(frozen=True)
+class CacheEntry(Generic[V]):
+    """A single cache entry holding a value and its expiration time.
+
+    Attributes:
+        value: The cached value.
+        expires_at: Monotonic timestamp at which the entry expires.
+            ``None`` means the entry never expires.
+    """
+
+    value: V
+    expires_at: Optional[float] = field(default=None)
+
+    def is_expired(self, now: Optional[float] = None) -> bool:
+        """Return True if this entry has expired.
+
+        Args:
+            now: Optional current monotonic time override (for testing).
+                 Defaults to ``time.monotonic()``.
+        """
+        if self.expires_at is None:
+            return False
+        current = now if now is not None else time.monotonic()
+        return current >= self.expires_at
+
+    def remaining_ttl(self, now: Optional[float] = None) -> Optional[float]:
+        """Return remaining TTL in seconds, or None if entry doesn't expire.
+
+        Returns 0.0 if the entry has already expired.
+        """
+        if self.expires_at is None:
+            return None
+        current = now if now is not None else time.monotonic()
+        remaining = self.expires_at - current
+        return max(0.0, remaining)
+
+
+class TTLCacheMiss(Exception):
+    """Raised when a cache miss occurs in strict mode."""
+
+    def __init__(self, key: Any) -> None:
+        self.key = key
+        super().__init__(f"Cache miss for key: {key!r}")
+
+
+class TTLLRUCache(Generic[K, V]):
+    """A thread-safe LRU cache with per-entry TTL expiration.
+
+    This cache evicts the least-recently-used entry when the maximum capacity
+    is reached. Each entry carries its own TTL, independently of other entries.
+    Expired entries are lazily removed on access and eagerly swept during
+    ``sweep()`` calls.
+
+    The cache is safe for concurrent use by multiple threads.
+
+    Example::
+
+        cache: TTLLRUCache[str, int] = TTLLRUCache(maxsize=128)
+        cache.set("answer", 42, ttl=60.0)
+        value = cache.get("answer")  # Returns 42 if not expired
+        cache.delete("answer")
+
+    Args:
+        maxsize: Maximum number of entries to store. Must be >= 1.
+        default_ttl: Default TTL in seconds for entries that don't specify one.
+            ``None`` means entries never expire by default.
+        on_evict: Optional callback invoked with (key, value) when an entry
+            is evicted (due to capacity or expiration).
+    """
+
+    def __init__(
+        self,
+        maxsize: int,
+        default_ttl: Optional[float] = None,
+        on_evict: Optional[Callable[[K, V], None]] = None,
+    ) -> None:
+        if maxsize < 1:
+            raise ValueError(f"maxsize must be >= 1, got {maxsize}")
+        if default_ttl is not None and default_ttl <= 0:
+            raise ValueError(f"default_ttl must be > 0 or None, got {default_ttl}")
+
+        self._maxsize = maxsize
+        self._default_ttl = default_ttl
+        self._on_evict = on_evict
+        self._data: OrderedDict[K, CacheEntry[V]] = OrderedDict()
+        self._lock = threading.Lock()
+        self._hits = 0
+        self._misses = 0
+        self._evictions = 0
+
+    @property
+    def maxsize(self) -> int:
+        """Maximum number of entries the cache can hold."""
+        return self._maxsize
+
+    @property
+    def default_ttl(self) -> Optional[float]:
+        """Default TTL applied to entries without explicit TTL."""
+        return self._default_ttl
+
+    def __len__(self) -> int

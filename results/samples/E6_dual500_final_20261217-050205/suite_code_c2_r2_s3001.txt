@@ -1,0 +1,137 @@
+```python
+"""
+threadsafe_lru_cache.py — A thread-safe LRU cache with per-entry TTL.
+
+Features:
+    - LRU eviction when capacity is exceeded
+    - Per-entry TTL (time-to-live) with automatic expiry
+    - Thread-safe via reentrant lock
+    - Type hints and comprehensive docstrings
+    - Context-manager support for deterministic cleanup
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from typing import Any, Generic, Hashable, Optional, TypeVar
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+@dataclass(frozen=True)
+class CacheEntry(Generic[V]):
+    """Internal representation of a single cache entry.
+
+    Attributes:
+        value: The cached value.
+        expires_at: Monotonic timestamp (seconds) after which the entry is
+            considered expired.  ``math.inf`` means the entry never expires.
+    """
+
+    value: V
+    expires_at: float
+
+
+class TTLCacheError(Exception):
+    """Base exception for TTLCache operations."""
+
+
+class CacheMiss(TTLCacheError):
+    """Raised when a requested key is not found or has expired."""
+
+
+class ThreadSafeLRUCache(Generic[K, V]):
+    """A thread-safe Least-Recently-Used cache with per-entry TTL.
+
+    Parameters:
+        capacity: Maximum number of entries to store.  Must be >= 1.
+        default_ttl: Default time-to-live in seconds applied to entries
+            when no explicit ``ttl`` is supplied.  ``None`` means entries
+            never expire by default.
+
+    Raises:
+        ValueError: If *capacity* < 1.
+
+    Examples:
+        >>> cache: ThreadSafeLRUCache[str, int] = ThreadSafeLRUCache(capacity=128, default_ttl=60)
+        >>> cache.put("answer", 42)
+        >>> cache.get("answer")
+        42
+    """
+
+    __slots__ = ("_capacity", "_default_ttl", "_store", "_lock", "_hits", "_misses")
+
+    def __init__(self, capacity: int, default_ttl: Optional[float] = None) -> None:
+        if capacity < 1:
+            raise ValueError(f"capacity must be >= 1, got {capacity}")
+        if default_ttl is not None and default_ttl <= 0:
+            raise ValueError(f"default_ttl must be positive or None, got {default_ttl}")
+
+        self._capacity: int = capacity
+        self._default_ttl: Optional[float] = default_ttl
+        # OrderedDict maintains insertion/usage order; most-recently-used last.
+        self._store: OrderedDict[K, CacheEntry[V]] = OrderedDict()
+        self._lock: threading.Lock = threading.Lock()
+        # Statistics
+        self._hits: int = 0
+        self._misses: int = 0
+
+    # ------------------------------------------------------------------
+    # Public API
+    # ------------------------------------------------------------------
+
+    def get(self, key: K, default: Optional[V] = None) -> Optional[V]:
+        """Retrieve the value associated with *key*.
+
+        If the entry has expired it is removed and a miss is recorded.
+
+        Args:
+            key: The cache key.
+            default: Value returned when the key is missing or expired.
+
+        Returns:
+            The cached value, or *default*.
+        """
+        deadline = time.monotonic()
+        with self._lock:
+            entry = self._store.get(key)
+            if entry is None:
+                self._misses += 1
+                return default
+
+            if self._is_expired(entry, deadline):
+                del self._store[key]
+                self._misses += 1
+                return default
+
+            # Move to end → mark as recently used.
+            self._store.move_to_end(key)
+            self._hits += 1
+            return entry.value
+
+    def get_or_raise(self, key: K) -> V:
+        """Like :meth:`get` but raises :class:`CacheMiss` on failure.
+
+        Args:
+            key: The cache key.
+
+        Returns:
+            The cached value.
+
+        Raises:
+            CacheMiss: If the key is absent or expired.
+        """
+        deadline = time.monotonic()
+        with self._lock:
+            entry = self._store.get(key)
+            if entry is None:
+                self._misses += 1
+                raise CacheMiss(f"Key not found: {key!r}")
+
+            if self._is_expired(entry, deadline):
+                del self._store[key]
+                self._misses += 1

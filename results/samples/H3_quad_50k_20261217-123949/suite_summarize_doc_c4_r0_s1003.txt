@@ -1,0 +1,25 @@
+Here is a summary of the command-line documentation, grouped by topic for easier navigation:
+
+*   **General & System Resources**
+    *   **Info & Help:** Use `-h` or `--version` to see usage and build info.
+    *   **CPU Control:** Use `-t` (threads), `-C` (affinity mask), and `--prio` (priority) to manage CPU usage.
+    *   **NUMA & Devices:** Use `--numa` for multi-node systems and `--device` to specify hardware (e.g., GPU) for offloading.
+
+*   **Context & Generation**
+    *   **Context Size:** Set `-c` (context window size) and `-n` (number of tokens to predict).
+    *   **Batching:** Adjust `-b` (logical batch size) and `-ub` (physical batch size) for performance tuning.
+    *   **Scaling:** Use `--rope-scaling` and `--yarn-*` options to extend or modify the context frequency scaling.
+
+*   **Memory & Model Loading**
+    *   **Loading Mode:** Use `-lm` (e.g., `mmap`, `mlock`) to decide how the model is loaded into RAM/Disk.
+    *   **Cache Types:** Use `-ctk` and `-ctv` to set the precision (e.g., `f16`, `q8_0`) of the KV cache to save memory.
+    *   **Advanced Cache:** Use `--sjkvarn-*` and `--kv-tier` options to enable specialized tiered caching and GPU/RAM spillover.
+
+*   **Mixture of Experts (MoE) Configuration**
+    *   **Placement:** Use `-cmoe` or `-ncmoe` to keep specific expert layers on the CPU instead of the GPU.
+    *   **GPU Caching:** Use `--moe-cache` options to keep "hot" experts in spare VRAM for faster access.
+    *   **Performance:** Use `--moe-prefetch` or `--moe-skip` to predict routes or skip specific experts to manage memory/compute load.
+
+*   **Tensor & Cache Management**
+    *   **Overrides:** Use `-ot` to override the buffer type (CPU/GPU) for specific tensors.
+    *   **State Cache:** Use `-cts` to define the precision for recurrent state caches in gated delta-net layers.

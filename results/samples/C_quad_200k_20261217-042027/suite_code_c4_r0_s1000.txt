@@ -1,0 +1,143 @@
+```python
+"""
+ttl_lru_cache.py
+
+A thread-safe LRU cache with per-entry TTL (time-to-live) support.
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from typing import Any, Generic, Hashable, Optional, TypeVar
+
+K = TypeVar("K")
+V = TypeVar("V")
+
+
+class CacheExpiredError(KeyError):
+    """Raised when a cache entry has expired and is treated as missing."""
+
+
+@dataclass(slots=True)
+class _CacheEntry(Generic[V]):
+    """Internal storage container for a single cache entry."""
+
+    value: V
+    expires_at: Optional[float] = None  # None means no expiry
+
+    def is_expired(self, now: float) -> bool:
+        """Return True if this entry has passed its TTL deadline."""
+        if self.expires_at is None:
+            return False
+        return now >= self.expires_at
+
+
+class TTLCache(Generic[K, V]):
+    """
+    A thread-safe Least-Recently-Used (LRU) cache with per-entry TTL expiration.
+
+    Parameters
+    ----------
+    max_size : int
+        Maximum number of entries the cache can hold. Must be > 0.
+    default_ttl : float | None
+        Default time-to-live in seconds for entries. None means no expiration.
+
+    Notes
+    -----
+    - Thread safety is achieved via a reentrant lock.
+    - Eviction follows LRU policy; expired entries are lazily removed on access
+      and eagerly removed on write when the cache is full.
+    - Calling ``purge_expired`` proactively removes all expired entries.
+    """
+
+    def __init__(self, max_size: int, default_ttl: Optional[float] = None) -> None:
+        if max_size <= 0:
+            raise ValueError("max_size must be a positive integer")
+        if default_ttl is not None and default_ttl <= 0:
+            raise ValueError("default_ttl must be a positive number or None")
+
+        self._max_size = max_size
+        self._default_ttl = default_ttl
+        self._store: OrderedDict[K, _CacheEntry[V]] = OrderedDict()
+        self._lock = threading.RLock()
+        self._hits: int = 0
+        self._misses: int = 0
+
+    # ------------------------------------------------------------------
+    # Public API
+    # ------------------------------------------------------------------
+
+    def get(self, key: K, default: Optional[V] = None) -> Optional[V]:
+        """
+        Retrieve the value associated with *key*.
+
+        If the entry exists but has expired, it is removed and *default* is
+        returned. Accessing an entry marks it as recently used.
+
+        Parameters
+        ----------
+        key : K
+            The cache key.
+        default : optional
+            Value to return if key is missing or expired.
+
+        Returns
+        -------
+        V or default
+        """
+        now = time.monotonic()
+        with self._lock:
+            entry = self._store.get(key)
+            if entry is None:
+                self._misses += 1
+                return default
+
+            if entry.is_expired(now):
+                del self._store[key]
+                self._misses += 1
+                return default
+
+            # Mark as recently used
+            self._store.move_to_end(key)
+            self._hits += 1
+            return entry.value
+
+    def put(self, key: K, value: V, ttl: Optional[float] = None) -> None:
+        """
+        Insert or update a cache entry.
+
+        Parameters
+        ----------
+        key : K
+            The cache key.
+        value : V
+            The value to store.
+        ttl : float | None
+            Time-to-live in seconds for this entry. If None, uses
+            the cache's ``default_ttl``.
+        """
+        if ttl is not None and ttl <= 0:
+            raise ValueError("ttl must be a positive number or None")
+
+        effective_ttl = ttl if ttl is not None else self._default_ttl
+        expires_at = time.monotonic() + effective_ttl if effective_ttl else None
+        now = time.monotonic()
+
+        with self._lock:
+            if key in self._store:
+                # Update existing entry
+                self._store[key] = _CacheEntry(value=value, expires_at=expires_at)
+                self._store.move_to_end(key)
+                return
+
+            # Evict if at capacity
+            while len(self._store) >= self._max_size:
+                self._evict_one(now)
+
+            self._store[key] = _CacheEntry(value=value, expires_at=expires_at)
+
+   

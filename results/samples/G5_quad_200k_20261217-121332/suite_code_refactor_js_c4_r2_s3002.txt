@@ -1,0 +1,15 @@
+## Refactored Code
+
+```javascript
+async function loadDashboard(userId) {
+  const user = await getUser(userId);
+  const orders = await getOrders(user.id);
+  const invoices = await getInvoices(orders.map(o => o.id));
+  const shipping = await getShipping(orders);
+  return { user, orders, invoices, shipping };
+}
+```
+
+## What Changed
+
+The deeply nested callbacks were flattened into a linear sequence of `await` calls, eliminating the "pyramid of doom" while preserving the same execution order and data flow. Instead of forwarding errors to a `done` callback, any rejected promise will now propagate automatically as a thrown exception, so callers can catch it with `try/catch` or `.catch()` when invoking `loadDashboard`.

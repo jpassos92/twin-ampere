@@ -1,0 +1,11 @@
+```javascript
+async function loadDashboard(userId) {
+  const user = await getUser(userId);
+  const orders = await getOrders(user.id);
+  const invoices = await getInvoices(orders.map(o => o.id));
+  const shipping = await getShipping(orders);
+  return { user, orders, invoices, shipping };
+}
+```
+
+**What changed:** The four levels of nested callbacks were flattened into sequential `await` calls, eliminating the "pyramid of doom" while preserving the same execution order and the rule that any rejected promise (the equivalent of a callback `err`) propagates upward as an unhandled rejection. The `done` callback was removed entirely; callers now use `.then()`/`.catch()` or wrap the call in their own `try`/`catch` to handle errors, which is the idiomatic replacement for the Node-style `(err, result)` callback pattern.

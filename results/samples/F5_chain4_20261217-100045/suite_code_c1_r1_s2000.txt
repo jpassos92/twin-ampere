@@ -1,0 +1,143 @@
+```python
+"""
+thread_lru_cache.py
+
+A thread-safe LRU (Least Recently Used) cache with per-entry TTL (Time To Live).
+
+Features:
+    - Thread-safe via reentrant locking
+    - LRU eviction when capacity is exceeded
+    - Per-entry TTL with configurable default
+    - Optional lazy expiration (expired entries are purged on access)
+    - Background cleanup of expired entries (optional)
+    - Full type hints and docstrings
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from typing import (
+    Any,
+    Callable,
+    Generic,
+    Hashable,
+    Iterator,
+    Optional,
+    Tuple,
+    TypeVar,
+)
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+@dataclass(frozen=True)
+class CacheEntry(Generic[V]):
+    """Immutable cache entry storing a value and its expiration metadata."""
+
+    value: V
+    expires_at: Optional[float]
+    """Absolute time (monotonic) at which the entry expires, or None for no expiration."""
+
+    def is_expired(self, now: float) -> bool:
+        """Return True if the entry has expired at the given monotonic time."""
+        if self.expires_at is None:
+            return False
+        return now >= self.expires_at
+
+
+@dataclass
+class CacheStats:
+    """Snapshot of cache statistics."""
+
+    hits: int = 0
+    misses: int = 0
+    evictions: int = 0
+    expirations: int = 0
+    sets: int = 0
+    current_size: int = 0
+    max_size: int = 0
+
+    @property
+    def hit_rate(self) -> float:
+        """Return the cache hit rate (0.0 to 1.0)."""
+        total = self.hits + self.misses
+        return self.hits / total if total > 0 else 0.0
+
+
+class TTLCache(Generic[K, V]):
+    """
+    Thread-safe LRU cache with per-entry TTL.
+
+    Parameters
+    ----------
+    max_size : int
+        Maximum number of entries the cache can hold. Must be > 0.
+    default_ttl : float | None
+        Default time-to-live in seconds for entries. None means no expiration.
+    cleanup_interval : float | None
+        If set, a background daemon thread will periodically purge expired
+        entries every ``cleanup_interval`` seconds.
+
+    Examples
+    --------
+    >>> cache = TTLCache[str, int](max_size=128, default_ttl=60.0)
+    >>> cache.set("answer", 42)
+    >>> cache.get("answer")
+    42
+    >>> cache.get("missing", default="n/a")
+    'n/a'
+    """
+
+    def __init__(
+        self,
+        max_size: int = 128,
+        default_ttl: Optional[float] = None,
+        cleanup_interval: Optional[float] = None,
+    ) -> None:
+        if max_size <= 0:
+            raise ValueError(f"max_size must be positive, got {max_size}")
+        if default_ttl is not None and default_ttl <= 0:
+            raise ValueError(f"default_ttl must be positive or None, got {default_ttl}")
+        if cleanup_interval is not None and cleanup_interval <= 0:
+            raise ValueError(
+                f"cleanup_interval must be positive or None, got {cleanup_interval}"
+            )
+
+        self._max_size = max_size
+        self._default_ttl = default_ttl
+        self._cleanup_interval = cleanup_interval
+
+        self._store: OrderedDict[K, CacheEntry[V]] = OrderedDict()
+        self._lock = threading.RLock()
+        self._hits = 0
+        self._misses = 0
+        self._evictions = 0
+        self._expirations = 0
+        self._sets = 0
+
+        self._cleanup_thread: Optional[threading.Thread] = None
+        self._cleanup_event = threading.Event()
+
+        if cleanup_interval is not None:
+            self._start_cleanup_thread()
+
+    # ------------------------------------------------------------------ #
+    # Public API
+    # ------------------------------------------------------------------ #
+
+    def get(self, key: K, default: Optional[V] = None) -> Optional[V]:
+        """
+        Retrieve the value for *key*.
+
+        Moves the entry to the end (most-recently-used position).
+        Returns *default* if the key is missing or expired.
+
+        Parameters
+        ----------
+        key : K
+            The cache key.
+        default : V | None

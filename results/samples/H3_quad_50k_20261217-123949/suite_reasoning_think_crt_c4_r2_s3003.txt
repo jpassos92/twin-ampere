@@ -1,0 +1,61 @@
+<think>
+We need n ≡ 2 mod 3, n ≡ 3 mod 5, n ≡ 2 mod 7.
+
+Since n ≡ 2 mod 3 and n ≡ 2 mod 7, n ≡ 2 mod 21. So n = 21k + 2. Need 21k + 2 ≡ 3 mod 5 → 21k ≡ 1 mod 5 → k ≡ 1 mod 5 (since 21 ≡ 1 mod 5, so k ≡ 1 mod 5). So k = 1 gives n = 23. Check: 23 mod 3 = 2 ✓, 23 mod 5 = 3 ✓, 23 mod 7 = 2 ✓.
+
+So answer 23. Show method — both shortcut and CRT general method.
+
+Let me also present the standard CRT construction: M = 105, M1 = 35, M2 = 21, M3 = 15. Inverses: 35 mod 3 = 2, need 2x ≡ 1 mod 3 → x = 2. 21 mod 5 = 1, inverse 1. 15 mod 7 = 1, inverse 1. So n = 2·35·2 + 3·21·1 + 2·15·1 = 140 + 63 + 30 = 233. 233 mod 105 = 233 - 210 = 23. ✓
+
+Great, present both.
+</think>
+## Setting Up the Problem
+
+We need the smallest positive integer $n$ satisfying the system
+
+$$n \equiv 2 \pmod 3, \qquad n \equiv 3 \pmod 5, \qquad n \equiv 2 \pmod 7$$
+
+Since 3, 5, 7 are pairwise coprime, the Chinese Remainder Theorem guarantees a unique solution modulo $3 \cdot 5 \cdot 7 = 105$.
+
+## Method 1: The Quick Way (Exploiting a Pattern)
+
+Notice that $n \equiv 2 \pmod 3$ **and** $n \equiv 2 \pmod 7$ — the same remainder in both. So $n - 2$ is divisible by both 3 and 7, hence by 21:
+
+$$n = 21k + 2$$
+
+Now impose the middle condition $n \equiv 3 \pmod 5$:
+
+$$21k + 2 \equiv 3 \pmod 5 \implies 21k \equiv 1 \pmod 5$$
+
+Since $21 \equiv 1 \pmod 5$, this reduces to $k \equiv 1 \pmod 5$.
+
+The smallest positive choice is $k = 1$:
+
+$$n = 21(1) + 2 = \boxed{23}$$
+
+## Method 2: The Standard CRT Construction
+
+Let $M = 105$, and $M_1 = 35,\ M_2 = 21,\ M_3 = 15$ (each is $M$ divided by one modulus).
+
+Find each modular inverse $y_i$ with $M_i y_i \equiv 1 \pmod{m_i}$:
+
+| $i$ | $M_i$ | $M_i \bmod m_i$ | Inverse $y_i$ |
+|---|---|---|---|
+| 1 | 35 | $35 \equiv 2 \pmod 3$ | $2\cdot 2 = 4 \equiv 1$, so $y_1 = 2$ |
+| 2 | 21 | $21 \equiv 1 \pmod 5$ | $y_2 = 1$ |
+| 3 | 15 | $15 \equiv 1 \pmod 7$ | $y_3 = 1$ |
+
+Then
+
+$$n \equiv a_1M_1y_1 + a_2M_2y_2 + a_3M_3y_3 = 2(35)(2) + 3(21)(1) + 2(15)(1)$$
+$$= 140 + 63 + 30 = 233$$
+
+$$233 \bmod 105 = 233 - 210 = 23$$
+
+## Verification
+
+- $23 = 3(7) + 2$ → remainder **2** ✓
+- $23 = 5(4) + 3$ → remainder **3** ✓
+- $23 = 7(3) + 2$ → remainder **2** ✓
+
+**Answer: $n = 23$**, and the complete solution set is $n \equiv 23 \pmod{105}$, i.e. $23, 128, 233, \dots$

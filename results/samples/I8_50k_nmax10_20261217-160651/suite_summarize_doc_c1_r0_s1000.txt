@@ -1,0 +1,24 @@
+Here is a summary of the command-line documentation for a new user:
+
+**General Usage & Information**
+*   **Help & Version:** Use `-h`/`--help` to see usage instructions, `--version` for build info, and `--completion-bash` for shell auto-completion.
+*   **Device Management:** Use `--list-devices` to see available hardware and `-dev` to specify which devices to use for offloading.
+
+**CPU Configuration**
+*   **Threads:** Control processing power with `-t` for generation threads and `-tb` for batch/prompt processing threads.
+*   **Affinity & Priority:** Use `-C`/`-Cr` to assign specific CPU cores and `--prio` to set process priority (low to realtime).
+*   **NUMA Support:** Use `--numa` to optimize execution on Non-Uniform Memory Access systems (e.g., distributing threads evenly).
+
+**Memory & Model Loading**
+*   **Context & Batching:** Set the context window size with `-c` and the maximum number of tokens to predict with `-n`. Use `-b` for logical and `-ub` for physical batch sizes.
+*   **Loading Mode:** Use `-lm` to define how the model is loaded (e.g., `mmap`, `mlock`, or `mmap+mlock`) and `-lzm` for lazy loading of large tensors.
+*   **Flash Attention:** Toggle Flash Attention with `-fa` (on/off/auto) to potentially speed up processing.
+
+**KV Cache & Optimization**
+*   **Cache Types:** Manage memory precision for Key/Value caches using `-ctk` and `-ctv` (e.g., `f16`, `q8_0`) and for recurrent states with `-cts`.
+*   **RoPE Scaling:** Configure context expansion and scaling methods using `--rope-scaling`, `--rope-scale`, and YaRN-specific flags like `--yarn-orig-ctx`.
+*   **SJ-KVaRN:** Use advanced options like `--sjkvarn-tail`, `--sjkvarn-body-type`, and `--sjkvarn-transform` to manage tiered caching and specific compression formats.
+
+**Mixture of Experts (MoE)**
+*   **CPU Placement:** Use `-cmoe` to keep all expert weights on the CPU or `-ncmoe` to keep specific layers on the CPU while offloading others.
+*   **Caching & Performance:** Optimize MoE performance with `--moe-cache` (to cache experts in spare VRAM), `--moe-prefetch` (to predict routes), and `--moe-skip` (to skip non-resident experts).

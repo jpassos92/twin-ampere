@@ -1,0 +1,24 @@
+Here is a summary of the command-line documentation, grouped by function for easier reference:
+
+*   **General & System Info**
+    *   Use `-h` (help) or `--version` for basic usage information.
+    *   Use `-cl` to view cached models and `--list-devices` to see available hardware for offloading.
+*   **Performance & Threading**
+    *   Set CPU thread counts with `-t` (generation) and `-tb` (batch processing).
+    *   Control CPU affinity and priority using `--cpu-mask`, `--cpu-range`, and `--prio`.
+    *   Enable NUMA optimizations with `--numa` (e.g., distribute, isolate).
+*   **Generation Parameters**
+    *   Define the context window size with `-c` and the number of tokens to predict with `-n`.
+    *   Adjust batch sizes via `-b` (logical) and `-ub` (physical).
+    *   Configure RoPE scaling (linear, yarn) using `--rope-scaling` and related frequency options.
+*   **KV Cache Management**
+    *   Select specific data types for Key and Value caches using `-ctk` and `-ctv` (e.g., f16, q8_0).
+    *   Enable offloading with `-kvo` and use `--kv-gpu-tokens` to manage how many cells stay in GPU memory versus RAM.
+*   **Memory & Model Loading**
+    *   Choose the loading strategy with `-lm` (auto, mmap, mlock).
+    *   Use `--lazy-mode` to read specific tensors (like embeddings) on-demand.
+    *   Override specific tensor buffer types with `-ot`.
+*   **Mixture of Experts (MoE)**
+    *   Keep MoE weights in CPU RAM using `-cmoe` (all) or `-ncmoe` (first N layers).
+    *   Utilize `--moe-cache` to automatically cache the hottest CPU-resident experts in spare VRAM.
+    *   Enable `--moe-prefetch` to predict future routes and stage experts.

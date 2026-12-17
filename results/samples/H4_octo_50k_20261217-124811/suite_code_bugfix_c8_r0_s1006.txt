@@ -1,0 +1,27 @@
+## Bugs
+
+1. **Mutable default argument `seen=[]`** — The list is shared across all calls, so it accumulates values from previous invocations instead of starting fresh each time.
+
+2. **`hi = len(sorted_items)` should be `hi = len(sorted_items) - 1`** — The search space upper bound is off by one, which can cause the binary search to examine an out-of-bounds index or miss elements.
+
+3. **`lo = mid` should be `lo = mid + 1`** — When the target is greater than `sorted_items[mid]`, we must exclude `mid` from the remaining search; without `+1`, the search can loop forever (or at best do redundant work) since `mid` is never eliminated.
+
+## Corrected Function
+
+```python
+def find_index(sorted_items, target, seen=None):
+    """Return the index of target in sorted_items, or -1. Remember every target looked up."""
+    if seen is None:
+        seen = []
+    seen.append(target)
+    lo, hi = 0, len(sorted_items) - 1
+    while lo <= hi:
+        mid = (lo + hi) // 2
+        if sorted_items[mid] == target:
+            return mid
+        if sorted_items[mid] < target:
+            lo = mid + 1
+        else:
+            hi = mid - 1
+    return -1
+```

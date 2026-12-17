@@ -1,0 +1,23 @@
+Here is a summary of the command-line documentation for a new user:
+
+**General Usage & Information**
+*   **Help & Version:** Use `-h`/`--help` to see usage instructions, `--version` for build info, and `--completion-bash` for shell auto-completion.
+*   **Device Management:** Use `--list-devices` to see available hardware, and `--dev` to select specific devices for offloading.
+
+**CPU & Performance**
+*   **Threading:** Control CPU usage with `-t` (generation threads), `-tb` (batch threads), and `--prio` (process priority).
+*   **Affinity & NUMA:** Use `--cpu-mask` or `--cpu-range` to pin execution to specific cores, and `--numa` for multi-node memory optimization.
+
+**Context & Generation**
+*   **Context & Output:** Set prompt length with `-c` (context size) and output length with `-n` (predict tokens).
+*   **Batching:** Manage processing chunks with `-b` (logical batch size) and `-ub` (physical batch size).
+*   **RoPE Scaling:** Adjust context expansion using `--rope-scaling` (linear/yarn) and `--rope-scale`.
+
+**Model Loading & Memory**
+*   **Loading Strategies:** Use `-lm` (load mode) to choose between `mmap`, `mlock` (keep in RAM), or `dio` (DirectIO), and `-lzm` for lazy loading of large tensors.
+*   **KV Cache:** Manage memory usage by setting data types for Key/Value/State caches (e.g., `-ctk f16`, `-ctv q8_0`).
+
+**Advanced MoE (Mixture of Experts) Offloading**
+*   **Hybrid Execution:** Use `-cmoe` to keep all expert weights on CPU, or `-ncmoe` to keep specific layers on CPU while offloading others to GPU.
+*   **Expert Caching:** optimize performance with `--moe-cache` to store hot experts in spare VRAM, or `--moe-prefetch` to predict routes.
+*   **Lossy Optimization:** Reduce memory/latency at the cost of quality using `--moe-skip` or `--moe-skip-budget`.

@@ -1,0 +1,67 @@
+<think>
+We need n ≡ 2 mod 3, n ≡ 3 mod 5, n ≡ 2 mod 7.
+
+Modulus 105. Let's solve.
+
+n ≡ 2 mod 3 and n ≡ 2 mod 7 → n ≡ 2 mod 21.
+So n = 21k + 2. Need 21k + 2 ≡ 3 mod 5 → 21k ≡ 1 mod 5 → k ≡ 1 mod 5 (since 21 ≡ 1 mod 5). So k = 1 mod 5, smallest positive k = 1 → n = 23.
+
+Check: 23 mod 3 = 2 ✓; 23 mod 5 = 3 ✓; 23 mod 7 = 2 ✓.
+
+So n = 23. General solution n = 105t + 23.
+
+Show method: CRT, both constructive and step-by-step substitution.
+
+Let me present clearly.
+</think>
+## Setting Up the Problem
+
+We need the smallest positive integer $n$ with
+
+$$n \equiv 2 \pmod 3, \qquad n \equiv 3 \pmod 5, \qquad n \equiv 2 \pmod 7.$$
+
+Since $3, 5, 7$ are pairwise coprime, the Chinese Remainder Theorem guarantees a unique solution modulo $3\cdot5\cdot7 = 105$.
+
+## Method 1: Combine the Two "remainder 2" Congruences
+
+Notice that $n \equiv 2 \pmod 3$ and $n \equiv 2 \pmod 7$ say the same thing about $n-2$: it is divisible by both 3 and 7. Since $\gcd(3,7)=1$,
+
+$$n - 2 \equiv 0 \pmod{21} \quad \Longrightarrow \quad n = 21k + 2 .$$
+
+Now impose the middle condition $n \equiv 3 \pmod 5$:
+
+$$21k + 2 \equiv 3 \pmod 5 \;\Longrightarrow\; 21k \equiv 1 \pmod 5 \;\Longrightarrow\; k \equiv 1 \pmod 5$$
+
+(using $21 \equiv 1 \pmod 5$). The smallest non‑negative value is $k = 1$, giving
+
+$$\boxed{n = 23}$$
+
+## Method 2: Standard CRT Construction (verification)
+
+Use the CRT weights: find multiples of the "other" moduli that are $\equiv 1$ modulo the one we're working with.
+
+| Modulus | Product of others | Multiple $\equiv 1 \pmod{\text{that modulus}}$ |
+|---|---|---|
+| 3 | $5\cdot7 = 35$ | $70$ (since $70 = 69+1 \equiv 1 \bmod 3$) |
+| 5 | $3\cdot7 = 21$ | $21$ (since $21 = 20+1 \equiv 1 \bmod 5$) |
+| 7 | $3\cdot5 = 15$ | $15$ (since $15 = 14+1 \equiv 1 \bmod 7$) |
+
+Then
+
+$$n \equiv 2(70) + 3(21) + 2(15) = 140 + 63 + 30 = 233 \pmod{105}$$
+
+$$233 - 2\cdot105 = 233 - 210 = 23.$$
+
+Same answer. ✓
+
+## Check
+
+- $23 = 3(7) + 2$ → remainder **2** ✓
+- $23 = 5(4) + 3$ → remainder **3** ✓
+- $23 = 7(3) + 2$ → remainder **2** ✓
+
+## Answer
+
+$$n = 23$$
+
+The complete solution set is $n = 23 + 105t$ for $t = 0, 1, 2, \dots$ (i.e. $23, 128, 233, \dots$), so 23 is indeed the smallest positive solution.

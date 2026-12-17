@@ -1,0 +1,141 @@
+```python
+# ttl_lru_cache.py
+"""
+Thread-safe LRU cache with per-entry TTL.
+
+Features
+--------
+- O(1) LRU eviction via OrderedDict move_to_end/popitem.
+- Per-entry TTL (time-to-live) with lazy expiry.
+- Thread-safe via a re-entrant lock (safe for use inside loader callables).
+- Optional maxsize, optional default TTL, and optional loader callback.
+- Utilities: get, set, clear, pop, stats, __contains__, __len__.
+
+Example
+-------
+    cache = TTLCache(maxsize=128, default_ttl=60.0)
+    cache.set("a", 1, ttl=30)
+    print(cache.get("a"))
+    print(cache.get("missing", default=42, ttl=5))
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from dataclasses import dataclass
+from typing import (
+    Any,
+    Callable,
+    Generic,
+    Hashable,
+    Mapping,
+    Optional,
+    Tuple,
+    TypeVar,
+)
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+Loader = Callable[[K], V]
+
+
+@dataclass(frozen=True)
+class CacheStats:
+    """Snapshot of cache statistics."""
+
+    size: int
+    hits: int
+    misses: int
+    expirations: int
+    evictions: int
+    sets: int
+    maxsize: int
+
+    @property
+    def hit_rate(self) -> float:
+        """Return hit ratio in [0, 1], or 0.0 if no lookups have occurred."""
+        total = self.hits + self.misses
+        return self.hits / total if total else 0.0
+
+
+class TTLCache(Generic[K, V]):
+    """
+    Thread-safe LRU cache with per-entry TTL.
+
+    Parameters
+    ----------
+    maxsize : int or None
+        Maximum number of entries. ``None`` means unbounded.
+    default_ttl : float or None
+        Default time-to-live in seconds. ``None`` means entries never expire
+        unless a per-entry TTL is provided to :meth:`set`.
+    loader : callable, optional
+        If provided, :meth:`get` will call ``loader(key)`` on a miss and cache
+        the result with ``default_ttl``.
+
+    Notes
+    -----
+    - Uses monotonic time for TTL to avoid issues with wall-clock adjustments.
+    - Expiry is lazy: entries are checked on access and during eviction.
+    - The internal lock is re-entrant, so loader callables may safely use the
+      cache.
+    """
+
+    __slots__ = (
+        "_maxsize",
+        "_default_ttl",
+        "_loader",
+        "_lock",
+        "_data",
+        "_hits",
+        "_misses",
+        "_expirations",
+        "_evictions",
+        "_sets",
+    )
+
+    def __init__(
+        self,
+        maxsize: Optional[int] = None,
+        default_ttl: Optional[float] = None,
+        loader: Optional[Loader[K, V]] = None,
+    ) -> None:
+        if maxsize is not None and maxsize <= 0:
+            raise ValueError("maxsize must be a positive integer or None")
+        if default_ttl is not None and default_ttl <= 0:
+            raise ValueError("default_ttl must be a positive number or None")
+
+        self._maxsize = maxsize
+        self._default_ttl = default_ttl
+        self._loader = loader
+        self._lock = threading.RLock()
+        self._data: "OrderedDict[K, Tuple[V, Optional[float]]]" = OrderedDict()
+        self._hits = 0
+        self._misses = 0
+        self._expirations = 0
+        self._evictions = 0
+        self._sets = 0
+
+    # ------------------------------------------------------------------ #
+    # Public API
+    # ------------------------------------------------------------------ #
+    def get(
+        self,
+        key: K,
+        default: Optional[V] = None,
+        ttl: Optional[float] = None,
+    ) -> Optional[V]:
+        """
+        Get the value for ``key``.
+
+        On a miss:
+        - If ``ttl`` is provided and not ``None``, a placeholder value
+          ``default`` is cached with the given TTL.
+        - Else, if a loader is configured, it is invoked and the result is
+          cached with the default TTL.
+        - Else, ``default`` is returned without caching.
+
+        Parameters
+        ----------

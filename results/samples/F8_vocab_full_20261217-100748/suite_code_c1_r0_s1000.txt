@@ -1,0 +1,130 @@
+```python
+"""
+ttl_lru_cache.py — A thread-safe LRU cache with per-entry TTL expiration.
+
+Usage:
+    cache = TTLCache(maxsize=128, default_ttl=60.0)
+    cache.put("key", "value", ttl=30.0)
+    value = cache.get("key")
+
+Run tests:
+    pytest test_ttl_lru_cache.py -v
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from typing import Any, Generic, Hashable, Optional, TypeVar
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+@dataclass(frozen=True)
+class CacheStats:
+    """Snapshot of cache statistics."""
+
+    hits: int = 0
+    misses: int = 0
+    evictions: int = 0
+    expirations: int = 0
+    put_count: int = 0
+    delete_count: int = 0
+    clears: int = 0
+    current_size: int = 0
+    max_size: int = 0
+
+
+class TTLCacheEntry(Generic[K, V]):
+    """Internal cache entry storing value and expiration time."""
+
+    __slots__ = ("key", "value", "expires_at")
+
+    def __init__(self, key: K, value: V, expires_at: float) -> None:
+        self.key = key
+        self.value = value
+        self.expires_at = expires_at
+
+    def is_expired(self, now: float) -> bool:
+        """Return True if this entry has expired relative to *now*."""
+        return self.expires_at <= now
+
+    def remaining_ttl(self, now: Optional[float] = None) -> Optional[float]:
+        """Return remaining TTL in seconds, or None if no TTL (infinite)."""
+        if self.expires_at == float("inf"):
+            return None
+        current = now if now is not None else time.monotonic()
+        remaining = self.expires_at - current
+        return max(0.0, remaining)
+
+
+class TTLCache(Generic[K, V]):
+    """
+    Thread-safe LRU cache with per-entry time-to-live (TTL).
+
+    Entries are evicted when:
+      1. The cache exceeds *maxsize* (LRU eviction).
+      2. An entry's TTL has elapsed (lazy expiration on access, or
+         explicit sweep via ``sweep()``).
+
+    Parameters
+    ----------
+    maxsize : int
+        Maximum number of entries. Must be > 0.
+    default_ttl : float
+        Default TTL in seconds applied when no explicit ttl is given to
+        ``put()``. Use ``float('inf')`` for no expiration.
+    use_monotonic : bool
+        If True (default), use ``time.monotonic`` for expiration tracking
+        (immune to system clock changes). If False, use ``time.time``.
+
+    Raises
+    ------
+    ValueError
+        If *maxsize* < 1 or *default_ttl* < 0.
+    """
+
+    def __init__(
+        self,
+        maxsize: int,
+        default_ttl: float = 300.0,
+        *,
+        use_monotonic: bool = True,
+    ) -> None:
+        if maxsize < 1:
+            raise ValueError(f"maxsize must be >= 1, got {maxsize}")
+        if default_ttl < 0:
+            raise ValueError(f"default_ttl must be >= 0, got {default_ttl}")
+
+        self._maxsize = maxsize
+        self._default_ttl = default_ttl
+        self._use_monotonic = use_monotonic
+        self._lock = threading.Lock()
+        self._store: OrderedDict[K, TTLCacheEntry[K, V]] = OrderedDict()
+
+        # Statistics counters
+        self._hits: int = 0
+        self._misses: int = 0
+        self._evictions: int = 0
+        self._expirations: int = 0
+        self._put_count: int = 0
+        self._delete_count: int = 0
+        self._clears: int = 0
+
+    # ------------------------------------------------------------------
+    # Public API
+    # ------------------------------------------------------------------
+
+    @property
+    def maxsize(self) -> int:
+        """Maximum cache capacity."""
+        return self._maxsize
+
+    def __len__(self) -> int:
+        """Return the number of live (non-expired) entries currently stored."""
+        with self._lock:
+            self._remove_expired_entries()
+            return len(self._store

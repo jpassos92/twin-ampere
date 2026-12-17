@@ -1,0 +1,135 @@
+```python
+"""
+ttl_lru_cache.py — Thread-safe LRU cache with per-entry TTL expiration.
+
+Provides `TTLCache`, a generic, thread-safe, LRU-evicting dictionary with
+per-entry time-to-live support. Designed for use in concurrent environments.
+
+Usage:
+    cache = TTLCache[int, str](maxsize=128, default_ttl=60.0)
+    cache.set(1, "hello", ttl=30.0)
+    value = cache.get(1)
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from typing import Generic, Hashable, Optional, TypeVar
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+__all__ = ["TTLCache"]
+
+
+class _Entry(Generic[K, V]):
+    """Internal cache entry holding a value and its expiration time."""
+
+    __slots__ = ("value", "expires_at")
+
+    def __init__(self, value: V, expires_at: float) -> None:
+        self.value = value
+        self.expires_at = expires_at
+
+    def is_expired(self, now: float) -> bool:
+        """Return True if this entry has expired relative to *now*."""
+        return now >= self.expires_at
+
+
+class TTLCache(Generic[K, V]):
+    """
+    Thread-safe LRU cache with per-entry TTL expiration.
+
+    Parameters
+    ----------
+    maxsize : int
+        Maximum number of entries. Must be >= 1.
+    default_ttl : float
+        Default time-to-live in seconds for entries that don't specify a
+        custom TTL. Must be > 0.
+
+    Raises
+    ------
+    ValueError
+        If maxsize < 1 or default_ttl <= 0.
+
+    Notes
+    -----
+    - Eviction order: least-recently-used entries are evicted first.
+    - TTL is evaluated lazily on access (get/peek) and eagerly on set.
+    - Thread-safety is guaranteed via a reentrant lock.
+    """
+
+    def __init__(self, maxsize: int = 128, default_ttl: float = 300.0) -> None:
+        if maxsize < 1:
+            raise ValueError(f"maxsize must be >= 1, got {maxsize}")
+        if default_ttl <= 0:
+            raise ValueError(f"default_ttl must be > 0, got {default_ttl}")
+
+        self._maxsize = maxsize
+        self._default_ttl = default_ttl
+        self._store: OrderedDict[K, _Entry[K, V]] = OrderedDict()
+        self._lock = threading.RLock()
+
+    # ------------------------------------------------------------------
+    # Public API
+    # ------------------------------------------------------------------
+
+    def get(self, key: K, default: Optional[V] = None) -> Optional[V]:
+        """
+        Retrieve the value for *key*, refreshing its LRU position.
+
+        Returns *default* if the key is missing or expired.
+        """
+        with self._lock:
+            entry = self._store.get(key)
+            if entry is None:
+                return default
+
+            now = time.monotonic()
+            if entry.is_expired(now):
+                del self._store[key]
+                return default
+
+            # Mark as recently used.
+            self._store.move_to_end(key)
+            return entry.value
+
+    def set(self, key: K, value: V, ttl: Optional[float] = None) -> None:
+        """
+        Store *value* under *key* with an optional custom TTL.
+
+        If the cache is full after insertion, the least-recently-used
+        non-expired entry is evicted.
+
+        Parameters
+        ----------
+        key : K
+            Cache key. Must be hashable.
+        value : V
+            Value to store.
+        ttl : float, optional
+            Time-to-live in seconds. Falls back to ``default_ttl`` if None.
+
+        Raises
+        ------
+        ValueError
+            If ttl is provided and <= 0.
+        """
+        if ttl is not None and ttl <= 0:
+            raise ValueError(f"ttl must be > 0, got {ttl}")
+
+        effective_ttl = ttl if ttl is not None else self._default_ttl
+        expires_at = time.monotonic() + effective_ttl
+
+        with self._lock:
+            # If key already exists, remove it first (will re-insert at end).
+            if key in self._store:
+                del self._store[key]
+
+            # Evict expired entries if we're at capacity.
+            if len(self._store) >= self._maxsize:
+                self._evict()
+

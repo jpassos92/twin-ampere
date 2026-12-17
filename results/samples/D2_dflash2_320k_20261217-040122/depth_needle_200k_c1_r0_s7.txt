@@ -1,0 +1,19 @@
+Lisbon: 754401
+Osaka: 339410
+Nairobi: 492931
+Quito: 894330
+Tromso: 200029
+
+---
+
+**How Long Documents Are Processed by Language Models**
+
+Language models process documents through a mechanism called attention, which allows each token in a sequence to consider every other token when generating representations. However, this mechanism scales quadratically with input length, meaning that doubling the document length roughly quadruples the computational cost. This fundamental constraint shapes how modern systems handle long documents and drives the development of specialized architectures.
+
+The context window defines the maximum number of tokens a model can process simultaneously. Early models were limited to a few hundred tokens, but modern architectures have pushed this to tens or even hundreds of thousands of tokens. Despite these advances, performance often degrades at extreme lengths. Models may struggle to attend to information in the middle of very long contexts, a phenomenon sometimes called the "lost in the middle" problem. Key information near the beginning and end of a document tends to be better preserved, reflecting positional bias in attention mechanisms.
+
+Several techniques help manage long documents. Chunking divides text into manageable segments, processes them independently, and combines results. Sliding window approaches allow the model to process overlapping sections sequentially. Retrieval-augmented generation avoids processing entire documents by fetching only relevant passages. Sparse attention patterns reduce computational overhead by limiting which tokens can attend to each other. Techniques like rotary positional embeddings and various forms of interpolation extend the effective context length beyond training limits.
+
+Memory consumption remains a critical bottleneck. The key-value cache that stores attention representations grows linearly with sequence length, consuming significant GPU memory. Techniques such as grouped-query attention and multi-head attention compression help reduce this footprint. Quantization of cached representations further reduces memory pressure at the cost of some precision.
+
+The future of long-document processing likely involves hybrid architectures combining recurrent and attention-based components, allowing models to maintain summaries of earlier content while attending to recent tokens. Mixture-of-experts architectures and hierarchical processing approaches may also enable more efficient handling of very long inputs, balancing depth of understanding with computational tractability.

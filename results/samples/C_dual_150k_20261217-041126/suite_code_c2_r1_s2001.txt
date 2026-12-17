@@ -1,0 +1,137 @@
+```python
+"""
+Thread-safe LRU cache with per-entry TTL expiration.
+
+Provides ``LRUCache``, a thread-safe, fixed-capacity cache that evicts
+the least-recently-used entry when full and supports per-entry
+time-to-live (TTL) expiration.
+
+Usage::
+
+    cache = LRUCache(maxsize=128, default_ttl=60.0)
+    cache.put("key", "value", ttl=30.0)
+    value = cache.get("key")
+"""
+
+from __future__ import annotations
+
+import threading
+from collections import OrderedDict
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+from typing import Any, Generic, Hashable, Optional, TypeVar
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+@dataclass(frozen=True)
+class _CacheEntry(Generic[K, V]):
+    """Internal storage record for a single cache item."""
+
+    key: K
+    value: V
+    expires_at: Optional[datetime]  # None means no expiration
+
+    def is_expired(self, now: datetime) -> bool:
+        """Return ``True`` if this entry has passed its TTL deadline."""
+        if self.expires_at is None:
+            return False
+        return now >= self.expires_at
+
+
+def _now() -> datetime:
+    """Return the current UTC time as a timezone-aware datetime."""
+    return datetime.now(timezone.utc)
+
+
+class LRUCache(Generic[K, V]):
+    """Thread-safe LRU cache with per-entry TTL support.
+
+    Parameters
+    ----------
+    maxsize:
+        Maximum number of entries the cache may hold.  Must be >= 1.
+    default_ttl:
+        Default time-to-live in seconds for entries.  ``None`` disables
+        automatic expiration.  Individual calls to :meth:`put` may
+        override this value.
+
+    Raises
+    ------
+    ValueError
+        If *maxsize* is less than 1.
+
+    Notes
+    -----
+    * All public methods are safe to call from multiple threads.
+    * Expired entries are lazily evicted on access (``get``/``put``/``peek``)
+      as well as proactively during :meth:`purge_expired`.
+    """
+
+    __slots__ = ("_maxsize", "_default_ttl", "_store", "_lock", "_hits", "_misses")
+
+    def __init__(self, maxsize: int, default_ttl: Optional[float] = None) -> None:
+        if maxsize < 1:
+            raise ValueError(f"maxsize must be >= 1, got {maxsize}")
+        self._maxsize: int = maxsize
+        self._default_ttl: Optional[float] = default_ttl
+        self._store: OrderedDict[K, _CacheEntry[K, V]] = OrderedDict()
+        self._lock: threading.Lock = threading.Lock()
+        self._hits: int = 0
+        self._misses: int = 0
+
+    # ------------------------------------------------------------------
+    # Public API
+    # ------------------------------------------------------------------
+
+    def get(self, key: K, default: Optional[V] = None) -> Optional[V]:
+        """Retrieve the value for *key*, or *default* if missing/expired.
+
+        Moves the entry to the end (most-recently-used position).
+
+        Parameters
+        ----------
+        key:
+            Cache key to look up.
+        default:
+            Value returned when the key is absent or expired.
+
+        Returns
+        -------
+        The cached value, or *default*.
+        """
+        now = _now()
+        with self._lock:
+            entry = self._store.get(key)
+            if entry is None:
+                self._misses += 1
+                return default
+
+            if entry.is_expired(now):
+                del self._store[key]
+                self._misses += 1
+                return default
+
+            self._store.move_to_end(key)
+            self._hits += 1
+            return entry.value
+
+    def put(self, key: K, value: V, ttl: Optional[float] = None) -> None:
+        """Insert or update a cache entry.
+
+        If the cache is at capacity, the least-recently-used entry is evicted
+        to make room.
+
+        Parameters
+        ----------
+        key:
+            Cache key.
+        value:
+            Value to store.
+        ttl:
+            Time-to-live in seconds.  ``None`` uses *default_ttl* set at
+            construction time.  A *ttl* of ``0`` or negative is treated as
+            "no expiration".
+        """
+        effective_ttl = ttl if ttl is not None else

@@ -1,0 +1,88 @@
+# Solving the Tank Problem Step by Step
+
+## Setup: Rates
+
+| Pipe | Action | Time | Rate (tank/hour) |
+|------|--------|------|-------------------|
+| A | Fills | 6 hr | +1/6 |
+| B | Fills | 4 hr | +1/4 |
+| C | Drains | 12 hr | −1/12 |
+
+---
+
+## Phase 1: 8:00 → 9:30 (all three open, 1.5 hours)
+
+**Combined rate:**
+
+$$r_1 = \frac{1}{6} + \frac{1}{4} - \frac{1}{12}$$
+
+Common denominator = 12:
+
+$$r_1 = \frac{2}{12} + \frac{3}{12} - \frac{1}{12} = \frac{4}{12} = \frac{1}{3} \text{ tank/hour}$$
+
+**Tank filled in Phase 1:**
+
+$$\text{Filled}_1 = \frac{1}{3} \times 1.5 = \frac{1}{3} \times \frac{3}{2} = \frac{1}{2} \text{ tank}$$
+
+---
+
+## Phase 2: 9:30 onward (B closes; A and C remain)
+
+**Combined rate:**
+
+$$r_2 = \frac{1}{6} - \frac{1}{12} = \frac{2}{12} - \frac{1}{12} = \frac{1}{12} \text{ tank/hour}$$
+
+**Remaining tank to fill:**
+
+$$1 - \frac{1}{2} = \frac{1}{2} \text{ tank}$$
+
+**Time needed in Phase 2:**
+
+$$t_2 = \frac{1/2}{1/12} = \frac{1}{2} \times 12 = 6 \text{ hours}$$
+
+---
+
+## Final Answer
+
+$$\text{Total time} = 1.5 + 6 = 7.5 \text{ hours from 8:00 AM}$$
+
+$$\boxed{\text{Tank is full at 3:30 PM}}$$
+
+---
+
+## Generalized Method
+
+> **Step 1:** Assign each pipe a rate as a fraction of the tank per unit time (positive for filling, negative for draining).
+>
+> **Step 2:** Break the timeline into **phases** where the set of active pipes is constant.
+>
+> **Step 3:** For each phase, compute the net rate and the amount of water added (rate × duration).
+>
+> **Step 4:** After each phase, subtract the filled amount from 1. If the tank overflows (filled > 1), solve for the exact overflow time. Otherwise, continue to the next phase.
+>
+> **Step 5:** In the final phase, solve:
+> $$t = \frac{\text{remaining}}{\text{net rate}}$$
+> (Only valid if net rate > 0.)
+
+---
+
+## Variation 1: Different Schedule
+
+> **Problem:** A tank is filled by pipe A in 8 hours, by pipe B in 6 hours, and drained by pipe C in 10 hours. All three are open at 9:00 AM. Pipe C closes at 11:00 AM. When is the tank full?
+
+**Rates:**
+- A: +1/8, B: +1/6, C: −1/10
+
+**Phase 1 (9:00 → 11:00, 2 hours, all three open):**
+
+$$r_1 = \frac{1}{8} + \frac{1}{6} - \frac{1}{10}$$
+
+Common denominator = 120:
+
+$$r_1 = \frac{15}{120} + \frac{20}{120} - \frac{12}{120} = \frac{23}{120} \text{ tank/hour}$$
+
+$$\text{Filled}_1 = \frac{23}{120} \times 2 = \frac{46}{120} = \frac{23}{60} \text{ tank}$$
+
+**Phase 2 (11:00 onward, C closes; A and B remain):**
+
+$$r_2 = \frac{1}{8} + \frac{1}{6} = \frac{3}{24} + \frac{

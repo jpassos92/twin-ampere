@@ -1,0 +1,72 @@
+<think>
+We need n ≡ 2 mod 3, n ≡ 3 mod 5, n ≡ 2 mod 7.
+
+Modulus 105. Let's solve.
+
+n ≡ 2 mod 3 and n ≡ 2 mod 7 → n ≡ 2 mod 21 (since 3 and 7 coprime).
+
+So n = 21k + 2. Need 21k + 2 ≡ 3 mod 5 → 21k ≡ 1 mod 5 → k ≡ 1 mod 5 (since 21 ≡ 1 mod 5). So k = 1 + 5m → n = 21(1+5m) + 2 = 23 + 105m.
+
+Smallest positive: 23. Check: 23/3 = 7 r 2 ✓; 23/5 = 4 r 3 ✓; 23/7 = 3 r 2 ✓.
+
+Show method: CRT, and also mention the classic construction: 70·2 + 21·3 + 15·2 = 140 + 63 + 30 = 233; 233 mod 105 = 233 - 210 = 23.
+
+Let me present both: successive substitution and CRT formula.
+
+Verify 70 ≡ 1 mod 3 (70 = 69+1 yes), 70 ≡ 0 mod 5, 70 ≡ 0 mod 7? 70 = 7·10 yes. 21 ≡ 0 mod 3, 21 ≡ 1 mod 5, 21 ≡ 0 mod 7. 15 ≡ 0 mod 3, 0 mod 5, 15 ≡ 1 mod 7. Good.
+
+Answer: 23.
+</think>
+## Setting Up the Problem
+
+We need the smallest positive integer $n$ with
+
+$$n \equiv 2 \pmod 3,\qquad n \equiv 3 \pmod 5,\qquad n \equiv 2 \pmod 7.$$
+
+Since $3, 5, 7$ are pairwise coprime, the Chinese Remainder Theorem guarantees a unique solution modulo $3\cdot5\cdot7 = 105$.
+
+## Method 1: Successive Substitution
+
+**Step 1 — Combine the two "remainder 2" conditions.**
+
+Since $n \equiv 2 \pmod 3$ and $n \equiv 2 \pmod 7$, the number $n - 2$ is divisible by both 3 and 7, hence by 21:
+
+$$n \equiv 2 \pmod{21} \quad\Longrightarrow\quad n = 21k + 2.$$
+
+**Step 2 — Impose the mod 5 condition.**
+
+$$21k + 2 \equiv 3 \pmod 5$$
+
+Since $21 \equiv 1 \pmod 5$, this becomes
+
+$$k \equiv 1 \pmod 5 \quad\Longrightarrow\quad k = 1 + 5m.$$
+
+**Step 3 — Substitute back.**
+
+$$n = 21(1 + 5m) + 2 = 23 + 105m.$$
+
+The smallest positive value occurs at $m = 0$:
+
+$$\boxed{n = 23}$$
+
+## Method 2: CRT Formula (verification)
+
+Build "indicator" numbers: for each modulus, find a multiple of the other two that is $\equiv 1$ modulo that one.
+
+| Modulus | Product of others | Inverse | Term |
+|---|---|---|---|
+| 3 | $5\cdot7 = 35$ | $35 \equiv 2$, and $2\cdot 2 = 4 \equiv 1 \pmod 3$ | $70 \equiv 1 \pmod 3$ |
+| 5 | $3\cdot7 = 21$ | $21 \equiv 1 \pmod 5$ | $21 \equiv 1 \pmod 5$ |
+| 7 | $3\cdot5 = 15$ | $15 \equiv 1 \pmod 7$ | $15 \equiv 1 \pmod 7$ |
+
+Then
+$$n \equiv 2(70) + 3(21) + 2(15) = 140 + 63 + 30 = 233 \pmod{105},$$
+$$233 - 2(105) = 23.$$
+
+## Check
+
+- $23 = 3(7) + 2$ ✓ remainder **2**
+- $23 = 5(4) + 3$ ✓ remainder **3**
+- $23 = 7(3) + 2$ ✓ remainder **2**
+
+**Answer: $n = 23$**, with the full solution set being $n = 23 + 105m$ for $m = 0, 1, 2, \dots$

@@ -1,0 +1,263 @@
+```python
+"""
+ttllru.py — Thread-safe LRU Cache with per-entry TTL.
+
+Usage:
+    cache = TTLLRUCache[int, str](capacity=128, default_ttl=60.0)
+    cache.put("key", "value", ttl=30.0)
+    value = cache.get("key")
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from typing import Generic, Hashable, Optional, TypeVar
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+class TTLLRUCache(Generic[K, V]):
+    """Thread-safe LRU cache with per-entry TTL (time-to-live).
+
+    Parameters
+    ----------
+    capacity : int
+        Maximum number of entries the cache can hold.
+    default_ttl : float
+        Default time-to-live in seconds for entries when no explicit
+        TTL is provided. Use ``None`` for no expiration.
+
+    Raises
+    ------
+    ValueError
+        If *capacity* is less than 1.
+    """
+
+    def __init__(self, capacity: int, default_ttl: Optional[float] = 60.0) -> None:
+        if capacity < 1:
+            raise ValueError("capacity must be >= 1")
+        self._capacity: int = capacity
+        self._default_ttl: Optional[float] = default_ttl
+        self._cache: OrderedDict[K, tuple[V, Optional[float]]] = OrderedDict()
+        self._lock: threading.Lock = threading.Lock()
+        self._hits: int = 0
+        self._misses: int = 0
+
+    # ------------------------------------------------------------------
+    # Public API
+    # ------------------------------------------------------------------
+
+    def get(self, key: K) -> Optional[V]:
+        """Retrieve the value for *key*.
+
+        Returns ``None`` if the key is absent or has expired.
+
+        Parameters
+        ----------
+        key : K
+            The cache key.
+
+        Returns
+        -------
+        Optional[V]
+            The cached value, or ``None``.
+        """
+        with self._lock:
+            if key not in self._cache:
+                self._misses += 1
+                return None
+
+            value, expires_at = self._cache[key]
+
+            if self._is_expired(expires_at):
+                del self._cache[key]
+                self._misses += 1
+                return None
+
+            # Move to end to mark as recently used.
+            self._cache.move_to_end(key)
+            self._hits += 1
+            return value
+
+    def put(self, key: K, value: V, ttl: Optional[float] = None) -> None:
+        """Insert or update a cache entry.
+
+        Parameters
+        ----------
+        key : K
+            The cache key.
+        value : V
+            The value to store.
+        ttl : float, optional
+            Time-to-live in seconds for this entry. If ``None``, the
+            cache's *default_ttl* is used. Use ``0`` for immediate
+            expiration.
+        """
+        if ttl is None:
+            ttl = self._default_ttl
+
+        expires_at: Optional[float] = None
+        if ttl is not None:
+            expires_at = time.monotonic() + ttl
+
+        with self._lock:
+            if key in self._cache:
+                self._cache.move_to_end(key)
+            self._cache[key] = (value, expires_at)
+            while len(self._cache) > self._capacity:
+                self._cache.popitem(last=False)
+
+    def delete(self, key: K) -> bool:
+        """Remove *key* from the cache.
+
+        Parameters
+        ----------
+        key : K
+            The cache key.
+
+        Returns
+        -------
+        bool
+            ``True`` if the key was present and removed, ``False`` otherwise.
+        """
+        with self._lock:
+            if key in self._cache:
+                del self._cache[key]
+                return True
+            return False
+
+    def clear(self) -> None:
+        """Remove all entries from the cache."""
+        with self._lock:
+            self._cache.clear()
+            self._hits = 0
+            self._misses = 0
+
+    def __len__(self) -> int:
+        """Return the number of entries currently in the cache (including
+        possibly expired ones that have not yet been evicted)."""
+        with self._lock:
+            return len(self._cache)
+
+    def __contains__(self, key: K) -> bool:
+        """Return ``True`` if *key* exists and has not expired."""
+        return self.get(key) is not None
+
+    def __repr__(self) -> str:
+        with self._lock:
+            return (
+                f"TTLLRUCache(capacity={self._capacity}, "
+                f"default_ttl={self._default_ttl}, "
+                f"size={len(self._cache)}, "
+                f"hits={self._hits}, misses={self._misses})"
+            )
+
+    @property
+    def capacity(self) -> int:
+        """Maximum number of entries the cache can hold."""
+        return self._capacity
+
+    @property
+    def default_ttl(self) -> Optional[float]:
+        """Default TTL in seconds (``None`` means no expiration)."""
+        return self._default_ttl
+
+    @property
+    def hits(self) -> int:
+        """Number of cache hits since last clear."""
+        with self._lock:
+            return self._hits
+
+    @property
+    def misses(self) -> int:
+        """Number of cache misses since last clear."""
+        with self._lock:
+            return self._misses
+
+    # ------------------------------------------------------------------
+    # Internal helpers
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _is_expired(expires_at: Optional[float]) -> bool:
+        """Return ``True`` if *expires_at* is set and has passed."""
+        if expires_at is None:
+            return False
+        return time.monotonic() >= expires_at
+```
+
+```python
+"""
+test_ttllru.py — pytest test suite for TTLLRUCache.
+
+Run with:
+    pytest test_ttllru.py -v
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+
+import pytest
+
+from ttllru import TTLLRUCache
+
+
+# ------------------------------------------------------------------ #
+# Basic functionality
+# ------------------------------------------------------------------ #
+
+
+class TestBasicOperations:
+    """Test put, get, delete, and capacity eviction."""
+
+    def test_put_and_get(self) -> None:
+        cache: TTLLRUCache[str, int] = TTLLRUCache(capacity=10, default_ttl=60.0)
+        cache.put("a", 1)
+        assert cache.get("a") == 1
+
+    def test_get_missing_key_returns_none(self) -> None:
+        cache: TTLLRUCache[str, int] = TTLLRUCache(capacity=10, default_ttl=60.0)
+        assert cache.get("nonexistent") is None
+
+    def test_overwrite_existing_key(self) -> None:
+        cache: TTLLRUCache[str, int] = TTLLRUCache(capacity=10, default_ttl=60.0)
+        cache.put("a", 1)
+        cache.put("a", 2)
+        assert cache.get("a") == 2
+        assert len(cache) == 1
+
+    def test_eviction_on_capacity(self) -> None:
+        cache: TTLLRUCache[int, int] = TTLLRUCache(capacity=3, default_ttl=60.0)
+        cache.put(1, 10)
+        cache.put(2, 20)
+        cache.put(3, 30)
+        cache.put(4, 40)  # should evict key 1
+        assert cache.get(1) is None
+        assert cache.get(2) == 20
+        assert cache.get(3) == 30
+        assert cache.get(4) == 40
+
+    def test_lru_order_eviction(self) -> None:
+        """Accessing a key should make it less likely to be evicted."""
+        cache: TTLLRUCache[int, int] = TTLLRUCache(capacity=3, default_ttl=60.0)
+        cache.put(1, 100)
+        cache.put(2, 200)
+        cache.put(3, 300)
+        # Access key 1 to make it recently used
+        cache.get(1)
+        # Insert key 4 — should evict key 2 (least recently used)
+        cache.put(4, 400)
+        assert cache.get(1) == 100
+        assert cache.get(2) is None
+        assert cache.get(3) == 300
+        assert cache.get(4) == 400
+
+    def test_delete_existing_key(self) -> None:
+        cache: TTLLRUCache[str, str] = TTLLRUCache(capacity=10, default_ttl=60.0)
+        cache.put("x", "hello")
+        assert cache

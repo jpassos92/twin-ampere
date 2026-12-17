@@ -1,0 +1,271 @@
+```python
+"""
+Thread-safe LRU Cache with per-entry TTL.
+
+Provides an LRU (Least Recently Used) cache where each entry has an
+individual time-to-live (TTL) after which it is considered expired.
+
+Usage:
+    from lru_ttl_cache import LRUTTLCache
+
+    cache = LRUTTLCache(capacity=128, default_ttl=60.0)
+    cache.set("key", "value", ttl=30)
+    value = cache.get("key")
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from typing import Any, Generic, Hashable, Optional, TypeVar
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+class CacheEntry(Generic[V]):
+    """A single cache entry holding a value and its expiration time."""
+
+    __slots__ = ("value", "expires_at")
+
+    def __init__(self, value: V, expires_at: float) -> None:
+        """
+        Initialize a CacheEntry.
+
+        Args:
+            value: The cached value.
+            expires_at: Absolute time (from time.monotonic) when this entry expires.
+        """
+        self.value = value
+        self.expires_at = expires_at
+
+    def is_expired(self) -> bool:
+        """Return True if this entry has expired."""
+        return time.monotonic() >= self.expires_at
+
+
+class LRUTTLCache(Generic[K, V]):
+    """
+    A thread-safe LRU cache with per-entry TTL expiration.
+
+    This cache evicts the least recently used entry when capacity is exceeded.
+    Each entry carries an individual TTL; expired entries are treated as missing
+    and lazily removed on access.
+
+    Attributes:
+        capacity: Maximum number of entries the cache can hold.
+        default_ttl: Default time-to-live in seconds for new entries.
+
+    Raises:
+        ValueError: If capacity or default_ttl is not a positive number.
+    """
+
+    def __init__(self, capacity: int, default_ttl: float) -> None:
+        """
+        Initialize the LRUTTLCache.
+
+        Args:
+            capacity: Maximum number of entries to store. Must be > 0.
+            default_ttl: Default time-to-live in seconds for entries. Must be > 0.
+
+        Raises:
+            ValueError: If capacity <= 0 or default_ttl <= 0.
+        """
+        if capacity <= 0:
+            raise ValueError(f"capacity must be positive, got {capacity}")
+        if default_ttl <= 0:
+            raise ValueError(f"default_ttl must be positive, got {default_ttl}")
+
+        self.capacity: int = capacity
+        self.default_ttl: float = default_ttl
+        self._cache: OrderedDict[K, CacheEntry[V]] = OrderedDict()
+        self._lock: threading.Lock = threading.Lock()
+        self._hits: int = 0
+        self._misses: int = 0
+
+    def get(self, key: K, default: Optional[V] = None) -> Optional[V]:
+        """
+        Retrieve the value associated with *key*.
+
+        If the key exists and has not expired, its position is moved to the
+        end (marking it as most-recently-used) and the value is returned.
+        If the key has expired, it is removed and treated as a miss.
+
+        Args:
+            key: The cache key to look up.
+            default: Value to return if the key is not found or expired.
+
+        Returns:
+            The cached value, or *default* if not found / expired.
+        """
+        with self._lock:
+            if key not in self._cache:
+                self._misses += 1
+                return default
+
+            entry = self._cache[key]
+
+            if entry.is_expired():
+                del self._cache[key]
+                self._misses += 1
+                return default
+
+            # Move to end to mark as recently used
+            self._cache.move_to_end(key)
+            self._hits += 1
+            return entry.value
+
+    def set(self, key: K, value: V, ttl: Optional[float] = None) -> None:
+        """
+        Store *value* under *key* with a TTL.
+
+        If the key already exists, its value and expiration are updated.
+        If the cache is at capacity, the least recently used (non-expired)
+        entry is evicted.
+
+        Args:
+            key: The cache key.
+            value: The value to cache.
+            ttl: Time-to-live in seconds for this entry. Uses default_ttl if None.
+
+        Raises:
+            ValueError: If ttl is not positive.
+        """
+        if ttl is not None and ttl <= 0:
+            raise ValueError(f"ttl must be positive, got {ttl}")
+
+        effective_ttl = ttl if ttl is not None else self.default_ttl
+        now = time.monotonic()
+        expires_at = now + effective_ttl
+
+        with self._lock:
+            if key in self._cache:
+                # Update existing entry
+                self._cache[key] = CacheEntry(value, expires_at)
+                self._cache.move_to_end(key)
+                return
+
+            # Evict expired entries from the front before evicting LRU
+            self._evict_expired()
+
+            # Evict LRU if at capacity
+            while len(self._cache) >= self.capacity:
+                self._cache.popitem(last=False)
+
+            self._cache[key] = CacheEntry(value, expires_at)
+
+    def delete(self, key: K) -> bool:
+        """
+        Remove *key* from the cache.
+
+        Args:
+            key: The cache key to remove.
+
+        Returns:
+            True if the key was present and removed, False otherwise.
+        """
+        with self._lock:
+            if key in self._cache:
+                del self._cache[key]
+                return True
+            return False
+
+    def clear(self) -> None:
+        """Remove all entries from the cache and reset statistics."""
+        with self._lock:
+            self._cache.clear()
+            self._hits = 0
+            self._misses = 0
+
+    def __contains__(self, key: K) -> bool:
+        """
+        Check if *key* exists and is not expired.
+
+        Args:
+            key: The cache key to check.
+
+        Returns:
+            True if the key exists and has not expired.
+        """
+        with self._lock:
+            if key not in self._cache:
+                return False
+            entry = self._cache[key]
+            if entry.is_expired():
+                del self._cache[key]
+                return False
+            return True
+
+    def __len__(self) -> int:
+        """Return the number of entries currently in the cache (including expired)."""
+        with self._lock:
+            return len(self._cache)
+
+    def __repr__(self) -> str:
+        """Return a string representation of the cache."""
+        return (
+            f"LRUTTLCache(capacity={self.capacity}, "
+            f"default_ttl={self.default_ttl}, "
+            f"size={len(self)})"
+        )
+
+    @property
+    def stats(self) -> dict[str, int]:
+        """
+        Return cache hit/miss statistics.
+
+        Returns:
+            Dictionary with 'hits' and 'misses' keys.
+        """
+        with self._lock:
+            return {"hits": self._hits, "misses": self._misses}
+
+    def _evict_expired(self) -> None:
+        """Remove all expired entries from the cache. Must be called under lock."""
+        now = time.monotonic()
+        # Iterate from the least recently used end
+        expired_keys: list[K] = [
+            k for k, entry in self._cache.items() if now >= entry.expires_at
+        ]
+        for k in expired_keys:
+            del self._cache[k]
+
+    def purge_expired(self) -> int:
+        """
+        Actively remove all expired entries from the cache.
+
+        Returns:
+            Number of expired entries removed.
+        """
+        with self._lock:
+            before = len(self._cache)
+            self._evict_expired()
+            return before - len(self._cache)
+
+
+# ---------------------------------------------------------------------------
+# Pytest Test Suite
+# ---------------------------------------------------------------------------
+
+import pytest
+import time
+import threading
+
+
+class TestLRUTTLCacheBasicOperations:
+    """Tests for basic get/set/delete operations."""
+
+    def test_set_and_get(self) -> None:
+        cache: LRUTTLCache[str, int] = LRUTTLCache(capacity=10, default_ttl=60.0)
+        cache.set("a", 1)
+        assert cache.get("a") == 1
+
+    def test_get_missing_key_returns_default(self) -> None:
+        cache = LRUTTLCache[str, int](capacity=10, default_ttl=60.0)
+        assert cache.get("nonexistent") is None
+        assert cache.get("nonexistent", -1) == -1
+
+    def test_delete_existing_key(self) -> None:
+        cache = LRUTTLCache[str, int](capacity=10, default_ttl=60.0)
+        cache.set("x", 42)

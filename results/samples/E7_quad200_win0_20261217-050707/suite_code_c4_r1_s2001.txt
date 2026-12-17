@@ -1,0 +1,135 @@
+```python
+"""
+ttl_lru_cache.py
+
+A thread-safe LRU (Least Recently Used) cache with per-entry Time-To-Live (TTL).
+
+Features:
+    - Bounded capacity with LRU eviction.
+    - Per-entry TTL expiration.
+    - Thread-safe operations using reentrant locks.
+    - Type hints and full docstrings.
+
+Usage:
+    from ttl_lru_cache import TTLLRUCache
+
+    cache = TTLLRUCache(capacity=128, default_ttl=60.0)
+    cache.put("key", "value", ttl=30.0)
+    value = cache.get("key")
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from typing import Any, Generic, Hashable, Optional, TypeVar
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+class CacheEntry(Generic[K, V]):
+    """A single cache entry storing the value and its expiration time."""
+
+    __slots__ = ("key", "value", "expires_at")
+
+    def __init__(self, key: K, value: V, expires_at: Optional[float]) -> None:
+        """
+        Initialize a CacheEntry.
+
+        Args:
+            key: The cache key.
+            value: The cached value.
+            expires_at: Absolute Unix timestamp when the entry expires,
+                        or None if the entry never expires.
+        """
+        self.key = key
+        self.value = value
+        self.expires_at = expires_at
+
+    def is_expired(self, now: Optional[float] = None) -> bool:
+        """
+        Check whether this entry has expired.
+
+        Args:
+            now: Optional current timestamp override (for testing).
+                 Defaults to time.monotonic().
+
+        Returns:
+            True if the entry has expired, False otherwise.
+        """
+        if self.expires_at is None:
+            return False
+        current = now if now is not None else time.monotonic()
+        return current >= self.expires_at
+
+
+class TTLLRUCache(Generic[K, V]):
+    """
+    A thread-safe LRU cache with per-entry TTL (Time-To-Live).
+
+    Entries are evicted in least-recently-used order when the cache exceeds
+    its capacity. Each entry may have an independent TTL; expired entries are
+    treated as missing and removed lazily on access.
+
+    Attributes:
+        capacity: Maximum number of entries the cache can hold.
+        default_ttl: Default TTL in seconds applied when no explicit TTL
+                     is provided on put(). None means entries never expire.
+
+    Thread Safety:
+        All public methods are safe to call from multiple threads.
+    """
+
+    def __init__(
+        self,
+        capacity: int,
+        default_ttl: Optional[float] = None,
+        time_func: Any = None,
+    ) -> None:
+        """
+        Initialize the TTLLRUCache.
+
+        Args:
+            capacity: Maximum number of entries. Must be positive.
+            default_ttl: Default expiration time in seconds for new entries.
+                         If None, entries do not expire by default.
+            time_func: Optional callable returning current time (for testing).
+                       Defaults to time.monotonic.
+
+        Raises:
+            ValueError: If capacity is not a positive integer.
+            ValueError: If default_ttl is provided and is negative.
+        """
+        if not isinstance(capacity, int) or capacity <= 0:
+            raise ValueError(f"capacity must be a positive integer, got {capacity!r}")
+        if default_ttl is not None and default_ttl < 0:
+            raise ValueError(
+                f"default_ttl must be non-negative or None, got {default_ttl!r}"
+            )
+
+        self._capacity = capacity
+        self._default_ttl = default_ttl
+        self._time_func = time_func if time_func is not None else time.monotonic
+        self._cache: OrderedDict[K, CacheEntry[K, V]] = OrderedDict()
+        self._lock = threading.RLock()
+
+    # ------------------------------------------------------------------
+    # Public API
+    # ------------------------------------------------------------------
+
+    def get(self, key: K, default: Optional[V] = None) -> Optional[V]:
+        """
+        Retrieve the value associated with *key*.
+
+        If the entry has expired, it is removed and *default* is returned.
+        Accessing an entry marks it as recently used.
+
+        Args:
+            key: The cache key to look up.
+            default: Value to return if the key is not found or expired.
+
+        Returns:
+            The cached value, or *default* if not found/expired.
+        """

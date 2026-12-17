@@ -1,0 +1,21 @@
+**Secret codes:**
+
+Lisbon: 322510
+Osaka: 305622
+Nairobi: 827064
+Quito: 930974
+Tromso: 925072
+
+---
+
+**How Long Documents Are Processed by Language Models**
+
+Language models process documents using a mechanism called attention, which allows each token (roughly a word or subword) in the input to consider every other token when generating a response. However, this capability comes with a hard constraint: the context window. Every model has a fixed limit on how many tokens it can process simultaneously, typically ranging from a few thousand to over a million tokens depending on the architecture and configuration.
+
+When a document exceeds this limit, several strategies emerge. The simplest approach is truncation, where the model discards content beyond the boundary—a lossy operation that can silently omit critical information. More sophisticated methods include chunking, where a long document is split into overlapping segments, each processed independently before the results are synthesized. Retrieval-augmented generation (RAG) takes this further by indexing documents and retrieving only the most relevant passages for each query, effectively giving the model access to vast corpora without needing to process everything at once.
+
+The computational cost of processing long documents scales poorly. Standard attention requires quadratic time and memory relative to sequence length, meaning doubling the input length can quadruple the computational expense. Techniques like flash attention, sparse attention patterns, and state-space architectures such as Mamba attempt to mitigate this, but the fundamental tension between document length and processing capacity remains central to deployment.
+
+In practice, users experience document processing through latency and cost. A model generating responses from a 100,000-token document must first encode the entire context before producing even a single output token. This prefill phase can take seconds to minutes on consumer hardware. Providers often charge based on token count, making long-document processing economically as well as technically significant.
+
+The future likely lies in hybrid approaches: models with extended context windows backed by efficient retrieval systems, allowing comprehensive document understanding without the brute-force cost of processing everything at once. The goal is not merely longer windows but smarter ways to find relevant information within them.

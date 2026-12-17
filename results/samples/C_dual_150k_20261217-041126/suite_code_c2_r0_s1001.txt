@@ -1,0 +1,139 @@
+```python
+"""
+ttllru.py — Thread-safe LRU cache with per-entry TTL.
+
+Usage:
+    cache = TTLCache[str, int](maxsize=128, default_ttl=60.0)
+    cache.put("key", 42, ttl=120.0)
+    val = cache.get("key")
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from typing import (
+    Any,
+    Callable,
+    Generic,
+    Hashable,
+    Iterator,
+    Mapping,
+    Optional,
+    Tuple,
+    TypeVar,
+)
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+__all__ = ["TTLCache", "CacheFullError", "CacheEntry"]
+
+
+class CacheFullError(Exception):
+    """Raised when the cache is full and *evict=False* is set on :meth:`put`."""
+
+
+class CacheEntry(Generic[K, V]):
+    """Single cache entry storing value and expiry time."""
+
+    __slots__ = ("key", "value", "expires_at")
+
+    def __init__(self, key: K, value: V, expires_at: float) -> None:
+        self.key = key
+        self.value = value
+        self.expires_at = expires_at
+
+    @property
+    def is_expired(self) -> bool:
+        return time.monotonic() >= self.expires_at
+
+    def __repr__(self) -> str:
+        return (
+            f"CacheEntry(key={self.key!r}, value={self.value!r}, "
+            f"expires_at={self.expires_at!r})"
+        )
+
+
+class TTLCache(Generic[K, V]):
+    """
+    Thread-safe LRU cache with per-entry TTL.
+
+    Parameters
+    ----------
+    maxsize : int
+        Maximum number of entries.  When exceeded the least-recently-used
+        entry is evicted.  Must be > 0.
+    default_ttl : float
+        Default time-to-live in **seconds** for new entries.  Pass
+        ``float('inf')`` for entries that never expire.  Must be > 0.
+    on_evict : callable, optional
+        ``on_evict(key, value)`` callback invoked when an entry is evicted
+        (either by LRU pressure or TTL expiry).  Called outside the lock.
+    use_monotonic : bool
+        If True (default) uses ``time.monotonic`` for timing; otherwise
+        uses ``time.time``.
+
+    Notes
+    -----
+    * All public methods are thread-safe.
+    * The cache is **not** re-entrant; callbacks (``on_evict``) are invoked
+      after the internal lock is released.
+    """
+
+    def __init__(
+        self,
+        maxsize: int = 128,
+        default_ttl: float = 300.0,
+        on_evict: Optional[Callable[[K, V], None]] = None,
+        use_monotonic: bool = True,
+    ) -> None:
+        if maxsize <= 0:
+            raise ValueError("maxsize must be a positive integer")
+        if default_ttl <= 0:
+            raise ValueError("default_ttl must be positive")
+
+        self._maxsize = maxsize
+        self._default_ttl = default_ttl
+        self._on_evict = on_evict
+        self._clock: Callable[[], float] = (
+            time.monotonic if use_monotonic else time.time
+        )
+
+        self._lock = threading.Lock()
+        self._store: OrderedDict[K, CacheEntry[K, V]] = OrderedDict()
+        self._hits: int = 0
+        self._misses: int = 0
+        self._evictions: int = 0
+
+    # ------------------------------------------------------------------ #
+    # Public API
+    # ------------------------------------------------------------------ #
+
+    def get(
+        self,
+        key: K,
+        default: Optional[V] = None,
+        ttl: Optional[float] = None,
+    ) -> Optional[V]:
+        """
+        Retrieve the value for *key*.
+
+        If the entry has expired it is removed and a miss is counted.
+
+        Parameters
+        ----------
+        key :
+            Cache key.
+        default :
+            Value returned when the key is missing or expired.
+        ttl : float, optional
+            If provided, *refresh* the entry's TTL to this value on hit.
+
+        Returns
+        -------
+        The cached value, or *default* on miss / expiry.
+        """
+        with self._lock:
+            entry =

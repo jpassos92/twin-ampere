@@ -1,0 +1,133 @@
+```python
+"""
+Thread-safe LRU cache with per-entry TTL support.
+
+Provides an LRU (Least Recently Used) cache where each entry can have an
+individual time-to-live (TTL) value. All operations are thread-safe.
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from typing import Any, Generic, Hashable, Optional, TypeVar
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+@dataclass(frozen=True)
+class _CacheEntry(Generic[V]):
+    """Internal cache entry storing the value and expiration time."""
+
+    value: V
+    expires_at: Optional[float] = field(default=None, compare=False)
+
+    def is_expired(self, now: Optional[float] = None) -> bool:
+        """Return True if this entry has expired."""
+        if self.expires_at is None:
+            return False
+        current_time = now if now is not None else time.monotonic()
+        return current_time >= self.expires_at
+
+
+class LRUCache(Generic[K, V]):
+    """
+    Thread-safe LRU cache with per-entry TTL.
+
+    Parameters
+    ----------
+    capacity : int
+        Maximum number of entries the cache can hold. Must be > 0.
+    default_ttl : Optional[float]
+        Default TTL in seconds for entries that don't specify a TTL.
+        If None, entries never expire unless explicitly given a TTL.
+
+    Raises
+    ------
+    ValueError
+        If capacity is not a positive integer.
+
+    Examples
+    --------
+    >>> cache = LRUCache[str, int](capacity=128, default_ttl=60.0)
+    >>> cache.put("key", 42)
+    >>> cache.get("key")
+    42
+    >>> cache.put("expiring", 99, ttl=5.0)
+    >>> cache.get("expiring")
+    99
+    """
+
+    def __init__(self, capacity: int, default_ttl: Optional[float] = None) -> None:
+        if not isinstance(capacity, int) or capacity <= 0:
+            raise ValueError(f"capacity must be a positive integer, got {capacity!r}")
+        if default_ttl is not None and (not isinstance(default_ttl, (int, float)) or default_ttl <= 0):
+            raise ValueError(f"default_ttl must be a positive number or None, got {default_ttl!r}")
+
+        self._capacity = capacity
+        self._default_ttl = float(default_ttl) if default_ttl is not None else None
+        self._store: OrderedDict[K, _CacheEntry[V]] = OrderedDict()
+        self._lock = threading.RLock()
+        self._hits = 0
+        self._misses = 0
+
+    @property
+    def capacity(self) -> int:
+        """Maximum number of entries in the cache."""
+        return self._capacity
+
+    @property
+    def default_ttl(self) -> Optional[float]:
+        """Default TTL in seconds, or None if entries don't expire by default."""
+        return self._default_ttl
+
+    @property
+    def size(self) -> int:
+        """Current number of entries in the cache (including expired ones)."""
+        with self._lock:
+            return len(self._store)
+
+    @property
+    def hits(self) -> int:
+        """Total number of cache hits."""
+        with self._lock:
+            return self._hits
+
+    @property
+    def misses(self) -> int:
+        """Total number of cache misses."""
+        with self._lock:
+            return self._misses
+
+    @property
+    def hit_ratio(self) -> float:
+        """Ratio of hits to total requests (0.0 if no requests have been made)."""
+        with self._lock:
+            total = self._hits + self._misses
+            return self._hits / total if total > 0 else 0.0
+
+    def get(self, key: K, default: Optional[V] = None) -> Optional[V]:
+        """
+        Retrieve the value associated with `key`.
+
+        Moves the entry to the end (most recently used) on access.
+        Returns `default` if the key is not found or has expired.
+
+        Parameters
+        ----------
+        key : K
+            The cache key.
+        default : Optional[V]
+            Value to return if the key is missing or expired.
+
+        Returns
+        -------
+        Optional[V]
+            The cached value or `default`.
+        """
+        with self._lock:
+            entry = self._store.get(key)
+            if entry is None:

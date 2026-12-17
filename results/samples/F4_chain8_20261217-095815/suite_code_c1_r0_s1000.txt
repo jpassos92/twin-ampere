@@ -1,0 +1,131 @@
+```python
+"""
+ttl_lru_cache.py — A thread-safe LRU cache with per-entry TTL expiration.
+
+Features:
+    - LRU eviction based on access order
+    - Per-entry time-to-live (TTL)
+    - Thread-safe operations
+    - Type hints and full docstrings
+    - Configurable max size
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from typing import Any, Generic, Hashable, Optional, TypeVar
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+@dataclass
+class _CacheEntry(Generic[K, V]):
+    """Internal representation of a cache entry with its value and expiration."""
+
+    key: K
+    value: V
+    expires_at: Optional[float] = None  # None means no expiration
+
+    def is_expired(self, now: Optional[float] = None) -> bool:
+        """Return True if this entry has passed its expiration time."""
+        if self.expires_at is None:
+            return False
+        current = now if now is not None else time.monotonic()
+        return current >= self.expires_at
+
+
+class TTLCache(Generic[K, V]):
+    """
+    A thread-safe LRU cache with per-entry TTL expiration.
+
+    Parameters
+    ----------
+    maxsize : int
+        Maximum number of entries in the cache. Must be >= 1.
+        When the cache is full, the least-recently-used entry is evicted.
+    default_ttl : float or None
+        Default time-to-live in seconds for cache entries.
+        If None, entries do not expire unless an explicit ttl is provided.
+    monotonic : bool
+        If True (default), use time.monotonic for timing.
+        If False, use time.time.
+
+    Examples
+    --------
+    >>> cache = TTLCache[str, int](maxsize=3, default_ttl=60.0)
+    >>> cache.put("a", 1)
+    >>> cache.get("a")
+    1
+    >>> cache.get("missing") is None
+    True
+    """
+
+    def __init__(
+        self,
+        maxsize: int = 128,
+        default_ttl: Optional[float] = None,
+        monotonic: bool = True,
+    ) -> None:
+        if maxsize < 1:
+            raise ValueError(f"maxsize must be >= 1, got {maxsize}")
+        if default_ttl is not None and default_ttl <= 0:
+            raise ValueError(f"default_ttl must be positive or None, got {default_ttl}")
+
+        self._maxsize = maxsize
+        self._default_ttl = default_ttl
+        self._monotonic = monotonic
+        self._lock = threading.Lock()
+        self._store: OrderedDict[K, _CacheEntry[K, V]] = OrderedDict()
+        self._hits = 0
+        self._misses = 0
+        self._evictions = 0
+        self._expirations = 0
+
+    @property
+    def maxsize(self) -> int:
+        """Return the maximum cache size."""
+        return self._maxsize
+
+    @property
+    def size(self) -> int:
+        """Return the current number of entries in the cache (including expired)."""
+        with self._lock:
+            return len(self._store)
+
+    @property
+    def stats(self) -> dict[str, int]:
+        """Return cache statistics (hits, misses, evictions, expirations)."""
+        with self._lock:
+            return {
+                "hits": self._hits,
+                "misses": self._misses,
+                "evictions": self._evictions,
+                "expirations": self._expirations,
+                "size": len(self._store),
+            }
+
+    def _now(self) -> float:
+        """Return the current time based on the configured clock."""
+        return time.monotonic() if self._monotonic else time.time()
+
+    def _compute_expiration(self, ttl: Optional[float]) -> Optional[float]:
+        """Compute the absolute expiration time from a TTL value."""
+        effective_ttl = ttl if ttl is not None else self._default_ttl
+        if effective_ttl is None:
+            return None
+        return self._now() + effective_ttl
+
+    def get(
+        self,
+        key: K,
+        default: Optional[V] = None,
+    ) -> Optional[V]:
+        """
+        Retrieve the value associated with *key*.
+
+        If the key is not found or has expired, returns *default*.
+        Accessing a

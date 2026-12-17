@@ -1,0 +1,93 @@
+# Solving the Tank-Filling Problem
+
+## The Original Problem
+
+**Given:**
+- Pipe A fills the tank in 6 hours
+- Pipe B fills the tank in 4 hours
+- Pipe C drains the tank in 12 hours
+- All three open at 8:00 AM
+- Pipe B closes at 9:30 AM
+- Find: When is the tank full?
+
+---
+
+### Step 1: Determine the rates
+
+| Pipe | Rate |
+|------|------|
+| A (fills) | +1/6 tank per hour |
+| B (fills) | +1/4 tank per hour |
+| C (drains) | −1/12 tank per hour |
+
+---
+
+### Step 2: Break into time intervals
+
+**Interval 1: 8:00 to 9:30 (1.5 hours) — all three pipes open**
+
+Combined rate:
+$$r_1 = \frac{1}{6} + \frac{1}{4} - \frac{1}{12}$$
+
+Finding a common denominator (12):
+$$r_1 = \frac{2}{12} + \frac{3}{12} - \frac{1}{12} = \frac{4}{12} = \frac{1}{3} \text{ tank/hour}$$
+
+Amount filled in 1.5 hours:
+$$\text{Filled} = \frac{1}{3} \times 1.5 = \frac{1}{3} \times \frac{3}{2} = \frac{1}{2} \text{ tank}$$
+
+---
+
+**Interval 2: After 9:30 — pipes A and C only (B is closed)**
+
+Combined rate:
+$$r_2 = \frac{1}{6} - \frac{1}{12} = \frac{2}{12} - \frac{1}{12} = \frac{1}{12} \text{ tank/hour}$$
+
+Remaining amount to fill:
+$$1 - \frac{1}{2} = \frac{1}{2} \text{ tank}$$
+
+Time needed:
+$$t = \frac{1/2}{1/12} = \frac{1}{2} \times 12 = 6 \text{ hours}$$
+
+---
+
+### Step 3: Calculate the final time
+
+Tank fills 6 hours after 9:30 AM:
+
+$$9{:}30 + 6 \text{ hours} = \boxed{3{:}30 \text{ PM}}$$
+
+---
+
+## Generalized Method
+
+For any pipe problem of this type:
+
+1. **Assign rates** as ±1/t (positive for filling, negative for draining).
+2. **Identify time intervals** where the set of open pipes changes.
+3. **For each interval**, compute the net rate and the amount contributed (rate × duration).
+4. **Track cumulative fill** — when it reaches 1 (or whatever target), solve for the exact time within that interval.
+
+The key equation for the final interval is:
+
+$$\text{Cumulative fill so far} + r_{\text{final}} \times t = 1 \implies t = \frac{1 - \text{Cumulative}}{r_{\text{final}}}$$
+
+---
+
+## Variation 1
+
+**Problem:** A pool is filled by pipe A in 8 hours and by pipe B in 12 hours, and drained by pipe C in 6 hours. All three are open from noon. Pipe C closes at 2:00 PM. When is the pool full?
+
+**Solution:**
+
+**Rates:**
+- A: +1/8, B: +1/12, C: −1/6
+
+**Interval 1: Noon to 2:00 PM (2 hours) — all three open**
+
+$$r_1 = \frac{1}{8} + \frac{1}{12} - \frac{1}{6} = \frac{3}{24} + \frac{2}{24} - \frac{4}{24} = \frac{1}{24} \text{ pool/hour}$$
+
+Filled in 2 hours: $\frac{1}{24} \times 2 = \frac{1}{12}$ pool
+
+**Interval 2: After 2:00 PM — pipes A and B only**
+
+$$r_2 = \frac{1}{8} + \frac{1}{12} = \frac{3}{24} + \frac{2}{24} = \frac{5

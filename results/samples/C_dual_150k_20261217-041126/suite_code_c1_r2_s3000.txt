@@ -1,0 +1,129 @@
+```python
+"""
+ttl_lru_cache.py — Thread-safe LRU cache with per-entry TTL expiration.
+
+Provides:
+    TTLCache: A generic, thread-safe LRU cache where each entry carries its own
+              time-to-live (TTL) in seconds. Expired entries are lazily evicted
+              on access and eagerly evicted on insertion.
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from typing import (
+    Any,
+    Callable,
+    Generic,
+    Hashable,
+    Optional,
+    Tuple,
+    TypeVar,
+)
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+class CacheEntry(Generic[V]):
+    """Represents a single cached value with an expiration timestamp.
+
+    Attributes:
+        value: The cached value.
+        expires_at: Monotonic timestamp (seconds) after which the entry is expired.
+                    ``None`` means the entry never expires.
+    """
+
+    __slots__ = ("value", "expires_at")
+
+    def __init__(self, value: V, expires_at: Optional[float]) -> None:
+        self.value = value
+        self.expires_at = expires_at
+
+    def is_expired(self, now: Optional[float] = None) -> bool:
+        """Return ``True`` if the entry has expired relative to *now*.
+
+        Args:
+            now: Current monotonic time. Defaults to ``time.monotonic()``.
+        """
+        if self.expires_at is None:
+            return False
+        reference = now if now is not None else time.monotonic()
+        return reference >= self.expires_at
+
+
+class TTLCache(Generic[K, V]):
+    """Thread-safe LRU cache with per-entry TTL expiration.
+
+    Args:
+        capacity: Maximum number of entries to store. Must be >= 1.
+        default_ttl: Default time-to-live in seconds for entries. ``None``
+                     means entries never expire (subject to LRU eviction).
+        on_evict: Optional callback invoked with ``(key, value, reason)`` when
+                  an entry is evicted. *reason* is ``"expired"`` or ``"lru"``.
+
+    Notes:
+        - Uses ``time.monotonic`` for TTL accounting (immune to wall-clock changes).
+        - Thread-safe: all public methods acquire an internal lock.
+        - Not reentrant: do not call public methods from ``on_evict`` callbacks.
+
+    Example::
+
+        cache = TTLCache[str, int](capacity=128, default_ttl=60.0)
+        cache.put("answer", 42)
+        assert cache.get("answer") == 42
+    """
+
+    def __init__(
+        self,
+        capacity: int,
+        default_ttl: Optional[float] = None,
+        on_evict: Optional[Callable[[K, V, str], None]] = None,
+    ) -> None:
+        if capacity < 1:
+            raise ValueError(f"capacity must be >= 1, got {capacity}")
+        if default_ttl is not None and default_ttl <= 0:
+            raise ValueError(f"default_ttl must be positive or None, got {default_ttl}")
+
+        self._capacity = capacity
+        self._default_ttl = default_ttl
+        self._on_evict = on_evict
+        self._store: OrderedDict[K, CacheEntry[V]] = OrderedDict()
+        self._lock = threading.Lock()
+        self._hits = 0
+        self._misses = 0
+
+    # ------------------------------------------------------------------
+    # Public API
+    # ------------------------------------------------------------------
+
+    def get(self, key: K, default: Optional[V] = None) -> Optional[V]:
+        """Retrieve the value for *key*, or *default* if missing or expired.
+
+        Moves the entry to the most-recently-used position on a hit.
+
+        Args:
+            key: Cache key.
+            default: Value to return on cache miss or expiration.
+        """
+        now = time.monotonic()
+        with self._lock:
+            entry = self._store.get(key)
+            if entry is None:
+                self._misses += 1
+                return default
+
+            if entry.is_expired(now):
+                self._evict_entry(key, entry, "expired")
+                self._misses += 1
+                return default
+
+            # Mark as recently used.
+            self._store.move_to_end(key)
+            self._hits += 1
+            return entry.value
+
+    def put(self, key: K, value: V, ttl: Optional[float] = None) -> None:
+        """Insert or update *key*

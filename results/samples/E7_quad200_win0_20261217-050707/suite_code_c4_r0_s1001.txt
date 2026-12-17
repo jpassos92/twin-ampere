@@ -1,0 +1,141 @@
+```python
+"""
+lru_ttl_cache.py
+
+A thread-safe LRU cache with per-entry TTL (time-to-live) support.
+
+Features:
+    - LRU eviction when capacity is exceeded.
+    - Per-entry TTL expiration.
+    - Thread-safe via reentrant locking.
+    - Optional stats tracking (hits, misses, evictions, expirations).
+    - Context manager support for safe resource usage.
+    - Comprehensive type hints and docstrings.
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from typing import Any, Callable, Generic, Hashable, Optional, TypeVar
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+@dataclass(frozen=True)
+class CacheStats:
+    """Snapshot of cache operational statistics."""
+
+    hits: int = 0
+    misses: int = 0
+    evictions: int = 0
+    expirations: int = 0
+    sets: int = 0
+    deletes: int = 0
+
+    @property
+    def total_requests(self) -> int:
+        return self.hits + self.misses
+
+    @property
+    def hit_rate(self) -> float:
+        if self.total_requests == 0:
+            return 0.0
+        return self.hits / self.total_requests
+
+
+class CacheEntry(Generic[K, V]):
+    """A single cache entry with value, TTL, and expiration tracking."""
+
+    __slots__ = ("key", "value", "expires_at")
+
+    def __init__(self, key: K, value: V, expires_at: Optional[float]) -> None:
+        self.key = key
+        self.value = value
+        self.expires_at = expires_at  # absolute time or None for no expiry
+
+    def is_expired(self, now: Optional[float] = None) -> bool:
+        """Return True if this entry has passed its TTL."""
+        if self.expires_at is None:
+            return False
+        current = now if now is not None else time.monotonic()
+        return current >= self.expires_at
+
+
+class LRUTTLCache(Generic[K, V]):
+    """
+    Thread-safe LRU cache with per-entry TTL.
+
+    Parameters
+    ----------
+    capacity : int
+        Maximum number of entries. Must be >= 1.
+    default_ttl : float or None
+        Default time-to-live in seconds for entries. None means no expiry.
+    monotonic : bool
+        If True (default), use time.monotonic for TTL timing.
+        If False, use time.time (wall-clock).
+
+    Examples
+    --------
+    >>> cache = LRUTTLCache[str, int](capacity=128, default_ttl=60.0)
+    >>> cache.set("answer", 42)
+    >>> cache.get("answer")
+    42
+    >>> cache.get("missing") is None
+    True
+    """
+
+    def __init__(
+        self,
+        capacity: int,
+        default_ttl: Optional[float] = None,
+        monotonic: bool = True,
+    ) -> None:
+        if capacity < 1:
+            raise ValueError("capacity must be >= 1")
+        if default_ttl is not None and default_ttl <= 0:
+            raise ValueError("default_ttl must be positive or None")
+
+        self._capacity = capacity
+        self._default_ttl = default_ttl
+        self._monotonic = monotonic
+        self._lock = threading.RLock()
+        self._store: OrderedDict[K, CacheEntry[K, V]] = OrderedDict()
+        self._stats_hits = 0
+        self._stats_misses = 0
+        self._stats_evictions = 0
+        self._stats_expirations = 0
+        self._stats_sets = 0
+        self._stats_deletes = 0
+
+    # �─────────────────────────────────────────────────────────────────────
+    # Public API
+    # ──────────────────────────────────────────────────────────────────────
+
+    @property
+    def capacity(self) -> int:
+        """Maximum cache capacity."""
+        return self._capacity
+
+    @property
+    def size(self) -> int:
+        """Current number of entries (including potentially expired ones)."""
+        with self._lock:
+            return len(self._store)
+
+    def get(
+        self,
+        key: K,
+        default: Optional[V] = None,
+        ttl: Optional[float] = None,
+    ) -> Optional[V]:
+        """
+        Retrieve value by key. Moves entry to most-recently-used position.
+
+        Parameters
+        ----------
+       

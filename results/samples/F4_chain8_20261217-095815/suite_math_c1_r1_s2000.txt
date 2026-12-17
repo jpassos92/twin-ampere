@@ -1,0 +1,88 @@
+# Solving the Tank-Filling Problem
+
+## The Original Problem
+
+**Given:**
+- Pipe A fills the tank in 6 hours (rate: +1/6 per hour)
+- Pipe B fills the tank in 4 hours (rate: +1/4 per hour)
+- Pipe C drains the tank in 12 hours (rate: −1/12 per hour)
+- All three pipes open at 8:00 AM
+- Pipe B closes at 9:30 AM (1.5 hours after start)
+
+**Question:** When is the tank full?
+
+---
+
+## Step-by-Step Solution
+
+### Step 1: Identify the phases
+
+The system operates in two phases:
+- **Phase 1 (8:00–9:30):** All three pipes open (A + B + C)
+- **Phase 2 (after 9:30):** Pipe B closes (A + C only)
+
+### Step 2: Compute combined rates
+
+**Phase 1 rate (A + B + C):**
+
+$$r_1 = \frac{1}{6} + \frac{1}{4} - \frac{1}{12}$$
+
+Find a common denominator (12):
+
+$$r_1 = \frac{2}{12} + \frac{3}{12} - \frac{1}{12} = \frac{4}{12} = \frac{1}{3} \text{ tank/hour}$$
+
+**Phase 2 rate (A + C):**
+
+$$r_2 = \frac{1}{6} - \frac{1}{12} = \frac{2}{12} - \frac{1}{12} = \frac{1}{12} \text{ tank/hour}$$
+
+### Step 3: Calculate how much is filled during Phase 1
+
+Phase 1 lasts 1.5 hours:
+
+$$\text{Filled in Phase 1} = \frac{1}{3} \times 1.5 = \frac{1}{2} \text{ tank}$$
+
+### Step 4: Calculate time needed in Phase 2
+
+Remaining to fill: $1 - \frac{1}{2} = \frac{1}{2}$ tank
+
+$$t_2 = \frac{1/2}{1/12} = \frac{1}{2} \times 12 = 6 \text{ hours}$$
+
+### Step 5: Determine the final time
+
+$$\text{Total time} = 1.5 + 6 = 7.5 \text{ hours from 8:00 AM}$$
+
+$$\boxed{\text{The tank is full at 3:30 PM}}$$
+
+---
+
+## Generalized Method
+
+For problems with multiple pipes and time-varying configurations:
+
+1. **Define rates** as $\frac{1}{t_i}$ for each pipe (positive for filling, negative for draining).
+2. **Identify phases** — time intervals where the set of open pipes changes.
+3. **Compute the net rate** for each phase.
+4. **Accumulate** the fraction filled phase by phase until it reaches 1.
+5. **Solve for the unknown time** in whichever phase the tank becomes full.
+
+If the tank fills mid-phase, solve: (amount filled before this phase) + (rate × time in phase) = 1.
+
+---
+
+## Variation 1: Different timing
+
+> A tank is filled by pipe A in 8 hours and by pipe B in 5 hours, and drained by pipe C in 20 hours. All three open at 6:00 AM. Pipe C closes at 8:00 AM. When is the tank full?
+
+**Solution:**
+
+**Phase 1 (6:00–8:00, 2 hours): A + B + C**
+
+$$r_1 = \frac{1}{8} + \frac{1}{5} - \frac{1}{20} = \frac{5}{40} + \frac{8}{40} - \frac{2}{40} = \frac{11}{40} \text{ tank/hour}$$
+
+Filled in Phase 1: $\frac{11}{40} \times 2 = \frac{11}{20}$
+
+**Phase 2 (after 8:00): A + B**
+
+$$r_2 = \frac{1}{8} + \frac{1}{5} = \frac{5+8}{40} = \frac{13}{40} \text{ tank/hour}$$
+
+Remaining: $1 - \frac

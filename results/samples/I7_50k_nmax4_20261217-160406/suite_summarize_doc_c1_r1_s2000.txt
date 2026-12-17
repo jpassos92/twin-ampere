@@ -1,0 +1,29 @@
+Here is a summary of the command-line documentation grouped by category:
+
+**General Usage & Hardware Setup**
+*   **Help & Devices:** Use `--help` for usage and `--list-devices` to see available hardware; specify target hardware with `--device`.
+*   **CPU Threads:** Set core count with `-t` (generation) and `-tb` (batching), and control specific affinity or ranges using `-C` and `-Cr`.
+*   **Process Priority:** Adjust system resource priority using `--prio` and polling levels with `--poll`.
+*   **NUMA & RPC:** Use `--numa` to optimize for specific system node architectures and `--rpc` to define remote server addresses for distributed computing.
+
+**Generation & Context Parameters**
+*   **Context & Tokens:** Define the prompt window size with `-c`, limit generation length with `-n`, and set processing batch sizes with `-b` and `-ub`.
+*   **RoPE Scaling:** Customize position encoding frequency and scaling factors using `--rope-scaling`, `--rope-scale`, and `--rope-freq-base`.
+*   **YaRN Settings:** Fine-tune attention scaling and correction dimensions using specific flags like `--yarn-orig-ctx` and `--yarn-attn-factor`.
+*   **Flash Attention:** Enable or configure Flash Attention optimization via `-fa`.
+
+**KV Cache Management**
+*   **Data Types:** precise control over memory usage by setting cache types for K, V, and State tensors using `-ctk`, `-ctv`, and `-cts` (e.g., `f16`, `q8_0`).
+*   **SJ-KVaRN Configuration:** Configure advanced "Sealed" cache compression using `--sjkvarn-staging-type`, `--sjkvarn-body-type`, and `--sjkvarn-transform`.
+*   **Tiered Storage:** Manage adaptive "Tail" (recent positions) and "Sink" (leading positions) sizes using `--sjkvarn-tail`, `--sjkvarn-sink`, and `--kv-tier`.
+*   **GPU/CPU Offloading:** Control how much KV cache remains in GPU memory versus being offloaded to RAM using `--kv-gpu-tokens` and `--kv-offload`.
+
+**MoE (Mixture of Experts) Optimization**
+*   **Layer Placement:** Keep specific MoE layers on the CPU using `-cmoe` or `--n-cpu-moe` to save VRAM.
+*   **Caching Strategy:** Manage the GPU cache for CPU-resident experts using `--moe-cache`, `--moe-cache-mib`, and `--moe-cache-slots`.
+*   **Performance Tuning:** Enable expert route prediction with `--moe-prefetch` or split computation between CPU/GPU using `--moe-cpu-split`.
+*   **Lossy Skipping:** Omit specific non-resident experts to increase speed (at the cost of accuracy) using `--moe-skip-budget` or `--moe-skip-rank-floor`.
+
+**Model Loading**
+*   **Loading Mode:** Choose how the model enters memory using `-lm` (options include `mmap`, `mlock`, or `dio`).
+*   **Lazy

@@ -1,0 +1,287 @@
+```python
+"""
+Thread-safe LRU cache with per-entry TTL expiration.
+
+Provides:
+    - ``TTLLRUCache``: a generic, thread-safe, LRU-evicting cache where each entry
+      carries its own time-to-live (TTL) in seconds.
+    - A comprehensive ``pytest`` test suite exercising correctness, concurrency,
+      eviction, and TTL semantics.
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from typing import Generic, Hashable, Optional, TypeVar
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+class CacheMiss(Exception):
+    """Raised when a key is not found in the cache."""
+
+
+class TTLLRUCache(Generic[K, V]):
+    """A thread-safe LRU cache with per-entry TTL expiration.
+
+    Parameters
+    ----------
+    capacity : int
+        Maximum number of entries the cache can hold.  Must be >= 1.
+    default_ttl : float
+        Default time-to-live (in seconds) applied to entries when no explicit
+        ``ttl`` is passed to :meth:`put`.  Use ``float("inf")`` for no expiry.
+
+    Raises
+    ------
+    ValueError
+        If *capacity* < 1 or *default_ttl* <= 0.
+
+    Notes
+    -----
+    All public methods are safe to call from multiple threads.  Internal
+    synchronisation is achieved via a :class:`threading.Lock`.
+    """
+
+    def __init__(self, capacity: int, default_ttl: float = 60.0) -> None:
+        if capacity < 1:
+            raise ValueError(f"capacity must be >= 1, got {capacity}")
+        if default_ttl <= 0:
+            raise ValueError(f"default_ttl must be > 0, got {default_ttl}")
+
+        self._capacity: int = capacity
+        self._default_ttl: float = default_ttl
+        # OrderedDict maps key -> (value, expire_time)
+        self._store: OrderedDict[K, tuple[V, float]] = OrderedDict()
+        self._lock: threading.Lock = threading.Lock()
+
+        # Observability counters
+        self._hits: int = 0
+        self._misses: int = 0
+        self._evictions: int = 0
+
+    # ------------------------------------------------------------------
+    # Public helpers
+    # ------------------------------------------------------------------
+
+    @property
+    def capacity(self) -> int:
+        """Return the maximum number of entries this cache can hold."""
+        return self._capacity
+
+    @property
+    def default_ttl(self) -> float:
+        """Return the default TTL in seconds."""
+        return self._default_ttl
+
+    @property
+    def size(self) -> int:
+        """Return the current number of *live* (non-expired) entries."""
+        with self._lock:
+            return self._purge_expired_locked()
+
+    @property
+    def stats(self) -> dict[str, int]:
+        """Return cache observability counters (hits, misses, evictions)."""
+        with self._lock:
+            return {
+                "hits": self._hits,
+                "misses": self._misses,
+                "evictions": self._evictions,
+                "size": self._purge_expired_locked(),
+            }
+
+    # ------------------------------------------------------------------
+    # Core API
+    # ------------------------------------------------------------------
+
+    def get(self, key: K, default: Optional[V] = None) -> Optional[V]:
+        """Retrieve the value for *key*.
+
+        If the entry has expired it is removed and treated as a miss.
+
+        Parameters
+        ----------
+        key : K
+            The cache key.
+        default : V, optional
+            Value returned when the key is missing or expired.  Defaults to
+            ``None``.
+
+        Returns
+        -------
+        V or default
+            The cached value, or *default* on miss.
+        """
+        with self._lock:
+            entry = self._store.get(key)
+            if entry is None:
+                self._misses += 1
+                return default
+
+            value, expire_time = entry
+            if self._is_expired(expire_time):
+                del self._store[key]
+                self._misses += 1
+                return default
+
+            # Mark as recently used.
+            self._store.move_to_end(key)
+            self._hits += 1
+            return value
+
+    def get_or_raise(self, key: K) -> V:
+        """Retrieve the value for *key*, raising :class:`CacheMiss` if absent.
+
+        Parameters
+        ----------
+        key : K
+            The cache key.
+
+        Returns
+        -------
+        V
+            The cached value.
+
+        Raises
+        ------
+        CacheMiss
+            If the key is not present or has expired.
+        """
+        result = self.get(key)
+        if result is None:
+            raise CacheMiss(f"key {key!r} not found in cache")
+        return result  # type: ignore[return-value]
+
+    def put(self, key: K, value: V, ttl: Optional[float] = None) -> None:
+        """Insert or update a cache entry.
+
+        If the cache is at capacity the least-recently-used entry is evicted.
+
+        Parameters
+        ----------
+        key : K
+            The cache key.
+        value : V
+            The value to store.
+        ttl : float, optional
+            Time-to-live in seconds for this entry.  Falls back to
+            *default_ttl* when ``None``.
+        """
+        effective_ttl = ttl if ttl is not None else self._default_ttl
+        expire_time = time.monotonic() + effective_ttl
+
+        with self._lock:
+            # First purge any expired entries to free space.
+            self._purge_expired_locked()
+
+            if key in self._store:
+                # Update existing entry.
+                self._store.move_to_end(key)
+                self._store[key] = (value, expire_time)
+                return
+
+            # Evict LRU if at capacity.
+            while len(self._store) >= self._capacity:
+                self._store.popitem(last=False)
+                self._evictions += 1
+
+            self._store[key] = (value, expire_time)
+
+    def delete(self, key: K) -> bool:
+        """Remove *key* from the cache.
+
+        Parameters
+        ----------
+        key : K
+            The cache key.
+
+        Returns
+        -------
+        bool
+            ``True`` if the key existed and was removed, ``False`` otherwise.
+        """
+        with self._lock:
+            if key in self._store:
+                del self._store[key]
+                return True
+            return False
+
+    def clear(self) -> None:
+        """Remove all entries from the cache."""
+        with self._lock:
+            self._store.clear()
+
+    def keys(self) -> list[K]:
+        """Return a snapshot of all live (non-expired) keys, ordered from
+        least-recently-used to most-recently-used."""
+        with self._lock:
+            self._purge_expired_locked()
+            return list(self._store.keys())
+
+    def __contains__(self, key: object) -> bool:
+        """Return ``True`` if *key* exists and has not expired."""
+        if not isinstance(key, Hashable):
+            return False
+        with self._lock:
+            entry = self._store.get(key)  # type: ignore[arg-type]
+            if entry is None:
+                return False
+            return not self._is_expired(entry[1])
+
+    def __len__(self) -> int:
+        """Return the number of live entries."""
+        return self.size
+
+    def __repr__(self) -> str:
+        return (
+            f"TTLLRUCache(capacity={self._capacity}, "
+            f"default_ttl={self._default_ttl}, size={self.size})"
+        )
+
+    # ------------------------------------------------------------------
+    # Internal helpers (must be called while holding the lock)
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _is_expired(expire_time: float) -> bool:
+        """Return ``True`` if *expire_time* is in the past."""
+        return time.monotonic() >= expire_time
+
+    def _purge_expired_locked(self) -> int:
+        """Remove all expired entries.  Returns the number removed."""
+        now = time.monotonic()
+        expired_keys = [
+            k for k, (_, exp) in self._store.items() if now >= exp
+        ]
+        for k in expired_keys:
+            del self._store[k]
+        return len(expired_keys)
+
+
+# ======================================================================
+# Pytest test suite
+# ======================================================================
+
+import pytest
+import threading
+import time
+
+
+# ------------------------------------------------------------------ #
+# Basic functionality
+# ------------------------------------------------------------------ #
+
+
+class TestBasicOperations:
+    """Tests for basic put / get / delete / clear operations."""
+
+    def test_put_and_get(self) -> None:
+        cache: TTLLRUCache[str, int] = TTLLRUCache(capacity=3, default_ttl=10)
+        cache.put("a", 1)
+        assert cache.get("a") == 1
+
+    def test_get_missing_key_returns_default(self) -> None:

@@ -1,0 +1,11 @@
+```javascript
+async function loadDashboard(userId) {
+  const user = await getUser(userId);
+  const orders = await getOrders(user.id);
+  const invoices = await getInvoices(orders.map(o => o.id));
+  const shipping = await getShipping(orders);
+  return { user, orders, invoices, shipping };
+}
+```
+
+**What changed:** Each nested callback was replaced with a sequential `await` on the promise-returning version of every `get*` function, eliminating the callback pyramid and making the control flow read top-to-bottom. Because `async`/`await` automatically converts thrown errors into rejected promises, every error is now propagated to the caller via the returned promise (`.catch()` or an outer `try/catch`), preserving the original error-handling behaviour where the first encountered error stops execution and is forwarded to the caller.

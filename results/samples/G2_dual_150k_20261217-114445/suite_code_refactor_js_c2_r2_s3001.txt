@@ -1,0 +1,16 @@
+## Refactored Code
+
+```javascript
+async function loadDashboard(userId) {
+  const user = await getUserAsync(userId);
+  const orders = await getOrdersAsync(user.id);
+  const invoices = await getInvoicesAsync(orders.map(o => o.id));
+  const shipping = await getShippingAsync(orders);
+
+  return { user, orders, invoices, shipping };
+}
+```
+
+## What Changed
+
+The deeply nested callback pyramid was flattened into a linear sequence of `await` calls, with each promise-returning `get*Async` function replacing its callback counterpart. Error handling is simplified because any rejected promise will propagate up automatically, eliminating the need for manual `if (err) return done(err)` checks at every level — callers can now handle errors with a single `.catch()` or a surrounding `try/catch`.

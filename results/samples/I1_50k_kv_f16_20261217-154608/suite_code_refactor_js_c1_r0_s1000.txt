@@ -1,0 +1,15 @@
+```javascript
+async function loadDashboard(userId) {
+  try {
+    const user = await getUser(userId);
+    const orders = await getOrders(user.id);
+    const invoices = await getInvoices(orders.map(o => o.id));
+    const shipping = await getShipping(orders);
+    return { user, orders, invoices, shipping };
+  } catch (err) {
+    throw err;
+  }
+}
+```
+
+**What changed:** The deeply nested callback chain was replaced with sequential `await` calls inside a single `try`/`catch`, so each step pauses until its promise resolves and any rejection is caught and re-thrown in one place. The caller now receives a promise instead of passing a `done` callback, so it should handle the result with `.then()`/`.catch()` or its own `await` + `try`/`catch`.

@@ -1,0 +1,28 @@
+Here is a summary of the command-line documentation for a new user:
+
+**General Usage & Information**
+*   **Help & Versioning:** Use `-h` (or `--help`) to view usage instructions and `--version` to check build info. You can also list available hardware with `--list-devices`.
+*   **Bash Completion:** Use `--completion-bash` to generate a script for auto-completion in the terminal.
+
+**Performance & CPU Threading**
+*   **Thread Control:** Use `-t` to set the number of CPU threads for generation and `-tb` to set threads specifically for batch/prompt processing.
+*   **CPU Affinity:** Manage which CPU cores are used via `-C` (mask), `-Cr` (range), and `--cpu-strict`.
+*   **Priority & Polling:** Adjust process priority with `--prio` and set the polling level (wait for work) using `--poll`.
+*   **NUMA Optimization:** Use `--numa` to apply optimizations for Non-Uniform Memory Access systems (e.g., `distribute` or `isolate`).
+
+**Model Context & Generation**
+*   **Context & Prediction:** Set the prompt context size with `-c` and the number of tokens to generate with `-n`.
+*   **Batching:** Control logical and physical batch sizes using `-b` and `-ub`.
+*   **Flash Attention:** Toggle Flash Attention on/off/auto with `-fa`.
+*   **RoPE Scaling:** Adjust context expansion and scaling factors using `--rope-scale`, `--rope-freq-scale`, or specific YaRN parameters (e.g., `--yarn-orig-ctx`).
+
+**Memory, KV Cache & Devices**
+*   **KV Cache Types:** Customize the data type for Key (`-ctk`), Value (`-ctv`), and State (`-cts`) caches (e.g., `f16`, `q8_0`) to save memory.
+*   **Advanced Caching:** Use `--kv-tier` for dynamic tiered KV cache management between VRAM and host RAM.
+*   **Device Selection:** Select specific devices for offloading using `-dev` and list RPC servers with `--rpc`.
+*   **Model Loading:** Choose how the model enters memory (mmap, mlock, etc.) with `-lm` or `-lzm` for lazy loading.
+
+**Mixture of Experts (MoE) Management**
+*   **CPU Offloading for MoE:** Use `-cmoe` to keep all Mixture of Experts weights on the CPU, or `-ncmoe` (can be set to `auto`) to keep specific layers on the CPU.
+*   **VRAM Caching:** Use `--moe-cache` to adaptively cache "hot" CPU-resident experts in spare GPU VRAM to speed up inference.
+*   **Skipping Experts:** To reduce memory usage at the cost of some quality, use `--moe-skip` or `--moe-skip-budget` to skip light experts that are not currently in VRAM.

@@ -1,0 +1,87 @@
+# Solving the Tank Problem Step by Step
+
+## Setting Up the Rates
+
+Let the tank capacity be **1 unit**.
+
+| Pipe | Action | Time | Rate (tank/hr) |
+|------|--------|------|-----------------|
+| A | Fills | 6 hours | +1/6 |
+| B | Fills | 4 hours | +1/4 |
+| C | Drains | 12 hours | −1/12 |
+
+---
+
+## Phase 1: All Three Pipes Open (8:00 – 9:30)
+
+**Duration:** 9:30 − 8:00 = **1.5 hours**
+
+**Combined rate:**
+
+$$r_1 = \frac{1}{6} + \frac{1}{4} - \frac{1}{12}$$
+
+Find a common denominator (12):
+
+$$r_1 = \frac{2}{12} + \frac{3}{12} - \frac{1}{12} = \frac{4}{12} = \frac{1}{3} \text{ tank/hr}$$
+
+**Water filled in Phase 1:**
+
+$$W_1 = \frac{1}{3} \times 1.5 = \frac{1}{3} \times \frac{3}{2} = \frac{1}{2} \text{ tank}$$
+
+---
+
+## Phase 2: Only A and C Open (after 9:30)
+
+Pipe B closes, so now only A fills and C drains.
+
+**Combined rate:**
+
+$$r_2 = \frac{1}{6} - \frac{1}{12} = \frac{2}{12} - \frac{1}{12} = \frac{1}{12} \text{ tank/hr}$$
+
+**Remaining water needed:**
+
+$$W_{\text{remaining}} = 1 - \frac{1}{2} = \frac{1}{2} \text{ tank}$$
+
+**Time required:**
+
+$$t = \frac{W_{\text{remaining}}}{r_2} = \frac{1/2}{1/12} = \frac{1}{2} \times 12 = 6 \text{ hours}$$
+
+---
+
+## When Is the Tank Full?
+
+$$9{:}30 + 6 \text{ hours} = \boxed{3{:}30 \text{ PM}}$$
+
+---
+
+## Generalized Method
+
+**Template:**
+1. Assign rate = 1/time for each pipe (+ for filling, − for draining).
+2. Break the timeline into **phases** where the set of open pipes is constant.
+3. For each phase, compute: `water added = rate × duration`.
+4. Track cumulative water. When cumulative water = 1 (tank full), solve for the exact time within that phase using:
+
+$$t_{\text{phase}} = \frac{\text{remaining water}}{\text{phase rate}}$$
+
+5. Add that partial time to the phase's start time.
+
+---
+
+## Variation 1
+
+> A tank is filled by pipe A in **8 hours** and pipe B in **5 hours**, and drained by pipe C in **20 hours**. All three open at **6:00 AM**. Pipe A closes at **8:00 AM**, and pipe C closes at **10:00 AM**. When is the tank full?
+
+**Rates:** A = 1/8, B = 1/5, C = −1/20
+
+**Phase 1 (6:00–8:00):** All three open — 2 hours
+
+$$r_1 = \frac{1}{8} + \frac{1}{5} - \frac{1}{20} = \frac{5}{40} + \frac{8}{40} - \frac{2}{40} = \frac{11}{40} \text{ tank/hr}$$
+
+$$W_1 = \frac{11}{40} \times 2 = \frac{22}{40} = \frac{11}{20}$$
+
+**Phase 2 (8:00–10:00):** B and C only — 2 hours
+
+$$r_2 = \frac{1}{5} - \frac{1}{20} = \frac{4}{20} - \frac{1}{20} = \frac{3}{20} \text{ tank/hr}$$
+
+$$W_2 = \frac{3}{20} \times 2 = \frac{6}{2

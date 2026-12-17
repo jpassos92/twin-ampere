@@ -1,0 +1,138 @@
+```python
+"""
+threadsafe_lru_cache.py
+
+A production-quality, thread-safe LRU cache with per-entry TTL (time-to-live).
+
+Features:
+- O(1) get, put, and eviction via OrderedDict.
+- Per-entry TTL with lazy expiration on access.
+- Thread-safe via reentrant locks.
+- Capacity-based eviction (least-recently-used).
+- Optional max_entries enforcement with eviction.
+- Context manager support for scoped caching.
+- Statistics tracking (hits, misses, evictions, expirations).
+
+Usage:
+    cache = TTLCache[int, str](maxsize=128, default_ttl=60.0)
+    cache.put(1, "hello", ttl=30.0)
+    value = cache.get(1)
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from typing import (
+    Any,
+    Callable,
+    Dict,
+    Generic,
+    Hashable,
+    Iterator,
+    Optional,
+    Tuple,
+    TypeVar,
+)
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+@dataclass(frozen=True)
+class CacheStats:
+    """Immutable snapshot of cache performance statistics.
+
+    Attributes:
+        hits: Number of successful cache lookups.
+        misses: Number of cache lookups that did not find a valid entry.
+        evictions: Number of entries evicted due to LRU policy (capacity).
+        expirations: Number of entries expired due to TTL.
+        puts: Number of put operations performed.
+        current_size: Current number of entries in the cache.
+    """
+
+    hits: int = 0
+    misses: int = 0
+    evictions: int = 0
+    expirations: int = 0
+    puts: int = 0
+    current_size: int = 0
+
+    @property
+    def hit_rate(self) -> float:
+        """Return the hit rate as a float between 0.0 and 1.0.
+
+        Returns 0.0 if no lookups have been performed.
+        """
+        total = self.hits + self.misses
+        return self.hits / total if total > 0 else 0.0
+
+
+@dataclass
+class _CacheEntry(Generic[K, V]):
+    """Internal cache entry storing value and expiration metadata.
+
+    Attributes:
+        key: The cache key.
+        value: The cached value.
+        expires_at: Absolute monotonic timestamp when this entry expires.
+            Use math.inf for entries that never expire.
+    """
+
+    key: K
+    value: V
+    expires_at: float
+
+
+class TTLCache(Generic[K, V]):
+    """Thread-safe LRU cache with per-entry TTL expiration.
+
+    This cache combines an LRU eviction policy with time-based expiration.
+    Entries are evicted when the cache exceeds its maximum size (LRU order)
+    or when an entry's TTL has elapsed.
+
+    The implementation uses a reentrant lock to ensure thread safety for
+    all public operations. Monotonic time source is used for TTL tracking
+    to avoid issues with system clock adjustments.
+
+    Type Parameters:
+        K: Type of cache keys (must be hashable).
+        V: Type of cached values.
+
+    Attributes:
+        maxsize: Maximum number of entries the cache can hold.
+        default_ttl: Default TTL in seconds for entries without explicit TTL.
+
+    Example:
+        >>> cache = TTLCache[str, int](maxsize=3, default_ttl=60.0)
+        >>> cache.put("a", 1)
+        >>> cache.get("a")
+        1
+        >>> cache.get("missing") is None
+        True
+    """
+
+    def __init__(
+        self,
+        maxsize: int = 128,
+        default_ttl: float = 300.0,
+        timer: Callable[[], float] = time.monotonic,
+    ) -> None:
+        """Initialize a new TTLCache.
+
+        Args:
+            maxsize: Maximum number of entries to store. Must be positive.
+                When exceeded, the least-recently-used entry is evicted.
+            default_ttl: Default time-to-live in seconds for cache entries.
+                Use float('inf') for entries that never expire.
+            timer: Callable returning the current time. Defaults to
+                time.monotonic. Exposed for testing purposes.
+
+        Raises:
+            ValueError: If maxsize is not positive.
+            ValueError: If default_ttl is negative.
+        """
+        if maxsize <

@@ -1,0 +1,132 @@
+```python
+"""
+ttl_lru_cache.py — Thread-safe LRU cache with per-entry TTL expiration.
+
+Provides `TTLCache`, a generic, thread-safe, LRU-evicting, key-value cache
+where every entry carries an independent time-to-live (TTL). Designed for
+production use: fully typed, documented, and covered by a comprehensive
+pytest suite.
+
+Example:
+    >>> cache = TTLCache[int, str](capacity=128, default_ttl=60.0)
+    >>> cache.put("a", "apple", ttl=30.0)
+    >>> cache.get("a")
+    'apple'
+    >>> cache.get("missing")
+    None
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from typing import (
+    Any,
+    Callable,
+    Dict,
+    Generic,
+    Hashable,
+    Iterator,
+    Optional,
+    Tuple,
+    TypeVar,
+)
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+@dataclass(frozen=True)
+class _Entry(Generic[K, V]):
+    """Immutable cache entry storing a value and its expiration timestamp.
+
+    Attributes:
+        key: The cache key.
+        value: The cached value.
+        expires_at: Absolute time (from ``time.monotonic``) at which the
+            entry becomes stale. ``math.inf`` means the entry never expires.
+    """
+
+    key: K
+    value: V
+    expires_at: float
+
+
+class TTLCache(Generic[K, V]):
+    """Thread-safe LRU cache with per-entry TTL expiration.
+
+    Entries are evicted when the cache exceeds *capacity* (least-recently-used
+    order) or when their individual TTL has elapsed.  A single
+    ``threading.Lock`` protects all internal state, making every public method
+    safe to call from multiple threads concurrently.
+
+    Parameters:
+        capacity: Maximum number of entries the cache will hold.  Must be > 0.
+        default_ttl: Default time-to-live in **seconds** applied when
+            ``put()`` is called without an explicit *ttl*.  Pass ``None``
+            (or a negative value) to make entries live forever by default.
+        monotonic: If ``True`` (default), use ``time.monotonic`` for expiry
+            checks (immune to system-clock changes).  If ``False``, use
+            ``time.time``.
+
+    Raises:
+        ValueError: If *capacity* is not a positive integer.
+
+    Example:
+        >>> cache: TTLCache[str, int] = TTLCache(capacity=2, default_ttl=10)
+        >>> cache.put("x", 1)
+        >>> cache.get("x")
+        1
+        >>> cache.put("y", 2)
+        >>> cache.put("z", 3)  # evicts "x" (LRU)
+        >>> cache.get("x") is None
+        True
+    """
+
+    __slots__ = (
+        "_capacity",
+        "_default_ttl",
+        "_lock",
+        "_store",
+        "_clock",
+    )
+
+    def __init__(
+        self,
+        capacity: int,
+        default_ttl: Optional[float] = 10.0,
+        *,
+        monotonic: bool = True,
+    ) -> None:
+        if not isinstance(capacity, int) or capacity <= 0:
+            raise ValueError(f"capacity must be a positive integer, got {capacity!r}")
+        if default_ttl is not None and default_ttl < 0:
+            raise ValueError(f"default_ttl must be non-negative or None, got {default_ttl!r}")
+
+        self._capacity: int = capacity
+        self._default_ttl: Optional[float] = default_ttl
+        self._lock: threading.Lock = threading.Lock()
+        self._store: OrderedDict[K, _Entry[K, V]] = OrderedDict()
+        self._clock: Callable[[], float] = time.monotonic if monotonic else time.time
+
+    # ------------------------------------------------------------------
+    # Public API
+    # ------------------------------------------------------------------
+
+    def get(
+        self,
+        key: K,
+        default: Optional[V] = None,
+    ) -> Optional[V]:
+        """Retrieve the value for *key*, or *default* if missing or expired.
+
+        A cache hit (non-expired entry) promotes the key to the most-recently-
+        used position.
+
+        Args:
+            key: The key to look up.
+            default: Value returned when the key is absent or expired.
+
+        Returns:

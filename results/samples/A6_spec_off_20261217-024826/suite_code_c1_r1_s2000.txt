@@ -1,0 +1,139 @@
+```python
+"""
+threadsafe_lru_cache.py
+
+A thread-safe LRU cache with per-entry TTL (time-to-live) support.
+
+Features:
+    - O(1) get / put / delete operations
+    - LRU eviction when capacity is exceeded
+    - Per-entry TTL with lazy expiration on access
+    - Thread-safe via threading.Lock
+    - Context manager support for scoped usage
+    - Typed with generic key/value support (Python 3.9+)
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from typing import Generic, Hashable, Optional, TypeVar
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+@dataclass(frozen=True)
+class CacheStats:
+    """Snapshot of cache statistics."""
+
+    hits: int = 0
+    misses: int = 0
+    evictions: int = 0
+    expirations: int = 0
+    size: int = 0
+    capacity: int = 0
+
+    @property
+    def hit_rate(self) -> float:
+        """Return the cache hit rate in [0.0, 1.0]."""
+        total = self.hits + self.misses
+        return self.hits / total if total > 0 else 0.0
+
+
+@dataclass
+class _CacheEntry(Generic[V]):
+    """Internal storage for a single cache entry."""
+
+    value: V
+    expires_at: Optional[float] = field(default=None)  # monotonic timestamp
+
+    def is_expired(self, now: float) -> bool:
+        """Return True if the entry has expired at the given time."""
+        if self.expires_at is None:
+            return False
+        return now >= self.expires_at
+
+
+class ThreadSafeLRUCache(Generic[K, V]):
+    """
+    A thread-safe LRU cache with per-entry TTL.
+
+    Parameters
+    ----------
+    capacity : int
+        Maximum number of entries the cache can hold. Must be > 0.
+    default_ttl : float | None
+        Default time-to-live in seconds for entries. If None, entries
+        do not expire unless an explicit ttl is provided on put().
+
+    Raises
+    ------
+    ValueError
+        If capacity < 1 or default_ttl is not None and <= 0.
+
+    Examples
+    --------
+    >>> cache = ThreadSafeLRUCache[str, int](capacity=128, default_ttl=60.0)
+    >>> cache.put("answer", 42)
+    >>> cache.get("answer")
+    42
+    >>> cache.get("missing") is None
+    True
+    """
+
+    __slots__ = ("_capacity", "_default_ttl", "_store", "_lock", "_stats", "_closed")
+
+    def __init__(self, capacity: int, default_ttl: Optional[float] = None) -> None:
+        if capacity < 1:
+            raise ValueError(f"capacity must be >= 1, got {capacity}")
+        if default_ttl is not None and default_ttl <= 0:
+            raise ValueError(f"default_ttl must be > 0 or None, got {default_ttl}")
+
+        self._capacity: int = capacity
+        self._default_ttl: Optional[float] = default_ttl
+        self._store: OrderedDict[K, _CacheEntry[V]] = OrderedDict()
+        self._lock: threading.Lock = threading.Lock()
+        self._closed: bool = False
+
+        # Stats tracked as simple ints under the same lock.
+        self._hits: int = 0
+        self._misses: int = 0
+        self._evictions: int = 0
+        self._expirations: int = 0
+
+    # ------------------------------------------------------------------
+    # Public API
+    # ------------------------------------------------------------------
+
+    def get(self, key: K, default: Optional[V] = None) -> Optional[V]:
+        """
+        Retrieve the value associated with *key*.
+
+        Moves the entry to the most-recently-used position if found and
+        not expired. Returns *default* on miss or expiration.
+
+        Parameters
+        ----------
+        key : K
+            The cache key.
+        default : V | None
+            Value to return if the key is not found or has expired.
+
+        Returns
+        -------
+        V | None
+        """
+        now = time.monotonic()
+        with self._lock:
+            entry = self._store.get(key)
+            if entry is None:
+                self._misses += 1
+                return default
+
+            if entry.is_expired(now):
+                del self._store[key]
+                self._expirations += 1
+                self._

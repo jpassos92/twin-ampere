@@ -1,0 +1,11 @@
+```javascript
+async function loadDashboard(userId) {
+  const user = await getUser(userId);
+  const orders = await getOrders(user.id);
+  const invoices = await getInvoices(orders.map(o => o.id));
+  const shipping = await getShipping(orders);
+  return { user, orders, invoices, shipping };
+}
+```
+
+**What changed:** Each callback parameter (`done`) and nested `if (err)` check was removed in favour of `async`/`await`, so the sequential logic reads top-to-bottom without callback nesting (a pattern sometimes called "pyramid of doom"). Error propagation is now handled automatically by the promise rejection mechanism — any rejected promise from a `get*` call will cause the `async` function to throw, which the caller can catch with a `try`/`catch` or `.catch()`, preserving the original behaviour of forwarding errors to the caller.

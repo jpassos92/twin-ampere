@@ -1,0 +1,25 @@
+Here is a summary of the command-line documentation, grouped by function to help you get started quickly:
+
+**General Information**
+*   **Help & Version:** Use `-h` for usage instructions and `--version` to check build information.
+*   **Device Management:** Use `--list-devices` to see available hardware and `-dev` to select specific devices for offloading (e.g., GPUs).
+
+**Generation & Context Settings**
+*   **Token Limits:** Set the context window size with `-c` and the number of tokens to predict with `-n`. Use `--keep` to preserve tokens from the initial prompt.
+*   **Batching:** Control processing speed and memory usage with `--batch-size` (logical) and `--ubatch-size` (physical).
+
+**CPU & Thread Configuration**
+*   **Thread Count:** Define how many CPU threads to use via `-t` (generation) and `-tb` (batch processing).
+*   **CPU Affinity:** Use `--cpu-mask` or `--cpu-range` to pin execution to specific CPU cores, and `--numa` to optimize for NUMA systems.
+
+**Memory & Model Loading**
+*   **Loading Modes:** Use `-lm` to choose how the model is loaded (e.g., `mmap` for standard loading, `mlock` to force keeping it in RAM, or `dio` for DirectIO).
+*   **Performance:** Toggle Flash Attention with `-fa` and enable weight repacking with `--repack` to optimize performance.
+
+**KV Cache Management**
+*   **Data Types:** Customize the precision of the Key/Value cache using `-ctk` and `-ctv` (e.g., `f16`, `q8_0`) to save memory.
+*   **Offloading & Types:** Use `--kv-offload` to manage where the cache is stored, and specific flags like `--sjkvarn-tail` for advanced cache compression strategies.
+
+**Mixture of Experts (MoE) Optimization**
+*   **CPU Offloading:** If a model is too large for VRAM, use `--cpu-moe` or `-ncmoe` to keep specific expert layers on the CPU.
+*   **Caching:** Use `--moe-cache` to adaptively cache "hot" experts in spare VRAM to speed up inference.

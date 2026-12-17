@@ -1,0 +1,285 @@
+```python
+"""
+Thread-safe LRU cache with per-entry TTL expiration.
+
+Provides `LRUTTLCache`, a dict-like container that evicts the least-recently-used
+entry when full and expires entries after their individual TTL elapses.
+
+Usage:
+    cache = LRUTTLCache(maxsize=128, default_ttl=60.0)
+    cache["key"] = "value"
+    cache["key_with_ttl"] = "value2", ttl=5.0
+    print(cache.get("key"))
+"""
+
+from __future__ import annotations
+
+import threading
+from collections import OrderedDict
+from time import monotonic
+from types import TracebackType
+from typing import (
+    Any,
+    Callable,
+    Dict,
+    Hashable,
+    Iterator,
+    List,
+    Optional,
+    Tuple,
+    Type,
+)
+
+
+class LRUTTLCache:
+    """A thread-safe LRU cache where each entry carries its own time-to-live.
+
+    When the cache exceeds *maxsize*, the least-recently-used entry is evicted.
+    Every entry expires after *ttl* seconds; expired entries are treated as
+    absent and are lazily removed on access.
+
+    Parameters
+    ----------
+    maxsize : int
+        Maximum number of entries the cache will hold. Must be > 0.
+    default_ttl : float
+        Default time-to-live in seconds applied when no explicit *ttl* is
+        provided at insertion time. Must be > 0.
+    on_evict : callable, optional
+        Callback invoked with the evicted ``(key, value)`` tuple when an entry
+        is removed due to capacity constraints.
+
+    Raises
+    ------
+    ValueError
+        If *maxsize* or *default_ttl* are not strictly positive.
+    """
+
+    def __init__(
+        self,
+        maxsize: int,
+        default_ttl: float = 60.0,
+        on_evict: Optional[Callable[[Tuple[Hashable, Any]], None]] = None,
+    ) -> None:
+        if maxsize <= 0:
+            raise ValueError("maxsize must be a positive integer")
+        if default_ttl <= 0:
+            raise ValueError("default_ttl must be a positive number")
+
+        self._maxsize: int = maxsize
+        self._default_ttl: float = default_ttl
+        self._on_evict = on_evict
+        self._lock: threading.Lock = threading.Lock()
+        # key -> (value, expiry_monotonic_time)
+        self._store: OrderedDict[Hashable, Tuple[Any, float]] = OrderedDict()
+
+    # ------------------------------------------------------------------
+    # Public helpers
+    # ------------------------------------------------------------------
+
+    @property
+    def maxsize(self) -> int:
+        """Return the maximum cache size."""
+        return self._maxsize
+
+    @property
+    def default_ttl(self) -> float:
+        """Return the default TTL in seconds."""
+        return self._default_ttl
+
+    # ------------------------------------------------------------------
+    # Core operations
+    # ------------------------------------------------------------------
+
+    def __setitem__(self, key: Hashable, value: Any, *, ttl: Optional[float] = None) -> None:
+        """Insert or update *key* with *value*.
+
+        Parameters
+        ----------
+        key : Hashable
+            Cache key.
+        value : Any
+            Value to store.
+        ttl : float, optional
+            Per-entry TTL in seconds. Falls back to *default_ttl* when not
+            provided. Must be > 0 if given.
+
+        Raises
+        ------
+        ValueError
+            If *ttl* is provided and is not strictly positive.
+        """
+        if ttl is not None and ttl <= 0:
+            raise ValueError("ttl must be a positive number")
+        effective_ttl = ttl if ttl is not None else self._default_ttl
+        expiry = monotonic() + effective_ttl
+        with self._lock:
+            if key in self._store:
+                self._store.move_to_end(key)
+                self._store[key] = (value, expiry)
+            else:
+                if len(self._store) >= self._maxsize:
+                    self._evict_lru()
+                self._store[key] = (value, expiry)
+
+    def __getitem__(self, key: Hashable) -> Any:
+        """Return the value for *key*.
+
+        Raises
+        ------
+        KeyError
+            If *key* is not in the cache or has expired.
+        """
+        with self._lock:
+            return self._get_internal(key)
+
+    def get(
+        self,
+        key: Hashable,
+        default: Any = None,
+        *,
+        ttl: Optional[float] = None,
+    ) -> Any:
+        """Return the value for *key*, or *default* if missing/expired.
+
+        Parameters
+        ----------
+        key : Hashable
+            Cache key.
+        default : Any
+            Value returned when the key is not found or expired.
+        ttl : float, optional
+            If the key is missing, insert *default* with this TTL.
+
+        Returns
+        -------
+        Any
+            The cached value or *default*.
+        """
+        with self._lock:
+            try:
+                return self._get_internal(key)
+            except KeyError:
+                if ttl is not None:
+                    self[key] = default
+                    return default
+                return default
+
+    def __delitem__(self, key: Hashable) -> None:
+        """Remove *key* from the cache.
+
+        Raises
+        ------
+        KeyError
+            If *key* is not present.
+        """
+        with self._lock:
+            del self._store[key]
+
+    def __contains__(self, key: Hashable) -> bool:
+        """Return True if *key* exists and has not expired."""
+        with self._lock:
+            try:
+                self._get_internal(key)
+                return True
+            except KeyError:
+                return False
+
+    def __len__(self) -> int:
+        """Return the number of live (non-expired) entries."""
+        with self._lock:
+            self._purge_expired()
+            return len(self._store)
+
+    def __iter__(self) -> Iterator[Hashable]:
+        """Iterate over live keys in LRU order (least-recently-used first)."""
+        with self._lock:
+            self._purge_expired()
+            return iter(list(self._store.keys()))
+
+    def __bool__(self) -> bool:
+        """Return False if the cache is empty."""
+        return len(self) > 0
+
+    def __repr__(self) -> str:
+        with self._lock:
+            return (
+                f"{type(self).__name__}(maxsize={self._maxsize}, "
+                f"default_ttl={self._default_ttl}, "
+                f"size={len(self._store)})"
+            )
+
+    # ------------------------------------------------------------------
+    # Context manager support
+    # ------------------------------------------------------------------
+
+    def __enter__(self) -> "LRUTTLCache":
+        """Enter runtime context (no-op; provided for API symmetry)."""
+        return self
+
+    def __exit__(
+        self,
+        exc_type: Optional[Type[BaseException]],
+        exc_val: Optional[BaseException],
+        exc_tb: Optional[TracebackType],
+    ) -> None:
+        """Exit runtime context and clear the cache."""
+        self.clear()
+
+    # ------------------------------------------------------------------
+    # Bulk operations
+    # ------------------------------------------------------------------
+
+    def clear(self) -> None:
+        """Remove all entries from the cache."""
+        with self._lock:
+            self._store.clear()
+
+    def pop(self, key: Hashable, default: Any = None) -> Any:
+        """Remove *key* and return its value, or *default* if missing/expired."""
+        with self._lock:
+            try:
+                value = self._get_internal(key)
+                del self._store[key]
+                return value
+            except KeyError:
+                return default
+
+    def setdefault(self, key: Hashable, default: Any = None, *, ttl: Optional[float] = None) -> Any:
+        """Return value for *key*; if missing, insert *default* and return it.
+
+        Parameters
+        ----------
+        key : Hashable
+            Cache key.
+        default : Any
+            Default value to insert when key is absent.
+        ttl : float, optional
+            TTL for the default value.
+
+        Returns
+        -------
+        Any
+            The existing or newly inserted value.
+        """
+        with self._lock:
+            try:
+                return self._get_internal(key)
+            except KeyError:
+                self[key] = default
+                return default
+
+    def items(self) -> List[Tuple[Hashable, Any]]:
+        """Return a list of (key, value) pairs for live entries."""
+        with self._lock:
+            self._purge_expired()
+            return [(k, v[0]) for k, v in self._store.items()]
+
+    def keys(self) -> List[Hashable]:
+        """Return a list of live keys."""
+        with self._lock:
+            self._purge_expired()
+            return list(self._store.keys())
+
+    def values(self) -> List[Any]:
+        """

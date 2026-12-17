@@ -1,0 +1,67 @@
+<think>
+We need n ≡ 2 (mod 3), n ≡ 3 (mod 5), n ≡ 2 (mod 7).
+
+Since n ≡ 2 mod 3 and n ≡ 2 mod 7, n ≡ 2 mod 21. So n = 21k + 2. Need 21k + 2 ≡ 3 mod 5 → 21k ≡ 1 mod 5 → k ≡ 1 mod 5 (since 21 ≡ 1 mod 5). So k = 1 gives n = 23. Check: 23/3 = 7 r2 ✓; 23/5 = 4 r3 ✓; 23/7 = 3 r2 ✓.
+
+Answer: 23.
+
+Let me show full CRT method too.
+
+Modulus M = 105. Solution unique mod 105: 23.
+
+Show method: substitution approach and also standard CRT construction: e1 = 70 (70 ≡ 1 mod 3, 0 mod 5, 0 mod 7), e2 = 21 (0 mod 3, 1 mod 5, 0 mod 7), e3 = 15 (0,0,1 mod 7). n = 2·70 + 3·21 + 2·15 = 140 + 63 + 30 = 233 ≡ 233 - 210 = 23 mod 105.
+
+Provide answer.
+</think>
+## Setting Up the Problem
+
+We need the smallest positive $n$ with
+
+$$n \equiv 2 \pmod 3, \qquad n \equiv 3 \pmod 5, \qquad n \equiv 2 \pmod 7.$$
+
+The moduli 3, 5, 7 are pairwise coprime, so by the Chinese Remainder Theorem there is exactly one solution modulo $3\cdot5\cdot7 = 105$.
+
+## Method 1: Substitution (the quick way)
+
+**Step 1 — Notice the repeated remainder.**
+Since $n \equiv 2 \pmod 3$ and $n \equiv 2 \pmod 7$, and $\gcd(3,7)=1$:
+
+$$n \equiv 2 \pmod{21} \quad\Longrightarrow\quad n = 21k + 2.$$
+
+**Step 2 — Impose the condition mod 5.**
+
+$$21k + 2 \equiv 3 \pmod 5 \;\Longrightarrow\; 21k \equiv 1 \pmod 5 \;\Longrightarrow\; k \equiv 1 \pmod 5$$
+
+(using $21 \equiv 1 \pmod 5$).
+
+**Step 3 — Take the smallest value.** $k = 1$ gives
+
+$$n = 21(1) + 2 = 23.$$
+
+## Method 2: Standard CRT Construction (systematic)
+
+Find "indicator" numbers, each $\equiv 1$ modulo one modulus and $\equiv 0$ modulo the others:
+
+- $70$: $70 \equiv 1 \pmod 3$, $70 \equiv 0 \pmod 5$, $70 \equiv 0 \pmod 7$
+- $21$: $21 \equiv 0 \pmod 3$, $21 \equiv 1 \pmod 5$, $21 \equiv 0 \pmod 7$
+- $15$: $15 \equiv 0 \pmod 3$, $15 \equiv 0 \pmod 5$, $15 \equiv 1 \pmod 7$
+
+Combine with the required remainders $2, 3, 2$:
+
+$$n \equiv 2(70) + 3(21) + 2(15) = 140 + 63 + 30 = 233 \pmod{105}$$
+
+$$233 - 2\cdot 105 = 23.$$
+
+## Verification
+
+| Division | Result | Remainder |
+|---|---|---|
+| $23 \div 3$ | $7$ | $\mathbf{2}$ ✓ |
+| $23 \div 5$ | $4$ | $\mathbf{3}$ ✓ |
+| $23 \div 7$ | $3$ | $\mathbf{2}$ ✓ |
+
+## Answer
+
+$$\boxed{n = 23}$$
+
+The complete solution set is $n \equiv 23 \pmod{105}$, i.e. $n = 23, 128, 233, 338, \dots$

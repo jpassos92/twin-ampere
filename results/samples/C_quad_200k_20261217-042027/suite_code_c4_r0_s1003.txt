@@ -1,0 +1,140 @@
+```python
+# ttl_lru_cache.py
+"""
+Thread-safe LRU cache with per-entry TTL.
+
+Features:
+- O(1) amortized get/set via OrderedDict
+- Thread-safe using a re-entrant lock
+- Per-entry TTL with expiration on read and periodic lazy purge
+- Optional maxsize and default TTL
+- Type hints and docstrings
+
+Usage:
+    cache = TTLCache(maxsize=128, default_ttl=60.0)
+    cache.set("k", "v", ttl=30.0)
+    val = cache.get("k")
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from dataclasses import dataclass
+from typing import Any, Generic, Optional, TypeVar
+
+K = TypeVar("K")
+V = TypeVar("V")
+
+
+@dataclass
+class _Entry(Generic[K, V]):
+    key: K
+    value: V
+    expire_at: float  # absolute time.time() when entry expires
+
+    def is_expired(self, now: Optional[float] = None) -> bool:
+        t = time.time() if now is None else now
+        return t >= self.expire_at
+
+
+class TTLCache(Generic[K, V]):
+    """
+    Thread-safe LRU cache with per-entry TTL.
+
+    Parameters
+    ----------
+    maxsize : int, optional
+        Maximum number of entries to store. If <= 0, cache is unbounded.
+    default_ttl : float, optional
+        Default time-to-live in seconds for entries. If <= 0, entries never expire.
+    time_func : callable, optional
+        Time provider returning float seconds (defaults to time.time). Useful for tests.
+    """
+
+    def __init__(
+        self,
+        maxsize: int = 128,
+        default_ttl: float = 0.0,
+        time_func: Any = time.time,
+    ) -> None:
+        if maxsize < 0:
+            raise ValueError("maxsize must be >= 0")
+        if default_ttl < 0:
+            raise ValueError("default_ttl must be >= 0")
+        if not callable(time_func):
+            raise TypeError("time_func must be callable")
+
+        self._maxsize = maxsize
+        self._default_ttl = float(default_ttl)
+        self._time = time_func
+        self._lock = threading.RLock()
+        self._data: "OrderedDict[K, _Entry[K, V]]" = OrderedDict()
+        self._hits = 0
+        self._misses = 0
+        self._evictions = 0
+
+    def __len__(self) -> int:
+        with self._lock:
+            return len(self._data)
+
+    def __contains__(self, key: K) -> bool:
+        with self._lock:
+            entry = self._data.get(key)
+            if entry is None:
+                return False
+            if entry.is_expired(self._time()):
+                self._del_entry(key)
+                return False
+            return True
+
+    def get(
+        self,
+        key: K,
+        default: Optional[V] = None,
+        touch: bool = True,
+    ) -> Optional[V]:
+        """
+        Retrieve a value by key. Returns default if missing or expired.
+
+        If touch is True, accessing the key updates its recency (LRU order).
+        """
+        with self._lock:
+            self._purge_expired()
+            entry = self._data.get(key)
+            if entry is None or entry.is_expired(self._time()):
+                if entry is not None:
+                    self._del_entry(key)
+                self._misses += 1
+                return default
+            if touch:
+                self._data.move_to_end(key)
+            self._hits += 1
+            return entry.value
+
+    def set(self, key: K, value: V, ttl: Optional[float] = None) -> None:
+        """
+        Insert or update an entry.
+
+        Parameters
+        ----------
+        key : K
+            Cache key.
+        value : V
+            Cache value.
+        ttl : float, optional
+            Time-to-live in seconds for this entry. If None, uses default_ttl.
+            If ttl <= 0, entry does not expire.
+        """
+        if ttl is None:
+            ttl = self._default_ttl
+        if ttl < 0:
+            raise ValueError("ttl must be >= 0")
+
+        with self._lock:
+            now = self._time()
+            if ttl <= 0:
+                expire_at = float("inf")
+            else:
+                expire_at = now + ttl

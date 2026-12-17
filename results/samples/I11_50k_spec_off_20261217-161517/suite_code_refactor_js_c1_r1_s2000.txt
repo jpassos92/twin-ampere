@@ -1,0 +1,20 @@
+## Refactored Code
+
+```javascript
+async function loadDashboard(userId, done) {
+  try {
+    const user     = await getUser(userId);
+    const orders   = await getOrders(user.id);
+    const invoices = await getInvoices(orders.map(o => o.id));
+    const shipping = await getShipping(orders);
+
+    done(null, { user, orders, invoices, shipping });
+  } catch (err) {
+    done(err);
+  }
+}
+```
+
+## What Changed
+
+Each nested callback (the "pyramid of doom") was replaced by sequential `await` calls that read top-to-bottom, and all error-checking branches were consolidated into a single `try`/`catch` that forwards the error to `done`. The function signature and its external contract (`done(err, result)`) are preserved so existing callers are unaffected.

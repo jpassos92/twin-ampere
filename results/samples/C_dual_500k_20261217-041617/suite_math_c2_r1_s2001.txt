@@ -1,0 +1,84 @@
+# Tank Filling Problem — Step-by-Step Solution
+
+## Part 1: The Original Problem
+
+### Setting Up the Rates
+
+Each pipe has a **rate** (fraction of the tank per hour):
+
+| Pipe | Action | Time | Rate |
+|------|--------|------|------|
+| A | Fills | 6 hrs | +1/6 |
+| B | Fills | 4 hrs | +1/4 |
+| C | Drains | 12 hrs | −1/12 |
+
+**Find a common denominator (12):**
+
+$$r_A = \frac{2}{12}, \quad r_B = \frac{3}{12}, \quad r_C = -\frac{1}{12}$$
+
+---
+
+### Phase 1: All Three Open (8:00 → 9:30)
+
+**Duration:** 1.5 hours = 3/2 hours
+
+**Combined rate:**
+$$r_1 = \frac{2}{12} + \frac{3}{12} - \frac{1}{12} = \frac{4}{12} = \frac{1}{3} \text{ tank/hr}$$
+
+**Tank filled in Phase 1:**
+$$F_1 = \frac{1}{3} \times \frac{3}{2} = \frac{1}{2}$$
+
+> At 9:30, **half** the tank is full.
+
+---
+
+### Phase 2: Pipe B Closes (9:30 onward)
+
+**New combined rate (A + C only):**
+$$r_2 = \frac{2}{12} - \frac{1}{12} = \frac{1}{12} \text{ tank/hr}$$
+
+**Remaining work:** $1 - \frac{1}{2} = \frac{1}{2}$
+
+**Time needed:**
+$$t = \frac{1/2}{1/12} = \frac{1}{2} \times 12 = 6 \text{ hours}$$
+
+---
+
+### Final Answer
+
+$$\boxed{9\text{:}30 + 6\text{ hours} = 3\text{:}30 \text{ PM}}$$
+
+---
+
+## Part 2: Generalized Method
+
+> **The Universal Recipe for Multi-Pipe (or Multi-Agent) Problems:**
+>
+> 1. **Define rates** as $\pm\frac{1}{\text{time}_i}$ for each agent (+ for filling, − for draining).
+> 2. **Identify phases** — mark every moment a pipe opens or closes.
+> 3. **For each phase**, compute the combined rate and the fraction of work done:
+>    $$\text{fraction done} = \text{rate} \times \text{duration}$$
+> 4. **Accumulate** the work done across phases.
+> 5. **Solve** for the unknown time in the final phase:
+>    $$t_{\text{remaining}} = \frac{\text{work remaining}}{\text{final-phase rate}}$$
+> 6. **Add** $t_{\text{remaining}}$ to the clock time at which that phase began.
+
+---
+
+## Part 3: Two Variations
+
+### Variation A
+
+> A tank is filled by pipe A in 5 hours and pipe B in 3 hours, and drained by pipe C in 10 hours. All three open at 8:00 AM. Pipe A closes at 9:00 AM. **When is the tank full?**
+
+**Rates:** $r_A = \frac{1}{5},\; r_B = \frac{1}{3},\; r_C = -\frac{1}{10}$
+
+**Phase 1 (8:00–9:00):** All three open, 1 hour.
+
+$$r_1 = \frac{1}{5} + \frac{1}{3} - \frac{1}{10} = \frac{6}{30} + \frac{10}{30} - \frac{3}{30} = \frac{13}{30} \text{ tank/hr}$$
+
+$$F_1 = \frac{13}{30} \times 1 = \frac{13}{30}$$
+
+**Phase 2 (9:00 onward):** A closes; B and C remain.
+
+$$r_2 = \frac{1}{3} - \frac{1}{10} = \frac{10}{30} - \frac{3}{30} = \frac

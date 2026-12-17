@@ -1,0 +1,66 @@
+<think>
+We need n ≡ 2 mod 3, n ≡ 3 mod 5, n ≡ 2 mod 7.
+
+Modulus 105. Let's solve.
+
+n ≡ 2 mod 3 and n ≡ 2 mod 7 → n ≡ 2 mod 21. So n = 21k + 2. Need 21k + 2 ≡ 3 mod 5 → 21k ≡ 1 mod 5 → k ≡ 1 mod 5 (since 21 ≡ 1 mod 5). So k = 5m + 1, n = 21(5m+1) + 2 = 105m + 23. Smallest positive: 23.
+
+Check: 23/3 = 7 remainder 2 ✓. 23/5 = 4 remainder 3 ✓. 23/7 = 3 remainder 2 ✓.
+
+Show method: CRT, substitution and also the classic constructive method with 70, 21, 15 coefficients.
+
+Let me present both.
+
+Constructive CRT: find x1 ≡ 1 mod 3, ≡0 mod 5, ≡0 mod 7: 70 (70 = 2·35, 70 mod 3 = 1 ✓). x2 ≡ 0 mod 3, ≡1 mod 5, ≡0 mod 7: 21 (21 mod 5 = 1 ✓). x3 ≡ 0 mod 3, ≡ 0 mod 5, ≡1 mod 7: 15 (15 mod 7 = 1 ✓). n = 2·70 + 3·21 + 2·15 = 140 + 63 + 30 = 233. 233 mod 105 = 233 - 210 = 23. ✓
+</think>
+## Setting Up the Problem
+
+We need the smallest positive integer $n$ with
+
+$$n \equiv 2 \pmod 3, \qquad n \equiv 3 \pmod 5, \qquad n \equiv 2 \pmod 7.$$
+
+Since $3, 5, 7$ are pairwise coprime, the Chinese Remainder Theorem guarantees a unique solution modulo $3 \cdot 5 \cdot 7 = 105$.
+
+## Method 1: Substitution (build up one modulus at a time)
+
+**Step 1 — Combine the mod-3 and mod-7 conditions.**
+
+Both say the remainder is 2:
+$$n \equiv 2 \pmod 3 \quad\text{and}\quad n \equiv 2 \pmod 7 \;\Longrightarrow\; n \equiv 2 \pmod{21}$$
+(since $3$ and $7$ are coprime, $n-2$ is divisible by both).
+
+So $n = 21k + 2$ for some integer $k \ge 0$.
+
+**Step 2 — Impose the mod-5 condition.**
+
+$$21k + 2 \equiv 3 \pmod 5 \;\Longrightarrow\; 21k \equiv 1 \pmod 5 \;\Longrightarrow\; k \equiv 1 \pmod 5$$
+
+because $21 \equiv 1 \pmod 5$.
+
+**Step 3 — Take the smallest value.**
+
+The smallest nonnegative $k$ is $k = 1$, giving
+$$n = 21(1) + 2 = \boxed{23}$$
+
+## Method 2: Explicit CRT Construction
+
+Find "basis" numbers, each $\equiv 1$ modulo one divisor and $\equiv 0$ modulo the others:
+
+| Number | mod 3 | mod 5 | mod 7 |
+|---|---|---|---|
+| $70$ | $1$ | $0$ | $0$ |
+| $21$ | $0$ | $1$ | $0$ |
+| $15$ | $0$ | $0$ | $1$ |
+
+Then
+$$n = 2(70) + 3(21) + 2(15) = 140 + 63 + 30 = 233.$$
+
+Reduce modulo $105$: $233 - 2(105) = 23$. Same answer.
+
+## Verification
+
+- $23 = 3(7) + 2$ → remainder **2** ✓
+- $23 = 5(4) + 3$ → remainder **3** ✓
+- $23 = 7(3) + 2$ → remainder **2** ✓
+
+**Answer: $n = 23$**, and the complete solution set is $n = 23 + 105t$ for $t = 0, 1, 2, \dots$

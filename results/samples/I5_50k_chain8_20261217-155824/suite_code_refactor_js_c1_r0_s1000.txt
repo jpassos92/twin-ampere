@@ -1,0 +1,15 @@
+```javascript
+async function loadDashboard(userId, done) {
+  try {
+    const user = await getUser(userId);
+    const orders = await getOrders(user.id);
+    const invoices = await getInvoices(orders.map(o => o.id));
+    const shipping = await getShipping(orders);
+    done(null, { user, orders, invoices, shipping });
+  } catch (err) {
+    done(err);
+  }
+}
+```
+
+**What changed:** The four nested callbacks were replaced with sequential `await` calls inside a single `try/catch`, which preserves the original behaviour of short-circuiting on the first error and passing it to `done`. The public interface (`done` callback) is kept intact so existing callers are unaffected, though it can later be replaced by simply returning the result object instead.

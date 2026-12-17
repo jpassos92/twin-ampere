@@ -1,0 +1,11 @@
+```javascript
+async function loadDashboard(userId) {
+  const user = await getUser(userId);
+  const orders = await getOrders(user.id);
+  const invoices = await getInvoices(orders.map(o => o.id));
+  const shipping = await getShipping(orders);
+  return { user, orders, invoices, shipping };
+}
+```
+
+**What changed:** Each callback-nested `get*` call was replaced with a top-level `await`, eliminating the "callback pyramid" while preserving the same sequential execution order and error propagation (a rejected promise will bubble up to the caller). The external `done` callback was removed in favour of returning the result directly, so callers can now use `.then()`/`.catch()` or wrap the call in their own `try`/`catch`.

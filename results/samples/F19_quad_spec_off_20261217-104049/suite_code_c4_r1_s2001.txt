@@ -1,0 +1,137 @@
+```python
+"""
+threadsafe_lru_cache — A production-quality, thread-safe LRU cache with per-entry TTL support.
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from typing import (
+    Any,
+    Callable,
+    Generic,
+    Hashable,
+    Optional,
+    TypeVar,
+)
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+@dataclass(frozen=True)
+class CacheStats:
+    """Snapshot of cache performance counters."""
+
+    hits: int = 0
+    misses: int = 0
+    evictions: int = 0
+    expirations: int = 0
+    sets: int = 0
+    deletes: int = 0
+
+    @property
+    def hit_rate(self) -> float:
+        """Return the hit rate as a float between 0.0 and 1.0."""
+        total = self.hits + self.misses
+        return self.hits / total if total > 0 else 0.0
+
+    def reset(self) -> None:
+        """Reset all counters to zero."""
+        self.hits = 0
+        self.misses = 0
+        self.evictions = 0
+        self.expirations = 0
+        self.sets = 0
+        self.deletes = 0
+
+
+@dataclass
+class _CacheEntry(Generic[V]):
+    """Internal storage container for a single cache entry."""
+
+    value: V
+    expires_at: Optional[float] = None  # absolute epoch time; None means no expiry
+
+    def is_expired(self, now: float) -> bool:
+        """Return True if this entry has expired at the given time."""
+        if self.expires_at is None:
+            return False
+        return now >= self.expires_at
+
+
+class ThreadSafeLRUCache(Generic[K, V]):
+    """
+    A thread-safe Least-Recently-Used (LRU) cache with per-entry TTL expiration.
+
+    This cache combines an LRU eviction policy with per-entry time-to-live (TTL)
+    semantics. It is safe for concurrent access from multiple threads.
+
+    Parameters
+    ----------
+    max_size : int
+        Maximum number of entries the cache can hold. Must be > 0.
+    default_ttl : Optional[float]
+        Default time-to-live in seconds for entries that do not specify a TTL.
+        If None, entries do not expire by default.
+    cleanup_interval : Optional[float]
+        If set, a background daemon thread will periodically sweep expired entries
+        every `cleanup_interval` seconds. Defaults to None (lazy expiration only).
+
+    Raises
+    ------
+    ValueError
+        If max_size < 1 or default_ttl <= 0 or cleanup_interval <= 0.
+
+    Examples
+    --------
+    >>> cache = ThreadSafeLRUCache[str, int](max_size=128, default_ttl=60.0)
+    >>> cache.put("answer", 42)
+    >>> cache.get("answer")
+    42
+    >>> cache.put("temp", 7, ttl=5.0)
+    >>> cache.get("temp")
+    7
+    """
+
+    def __init__(
+        self,
+        max_size: int,
+        default_ttl: Optional[float] = None,
+        cleanup_interval: Optional[float] = None,
+    ) -> None:
+        if max_size < 1:
+            raise ValueError(f"max_size must be >= 1, got {max_size}")
+        if default_ttl is not None and default_ttl <= 0:
+            raise ValueError(f"default_ttl must be > 0 or None, got {default_ttl}")
+        if cleanup_interval is not None and cleanup_interval <= 0:
+            raise ValueError(
+                f"cleanup_interval must be > 0 or None, got {cleanup_interval}"
+            )
+
+        self._max_size = max_size
+        self._default_ttl = default_ttl
+        self._cleanup_interval = cleanup_interval
+
+        self._store: OrderedDict[K, _CacheEntry[V]] = OrderedDict()
+        self._lock = threading.RLock()
+        self._stats = CacheStats()
+
+        self._closed = False
+        self._cleanup_thread: Optional[threading.Thread] = None
+
+        if cleanup_interval is not None:
+            self._start_cleanup_thread()
+
+    # ------------------------------------------------------------------
+    # Public API
+    # ------------------------------------------------------------------
+
+    def get(self, key: K, default: Optional[V] = None) -> Optional[V]:
+        """
+        Retrieve the value associated with `key`.
+
+        If the entry exists but has expired, it is removed and a

@@ -1,0 +1,129 @@
+```python
+"""
+ttl_lru_cache.py — Thread-safe LRU cache with per-entry TTL expiration.
+
+Provides TTLLRUCache, a generic, production-quality in-memory cache that
+evicts the least-recently-used entry when capacity is exceeded and expires
+entries individually based on per-entry time-to-live (TTL).
+
+Example:
+    >>> cache = TTLLRUCache[str, int](capacity=128, default_ttl=60.0)
+    >>> cache.set("answer", 42)
+    >>> cache.get("answer")
+    42
+    >>> cache.get("missing", default="n/a")
+    'n/a'
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from typing import Generic, Hashable, Optional, TypeVar
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+@dataclass(frozen=True)
+class _CacheStats:
+    """Snapshot of cache statistics."""
+
+    hits: int = 0
+    misses: int = 0
+    evictions: int = 0
+    expirations: int = 0
+    sets: int = 0
+    deletes: int = 0
+
+
+class _Entry(Generic[V]):
+    """Internal cache entry with value and expiration tracking."""
+
+    __slots__ = ("value", "expires_at")
+
+    def __init__(self, value: V, expires_at: Optional[float]) -> None:
+        self.value = value
+        self.expires_at = expires_at
+
+    @property
+    def is_expired(self) -> bool:
+        """Return True if this entry has passed its expiration time."""
+        if self.expires_at is None:
+            return False
+        return time.monotonic() >= self.expires_at
+
+
+class TTLLRUCache(Generic[K, V]):
+    """
+    Thread-safe LRU cache with per-entry TTL expiration.
+
+    This cache combines two eviction strategies:
+      1. **LRU eviction** — when the cache exceeds its capacity, the
+         least-recently-used entry is evicted.
+      2. **TTL expiration** — each entry carries an absolute expiration
+         timestamp; expired entries are treated as absent and lazily
+         removed on access or during explicit maintenance.
+
+    All public methods are safe to call from multiple threads.
+
+    Parameters
+    ----------
+    capacity : int
+        Maximum number of entries the cache may hold. Must be > 0.
+    default_ttl : float or None
+        Default time-to-live in seconds for new entries. If ``None``,
+        entries never expire unless an explicit ``ttl`` is provided
+        to :meth:`set`.
+    time_func : callable, optional
+        A callable returning the current time as a float (monotonic).
+        Defaults to :func:`time.monotonic`. Exposed for testing.
+
+    Raises
+    ------
+    ValueError
+        If ``capacity`` is not a positive integer or ``default_ttl``
+        is negative.
+
+    Examples
+    --------
+    >>> cache = TTLLRUCache[str, int](capacity=2, default_ttl=300)
+    >>> cache.set("x", 1)
+    >>> cache.set("y", 2)
+    >>> cache.get("x")
+    1
+    >>> cache.set("z", 3)  # evicts "y" (LRU)
+    >>> cache.get("y") is None
+    True
+    """
+
+    def __init__(
+        self,
+        capacity: int,
+        default_ttl: Optional[float] = None,
+        *,
+        time_func: object = time.monotonic,
+    ) -> None:
+        if not isinstance(capacity, int) or capacity <= 0:
+            raise ValueError(f"capacity must be a positive integer, got {capacity!r}")
+        if default_ttl is not None and default_ttl < 0:
+            raise ValueError(f"default_ttl must be non-negative or None, got {default_ttl!r}")
+
+        self._capacity: int = capacity
+        self._default_ttl: Optional[float] = default_ttl
+        self._time: callable = time_func  # type: ignore[assignment]
+        self._lock: threading.Lock = threading.Lock()
+        self._store: OrderedDict[K, _Entry[V]] = OrderedDict()
+        self._stats: _CacheStats = _CacheStats()
+
+    # ------------------------------------------------------------------
+    # Public API
+    # ------------------------------------------------------------------
+
+    def get(self, key: K, default: Optional[V] = None) -> Optional[V]:
+        """
+        Retrieve the value associated with *key*.
+
+        Moves

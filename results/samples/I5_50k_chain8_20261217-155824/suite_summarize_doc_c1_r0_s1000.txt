@@ -1,0 +1,27 @@
+Here is a summary of the command-line documentation for a new user:
+
+**General Usage & Information**
+*   **Help & Version:** Use `-h`/`--help` to see usage instructions, `--version` for build info, and `--completion-bash` for shell auto-completion.
+*   **Device Management:** Use `--list-devices` to see available hardware and `-dev` to specify which devices to use for offloading.
+
+**Threading & CPU Configuration**
+*   **Thread Control:** Set the number of CPU threads with `-t` and specific threads for batch processing with `-tb`.
+*   **CPU Affinity:** Use `-C` (mask) or `-Cr` (range) to assign specific CPUs to the process.
+*   **Prioritization:** Adjust process priority using `--prio` (e.g., `0` for normal, `2` for high) and set polling levels with `--poll`.
+*   **NUMA & Loading:** specific NUMA optimizations are available via `--numa`, and model loading modes (like `mmap` or `mlock`) can be set via `-lm`.
+
+**Model Parameters & Context**
+*   **Context & Prediction:** Define the prompt context size with `-c` and the number of tokens to predict with `-n`.
+*   **Batching:** Configure logical and physical batch sizes using `-b` and `-ub`.
+*   **RoPE Scaling:** Advanced context expansion options (RoPE/YaRN) are available via flags like `--rope-scaling` and `--yarn-orig-ctx`.
+*   **Flash Attention:** Enable or disable Flash Attention using `-fa` (options: `on`, `off`, `auto`).
+
+**KV Cache Management**
+*   **Data Types:** Define cache precision for K and V components using `-ctk` and `-ctv` (e.g., `f16`, `q8_0`).
+*   **Recurrent State:** specific state cache types for gated delta-net layers can be set with `-cts`.
+*   **SJ-KVaRN (Advanced):** A comprehensive suite of flags (e.g., `--sjkvarn-tail`, `--sjkvarn-body-type`) exists to manage "sealed" vs. "unsealed" cache positions, sink sizes, and specific transform files.
+
+**Mixture of Experts (MoE) Optimization**
+*   **CPU/GPU Splitting:** Use `-ncmoe` or `-cmoe` to keep specific MoE weights in the CPU, or `--n-cpu-moe auto` to fit them next to the KV cache.
+*   **Caching Strategy:** Manage how CPU-resident experts are cached in spare VRAM using `--moe-cache` and `--moe-cache-mib`.
+*   **Prefetching & Skipping:** Use `--moe-prefetch` to predict routes, or `--moe-skip-budget` to lossy-skip lighter experts that aren't in VRAM.

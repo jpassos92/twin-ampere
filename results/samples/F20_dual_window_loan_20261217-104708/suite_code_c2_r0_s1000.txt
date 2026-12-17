@@ -1,0 +1,140 @@
+```python
+"""
+ttl_lru_cache.py — A thread-safe LRU cache with per-entry TTL support.
+
+Provides:
+    TTLCache: A generic, thread-safe, fixed-size LRU cache where each
+              entry expires after a configurable time-to-live (TTL).
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from types import TracebackType
+from typing import Any, Generic, Hashable, Optional, TypeVar
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+class TTLCache(Generic[K, V]):
+    """Thread-safe LRU cache with per-entry TTL (time-to-live).
+
+    Parameters
+    ----------
+    maxsize : int
+        Maximum number of entries the cache can hold. Must be > 0.
+    ttl : float
+        Default time-to-live in seconds for cache entries. Must be > 0.
+        Can be overridden per-entry via ``put``.
+    use_monotonic : bool, optional
+        If True (default), use ``time.monotonic`` for expiry checks.
+        Set to False to use ``time.time`` (wall-clock).
+
+    Raises
+    ------
+    ValueError
+        If ``maxsize`` or ``ttl`` is not positive.
+
+    Notes
+    -----
+    * Expired entries are lazily removed on access or when space is needed.
+    * Thread safety is guaranteed via a re-entrant lock.
+    * The cache evicts the least-recently-used entry when at capacity.
+    """
+
+    __slots__ = ("_maxsize", "_ttl", "_cache", "_lock", "_use_monotonic", "_hits", "_misses")
+
+    def __init__(
+        self,
+        maxsize: int,
+        ttl: float,
+        *,
+        use_monotonic: bool = True,
+    ) -> None:
+        if maxsize <= 0:
+            raise ValueError(f"maxsize must be positive, got {maxsize}")
+        if ttl <= 0:
+            raise ValueError(f"ttl must be positive, got {ttl}")
+
+        self._maxsize = maxsize
+        self._ttl = ttl
+        self._use_monotonic = use_monotonic
+        self._cache: OrderedDict[K, tuple[V, float]] = OrderedDict()
+        self._lock = threading.RLock()
+        self._hits: int = 0
+        self._misses: int = 0
+
+    # ------------------------------------------------------------------
+    # Public API
+    # ------------------------------------------------------------------
+
+    @property
+    def maxsize(self) -> int:
+        """Return the maximum cache size."""
+        return self._maxsize
+
+    @property
+    def ttl(self) -> float:
+        """Return the default TTL in seconds."""
+        return self._ttl
+
+    @property
+    def hits(self) -> int:
+        """Return the number of cache hits."""
+        return self._hits
+
+    @property
+    def misses(self) -> int:
+        """Return the number of cache misses."""
+        return self._misses
+
+    def get(self, key: K, default: Optional[V] = None) -> Optional[V]:
+        """Retrieve a value by key, returning *default* if not found or expired.
+
+        Parameters
+        ----------
+        key : K
+            The cache key.
+        default : optional
+            Value to return on miss or expiry. Defaults to None.
+
+        Returns
+        -------
+        V or None
+            The cached value, or *default*.
+        """
+        with self._lock:
+            return self._get_under_lock(key, default)
+
+    def put(self, key: K, value: V, ttl: Optional[float] = None) -> None:
+        """Insert or update a cache entry.
+
+        Parameters
+        ----------
+        key : K
+            The cache key.
+        value : V
+            The value to store.
+        ttl : float, optional
+            Per-entry TTL in seconds. If None, uses the cache's default TTL.
+
+        Raises
+        ------
+        ValueError
+            If *ttl* is provided and is not positive.
+        """
+        if ttl is not None and ttl <= 0:
+            raise ValueError(f"ttl must be positive, got {ttl}")
+        effective_ttl = ttl if ttl is not None else self._ttl
+        expiry = self._now() + effective_ttl
+
+        with self._lock:
+            if key in self._cache:
+                # Update existing entry and move to end (most-recently-used).
+                self._cache.move_to_end(key)
+                self._cache[key] = (value, expiry)
+            else:
+                #

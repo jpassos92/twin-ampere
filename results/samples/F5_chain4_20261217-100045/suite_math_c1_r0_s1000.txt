@@ -1,0 +1,81 @@
+# Solving the Tank Problem Step by Step
+
+## Setup: Rates
+
+Let the tank capacity be **1 unit**.
+
+| Pipe | Action | Time | Rate (tanks/hour) |
+|------|--------|------|--------------------|
+| A | Fills | 6 hrs | +1/6 |
+| B | Fills | 4 hrs | +1/4 |
+| C | Drains | 12 hrs | −1/12 |
+
+---
+
+## Phase 1: 8:00 to 9:30 — All three pipes open (1.5 hours)
+
+**Combined rate:**
+
+$$r_1 = \frac{1}{6} + \frac{1}{4} - \frac{1}{12}$$
+
+Common denominator = 12:
+
+$$r_1 = \frac{2}{12} + \frac{3}{12} - \frac{1}{12} = \frac{4}{12} = \frac{1}{3} \text{ tanks/hour}$$
+
+**Amount filled in 1.5 hours:**
+
+$$W_1 = \frac{1}{3} \times 1.5 = \frac{1}{3} \times \frac{3}{2} = \frac{1}{2} \text{ tank}$$
+
+---
+
+## Phase 2: After 9:30 — Only A and C open
+
+Pipe B closes. Remaining rate:
+
+$$r_2 = \frac{1}{6} - \frac{1}{12} = \frac{2}{12} - \frac{1}{12} = \frac{1}{12} \text{ tanks/hour}$$
+
+**Remaining work:** $1 - \frac{1}{2} = \frac{1}{2}$ tank
+
+**Time needed:**
+
+$$t = \frac{1/2}{1/12} = \frac{1}{2} \times 12 = 6 \text{ hours}$$
+
+---
+
+## ✅ Answer
+
+$$9\text{:}30 + 6\text{ hours} = \boxed{3\text{:}30 \text{ PM}}$$
+
+---
+
+## Generalized Method
+
+> **For any multi-phase pipe problem:**
+> 1. **Express each pipe's rate** as $\frac{1}{\text{time}}$ (positive for filling, negative for draining).
+> 2. **Break the timeline into phases** where the set of open pipes changes.
+> 3. **Compute cumulative work** for each phase: $W = \text{rate} \times \text{duration}$.
+> 4. **Solve for the unknown time** in the final phase using: $\text{time} = \frac{\text{remaining work}}{\text{current rate}}$.
+> 5. Check that the rate in each phase is **positive** (otherwise the tank can never fill in that phase).
+
+---
+
+## Variation 1
+
+> *A tank is filled by pipe A in 5 hours, pipe B in 8 hours, and drained by pipe C in 10 hours. All three open at 7:00 AM. Pipe A closes at 9:00 AM. When is the tank full?*
+
+**Step 1 — Rates:**
+$$A = \frac{1}{5}, \quad B = \frac{1}{8}, \quad C = -\frac{1}{10}$$
+
+**Phase 1 (7:00–9:00, 2 hours, all open):**
+
+$$r_1 = \frac{1}{5} + \frac{1}{8} - \frac{1}{10} = \frac{8}{40} + \frac{5}{40} - \frac{4}{40} = \frac{9}{40}$$
+
+$$W_1 = \frac{9}{40} \times 2 = \frac{18}{40} = \frac{9}{20}$$
+
+**Phase 2 (after 9:00, A closed, B and C open):**
+
+$$r_2 = \frac{1}{8} - \frac{1}{10} = \frac{5}{40} - \frac{4}{40} = \frac{1}{40}$$
+
+**Remaining work:** $1 - \frac{9}{20} = \frac{11}{20}$
+
+$$t = \frac{11/20}{1/40} = \frac{11}{20} \times 40 = 2

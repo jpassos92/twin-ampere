@@ -1,0 +1,86 @@
+<think>
+We have houses 1-5. Ben in house 1. Fish in house 3. Caio in house 4 or 5. Eva not in house 1 or 5, so Eva in 2,3,4. Eva left of Dora.
+
+Let's denote positions.
+
+Ben = 1. Caio ∈ {4,5}. Eva ∈ {2,3,4}. Ana and Dora take remaining.
+
+Case: Caio = 4. Then remaining houses 2,3,5 for Ana, Dora, Eva. Eva ∈ {2,3} (not 5). Eva left of Dora.
+
+Sub-case Eva=2: Dora ∈ {3,5}, Ana the other.
+Sub-case Eva=3: Dora = 5, Ana = 2.
+
+Case: Caio = 5. Then remaining houses 2,3,4 for Ana, Dora, Eva. Eva ∈{2,3,4}.
+
+Now constraints: Cat is Dora's, not house 5. Rabbit next to cat. Parrot directly right of dog. Fish house 3.
+
+Ana next to fish (house 3), so Ana in 2 or 4.
+
+Let's check.
+
+Case Caio=4, Eva=2: then Ana, Dora in {3,5}. Ana must be 2 or 4 — contradiction. So invalid.
+
+Case Caio=4, Eva=3: Ana=2, Dora=5. But cat not in house 5, Dora has cat → contradiction. Invalid.
+
+Case Caio=5: Ana ∈ {2,4}. Remaining for Dora, Eva: {2,3,4} minus Ana.
+
+Sub-case Ana=2: Dora, Eva in {3,4}. Eva left of Dora → Eva=3, Dora=4. Check: Ben 1, Ana 2, Eva 3, Dora 4, Caio 5. Cat = Dora, house 4. Not house 5 ✓. Rabbit next to cat: house 3 or 5. Parrot directly right of dog: pairs (dog, parrot) at (1,2),(2,3),(3,4),(4,5). House 4 has cat, so parrot not at 4; so (dog,parrot) ∈ {(1,2),(2,3)}. House 3 is Eva, pet unknown; house 5 Caio. Rabbit at 3 or 5. If parrot at 2 and dog at 1: then remaining pets for 3,4(cat),5: fish? no wait fish is house 3. Let's re-check: fish in house 3. So Eva has fish. Then house 3 has fish, so rabbit not at 3 → rabbit at 5 (Caio). Then houses 1,2 have dog and parrot: dog at 1, parrot at 2. Check parrot directly right of dog ✓. So: 1 Ben dog, 2 Ana parrot, 3 Eva fish, 4 Dora cat, 5 Caio rabbit. All constraints: Eva not at ends ✓ (house 3). Eva left of Dora ✓. Ana next to fish ✓.
+
+Sub-case Ana=4: Dora, Eva in {2,3}. Eva left of Dora → Eva=2, Dora=3. Cat at 3. Rabbit next to cat: house 2 or 4. Parrot right of dog: (1,2),(2,3),(3,4) — but house 3 is cat, so parrot not 3; (4,5) — house 4 is Ana... let's check: if dog at 4, parrot at 5. Then houses 1,2: remaining pets are fish? No, fish is house 3. Wait fish in house 3, but Dora has cat at house 3 — contradiction! Fish lives in house 3, cat is at house 3. Contradiction. So invalid.
+
+Great, unique solution:
+House 1: Ben – dog
+House 2: Ana – parrot
+House 3: Eva – fish
+House 4: Dora – cat
+House 5: Caio – rabbit
+
+Let me double-check clue 10: cat not in house 5 ✓ (house 4). Clue 6: Dora owns cat ✓. Clue 9: rabbit (5) next to cat (4) ✓. Clue 3: parrot (2) directly right of dog (1) ✓. Clue 5: Ana house 2 next to fish house 3 ✓. Clue 8: Eva (3) left of Dora (4) ✓. Clue 7: Eva house 3, not end ✓. Clue 4: Caio house 5 ✓.
+
+Now write deduction explanation.
+
+Deduction path:
+- Ben = 1 (given).
+- Ana next to fish (house 3) → Ana in 2 or 4.
+- Eva not at ends → Eva ∈ {2,3,4}; Caio ∈ {4,5}.
+- Dora's cat not in 5, so Dora ≠ 5. Also Dora ≠ 3 since fish occupies house 3 (fish owner isn't the cat owner). So Dora ∈ {2,4} — but Ana is in 2 or 4, and Eva left of Dora.
+
+Let's do a cleaner argument:
+
+1. House 3 has fish, so Dora (cat) not in 3; clue 10 says cat not in 5; Ben in 1. So Dora ∈ {2,4}.
+2. Eva left of Dora → Dora ≠ 2 (since Eva must be left of Dora and Eva isn't in house 1... actually Eva can't be in 1, so if Dora=2 then Eva would need to be in house 1 — impossible). So Dora = 4.
+3. Then Ana ∈ {2} (since 4 taken) — Ana in 2 or 4, 4 is Dora → Ana = 2.
+4. Remaining: houses 3, 5 for Eva and Caio. Caio ∈ {4,5} → Caio = 5, Eva = 3.
+5. Pets: house 3 fish (Eva). House 4 cat (Dora). Rabbit next to cat → rabbit at 3 or 5; 3 is fish → Caio has rabbit (house 5).
+6. Parrot directly right of dog: remaining pets dog and parrot for houses 1 and 2 → Ben dog, Ana parrot.
+
+Great.
+</think>
+## Solution
+
+| House | Person | Pet |
+|---|---|---|
+| 1 | Ben | dog |
+| 2 | Ana | parrot |
+| 3 | Eva | fish |
+| 4 | Dora | cat |
+| 5 | Caio | rabbit |
+
+## Deduction
+
+**1. Where does Dora live?**
+Ben is in house 1 (clue 1). House 3 holds the fish (clue 2), so Dora (the cat owner) can't be there. Clue 10 rules out house 5. So Dora is in house 2 or 4.
+Clue 8 says Eva lives left of Dora, and clue 7 says Eva is not in house 1 — so Dora cannot be in house 2. **Dora is in house 4** (and owns the cat).
+
+**2. Where does Ana live?**
+Clue 5: Ana is next to the fish (house 3), so Ana is in house 2 or 4. House 4 is Dora's, so **Ana is in house 2**.
+
+**3. Where are Eva and Caio?**
+Houses 3 and 5 remain. Clue 4 puts Caio in house 4 or 5; house 4 is taken, so **Caio is in house 5** and **Eva is in house 3** (consistent with clue 7, and Eva is left of Dora, clue 8).
+
+**4. The pets.**
+House 3 = fish (Eva), house 4 = cat (Dora).
+Clue 9: the rabbit is next to the cat, i.e. house 3 or 5 — house 3 already has the fish, so **Caio (house 5) has the rabbit**.
+That leaves the dog and the parrot for houses 1 and 2. Clue 3 requires the parrot immediately right of the dog, so **Ben (house 1) has the dog** and **Ana (house 2) has the parrot**.
+
+All ten clues check out, and the reasoning above forced every step, so this is the only solution.

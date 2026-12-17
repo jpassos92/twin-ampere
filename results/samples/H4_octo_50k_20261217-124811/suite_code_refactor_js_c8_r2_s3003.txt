@@ -1,0 +1,11 @@
+```javascript
+async function loadDashboard(userId) {
+  const user = await getUser(userId);
+  const orders = await getOrders(user.id);
+  const invoices = await getInvoices(orders.map(o => o.id));
+  const shipping = await getShipping(orders);
+  return { user, orders, invoices, shipping };
+}
+```
+
+**What changed:** The deeply nested callback pyramid was replaced with sequential `await` calls, turning the callback-accepting `done` parameter into a normal return value (with any rejection naturally propagating as a thrown error that the caller can catch). Each intermediate error check was eliminated because promise rejections automatically short-circuit the remaining `await` lines, preserving the original "fail-fast and propagate the first error" behaviour.

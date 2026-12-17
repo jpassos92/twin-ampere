@@ -1,0 +1,11 @@
+```javascript
+async function loadDashboard(userId) {
+  const user = await getUser(userId);
+  const orders = await getOrders(user.id);
+  const invoices = await getInvoices(orders.map(o => o.id));
+  const shipping = await getShipping(orders);
+  return { user, orders, invoices, shipping };
+}
+```
+
+**What changed:** The nested callback pyramid was replaced with sequential `await` calls inside an `async` function, eliminating the "callback hell" while preserving the original execution order and data dependencies. Error handling is simplified because any rejected promise from a `get*` call will automatically throw, so the caller can catch it with a standard `try/catch` around `loadDashboard` instead of manually forwarding each error to the `done` callback.

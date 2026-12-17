@@ -1,0 +1,88 @@
+# Tank Filling Problem — Step-by-Step Solution
+
+## Part 1: The Original Problem
+
+### Setting Up the Rates
+
+| Pipe | Role | Time | Rate (tank/hour) |
+|------|------|------|-------------------|
+| A | Fills | 6 hr | +1/6 |
+| B | Fills | 4 hr | +1/4 |
+| C | Drains | 12 hr | −1/12 |
+
+### Phase 1: All Three Open (8:00 → 9:30 = 1.5 hours)
+
+**Net rate** = 1/6 + 1/4 − 1/12
+
+Finding a common denominator (12):
+
+$$\frac{2}{12} + \frac{3}{12} - \frac{1}{12} = \frac{4}{12} = \frac{1}{3} \text{ tank/hour}$$
+
+**Tank filled in this phase:**
+
+$$\frac{1}{3} \times 1.5 = \frac{1}{3} \times \frac{3}{2} = \frac{1}{2} \text{ tank}$$
+
+### Phase 2: Pipes A and C Only (after 9:30)
+
+**Net rate** = 1/6 − 1/12 = 2/12 − 1/12 = **1/12 tank/hour**
+
+**Remaining tank to fill:** 1 − 1/2 = **1/2 tank**
+
+**Time needed:**
+
+$$\frac{1/2}{1/12} = \frac{1}{2} \times 12 = 6 \text{ hours}$$
+
+### Finding the Final Time
+
+$$9{:}30 + 6 \text{ hours} = \boxed{3{:}30 \text{ PM}}$$
+
+**Verification:**
+- Phase 1: (1/3)(1.5) = 1/2 tank ✓
+- Phase 2: (1/12)(6) = 1/2 tank ✓
+- Total: 1/2 + 1/2 = 1 full tank ✓
+
+---
+
+## Part 2: The Generalized Method
+
+Given:
+- Filling pipes with times $t_1, t_2, \ldots$ → rates $+1/t_1, +1/t_2, \ldots$
+- Draining pipes with times $d_1, d_2, \ldots$ → rates $-1/d_1, -1/d_2, \ldots$
+- Some pipes close at specific times, creating **phases**
+
+**Algorithm:**
+1. **Break the timeline into phases** at every moment a pipe opens or closes.
+2. **Compute the net rate** for each phase.
+3. **Compute cumulative filling** phase by phase.
+4. **After each phase**, check if the tank is full (≥ 1). If not, compute the fractional time in the next phase needed to reach 1.
+5. **Report the exact time.**
+
+---
+
+## Part 3: Variation 1
+
+> A tank is filled by pipe A in **3 hours** and pipe B in **6 hours**, and drained by pipe C in **8 hours**. All three open at **6:00 AM**. Pipe C closes at **8:00 AM**. When is the tank full?
+
+### Solution
+
+**Phase 1: All three open (6:00 → 8:00 = 2 hours)**
+
+Net rate = 1/3 + 1/6 − 1/8
+
+Common denominator = 24:
+
+$$\frac{8}{24} + \frac{4}{24} - \frac{3}{24} = \frac{9}{24} = \frac{3}{8} \text{ tank/hour}$$
+
+Filled: (3/8) × 2 = **3/4 tank**
+
+**Phase 2: Only A and B (after 8:00)**
+
+Net rate = 1/3 + 1/6 = 2/6 + 1/6 = 3/6 = **1/2 tank/hour**
+
+Remaining: 1 − 3/4 = **1/4 tank**
+
+Time needed: (1/4) ÷ (1/2) = **0.5 hours = 30 minutes**
+
+$$8{:}00 + 30 \text{ min} = \boxed{8{:}30 \text{ AM}}$$
+
+**Verification:** (3/8)(2

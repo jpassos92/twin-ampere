@@ -1,0 +1,77 @@
+# Tank Filling Problem: Complete Solution
+
+## Setting Up the Problem
+
+**Rates per hour** (fraction of the tank):
+
+| Pipe | Role | Time | Rate |
+|------|------|------|------|
+| A | Fills | 6 hrs | $+\dfrac{1}{6}$ |
+| B | Fills | 4 hrs | $+\dfrac{1}{4}$ |
+| C | Drains | 12 hrs | $-\dfrac{1}{12}$ |
+
+---
+
+## Phase 1: 8:00 AM → 9:30 AM (all three open, 1.5 hours)
+
+$$\text{Combined rate} = \frac{1}{6} + \frac{1}{4} - \frac{1}{12}$$
+
+Finding the LCD of 12:
+
+$$= \frac{2}{12} + \frac{3}{12} - \frac{1}{12} = \frac{4}{12} = \frac{1}{3} \text{ tank/hr}$$
+
+$$\text{Tank filled in Phase 1} = \frac{1}{3} \times \frac{3}{2} = \frac{1}{2} \text{ of the tank}$$
+
+---
+
+## Phase 2: 9:30 AM onward (only A and C)
+
+$$\text{Combined rate} = \frac{1}{6} - \frac{1}{12} = \frac{2}{12} - \frac{1}{12} = \frac{1}{12} \text{ tank/hr}$$
+
+$$\text{Remaining to fill} = 1 - \frac{1}{2} = \frac{1}{2} \text{ of the tank}$$
+
+$$\text{Time needed} = \frac{\tfrac{1}{2}}{\tfrac{1}{12}} = \frac{1}{2} \times 12 = 6 \text{ hours}$$
+
+---
+
+## ✅ Answer
+
+$$9\text{:}30 \text{ AM} + 6 \text{ hours} = \boxed{3\text{:}30 \text{ PM}}$$
+
+---
+
+## Generalized Method
+
+The strategy generalizes in **four steps**:
+
+> **Step 1 — Phase decomposition:** Partition the timeline into intervals where the set of open pipes is constant.
+>
+> **Step 2 — Rate calculation:** For each phase, compute the net rate as the algebraic sum of individual pipe rates (positive for filling, negative for draining).
+>
+> **Step 3 — Volume accumulation:** For each phase $i$ lasting $t_i$ hours, the contribution is $r_i \times t_i$. Accumulate across phases, checking at each boundary whether the tank is already full.
+>
+> **Step 4 — Final solve:** Once the tank isn't full after all scheduled changes, solve
+> $$t_{\text{final}} = \frac{1 - (\text{accumulated volume})}{\text{current net rate}}$$
+> and add $t_{\text{final}}$ to the clock time at the last phase change.
+
+---
+
+## Variation 1
+
+> **A** fills the tank in 6 hours, **B** fills it in 4 hours, **C** drains it in 12 hours. All three open at **8:00 AM**. Pipe **B closes at 9:00 AM** (1 hour). When is the tank full?
+
+### Solution
+
+**Phase 1: 8:00 → 9:00 (all three open, 1 hour)**
+
+$$r_1 = \frac{1}{6} + \frac{1}{4} - \frac{1}{12} = \frac{2+3-1}{12} = \frac{4}{12} = \frac{1}{3} \text{ tank/hr}$$
+
+$$\text{Filled} = \frac{1}{3} \times 1 = \frac{1}{3}$$
+
+**Phase 2: 9:00 onward (A and C only)**
+
+$$r_2 = \frac{1}{6} - \frac{1}{12} = \frac{1}{12} \text{ tank/hr}$$
+
+$$\text{Remaining} = 1 - \frac{1}{3} = \frac{2}{3}$$
+
+$$t_2 = \frac{2/3}{1/12} = \frac{2}{3} \times 12 = 8 \text{ hours

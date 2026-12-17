@@ -1,0 +1,138 @@
+```python
+"""
+thread_lru_cache.py — A thread-safe, per-entry-TTL-aware LRU cache.
+
+Features:
+    • O(1) amortised get / put / eviction via OrderedDict.
+    • Per-entry time-to-live (TTL) with lazy expiration.
+    • Fully thread-safe (reentrant locking).
+    • Type hints and comprehensive docstrings.
+    • Optional ``maxsize``, ``default_ttl``, and ``overflow`` support.
+
+Usage:
+    >>> cache = ThreadSafeLRUCache(maxsize=128, default_ttl=60.0)
+    >>> cache.put("key", "value")
+    >>> cache.get("key")
+    'value'
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from typing import (
+    Any,
+    Callable,
+    Generic,
+    Hashable,
+    Optional,
+    TypeVar,
+)
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+# Sentinel for "no TTL specified" so callers can distinguish
+# "use the cache default" from an explicit ``ttl=0``.
+_UNSET: Any = object()
+
+
+class ThreadSafeLRUCache(Generic[K, V]):
+    """Thread-safe Least-Recently-Used cache with per-entry TTL.
+
+    Parameters
+    ----------
+    maxsize : int
+        Maximum number of entries.  ``None`` means unbounded.
+    default_ttl : float | None
+        Default time-to-live in **seconds** for entries that do not
+        specify their own.  ``None`` means entries never expire by
+        default.
+    get_fn : callable, optional
+        An optional factory ``Callable[[K], V]`` invoked on cache miss
+        inside :meth:`get_or_create`.  The returned value is stored and
+        returned.
+
+    Notes
+    -----
+    All public methods acquire a :class:`threading.Lock` so the cache is
+    safe to share across threads.  Expired entries are removed lazily on
+    access; a background sweeper is **not** used.
+
+    Raises
+    ------
+    ValueError
+        If *maxsize* is provided and is not a positive integer.
+    """
+
+    # ------------------------------------------------------------------ #
+    # Construction
+    # ------------------------------------------------------------------ #
+
+    def __init__(
+        self,
+        maxsize: Optional[int] = None,
+        default_ttl: Optional[float] = None,
+        get_fn: Optional[Callable[[K], V]] = None,
+    ) -> None:
+        if maxsize is not None and (not isinstance(maxsize, int) or maxsize <= 0):
+            raise ValueError(f"maxsize must be a positive integer or None, got {maxsize!r}")
+        if default_ttl is not None and (not isinstance(default_ttl, (int, float)) or default_ttl < 0):
+            raise ValueError(f"default_ttl must be a non-negative number or None, got {default_ttl!r}")
+
+        self._maxsize: Optional[int] = maxsize
+        self._default_ttl: Optional[float] = default_ttl
+        self._get_fn: Optional[Callable[[K], V]] = get_fn
+        self._lock: threading.Lock = threading.Lock()
+        self._cache: OrderedDict[K, _CacheEntry[V]] = OrderedDict()
+        self._hits: int = 0
+        self._misses: int = 0
+        self._evictions: int = 0
+
+    # ------------------------------------------------------------------ #
+    # Public API
+    # ------------------------------------------------------------------ #
+
+    def get(
+        self,
+        key: K,
+        default: Optional[V] = None,
+    ) -> Optional[V]:
+        """Return the value for *key*, or *default* if missing / expired.
+
+        Accessing a live entry marks it as most-recently-used.
+
+        Parameters
+        ----------
+        key :
+            Cache key.
+        default :
+            Value returned when the key is absent or expired.
+
+        Returns
+        -------
+        The cached value, or *default*.
+        """
+        with self._lock:
+            entry = self._cache.get(key)
+            if entry is None:
+                self._misses += 1
+                return default
+
+            if entry.is_expired():
+                del self._cache[key]
+                self._evictions += 1
+                self._misses += 1
+                return default
+
+            # Mark as recently used.
+            self._cache.move_to_end(key)
+            self._hits += 1
+            return entry.value
+
+    def put(
+        self,
+        key: K,
+        value: V,
+       

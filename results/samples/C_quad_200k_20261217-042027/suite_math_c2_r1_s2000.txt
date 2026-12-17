@@ -1,0 +1,95 @@
+# Solving the Pipe-and-Tank Problem
+
+## The Original Problem
+
+**Setup:** Pipe A fills in 6 hours, Pipe B fills in 4 hours, Pipe C drains in 12 hours. All three open at 8:00 AM. Pipe B closes at 9:30 AM. When is the tank full?
+
+---
+
+### Step 1: Assign Rates
+
+Let the tank's capacity be 1 unit. Rates are per hour:
+
+| Pipe | Rate |
+|------|------|
+| A (fills) | +1/6 |
+| B (fills) | +1/4 |
+| C (drains) | −1/12 |
+
+---
+
+### Step 2: Phase 1 — All three open (8:00 to 9:30 = 1.5 hours)
+
+Combined rate:
+
+$$r_1 = \frac{1}{6} + \frac{1}{4} - \frac{1}{12}$$
+
+Common denominator = 12:
+
+$$r_1 = \frac{2}{12} + \frac{3}{12} - \frac{1}{12} = \frac{4}{12} = \frac{1}{3} \text{ tank per hour}$$
+
+Water filled in 1.5 hours:
+
+$$\text{Filled}_1 = \frac{1}{3} \times \frac{3}{2} = \frac{1}{2} \text{ tank}$$
+
+---
+
+### Step 3: Phase 2 — Pipe B closes; only A and C remain (from 9:30 onward)
+
+Combined rate:
+
+$$r_2 = \frac{1}{6} - \frac{1}{12} = \frac{2}{12} - \frac{1}{12} = \frac{1}{12} \text{ tank per hour}$$
+
+Remaining amount to fill:
+
+$$1 - \frac{1}{2} = \frac{1}{2} \text{ tank}$$
+
+Time needed:
+
+$$t_2 = \frac{1/2}{1/12} = \frac{1}{2} \times 12 = 6 \text{ hours}$$
+
+---
+
+### Step 4: Final Answer
+
+Tank becomes full at **9:30 + 6 hours = 3:30 PM**.
+
+---
+
+## Generalized Method
+
+For any multi-phase pipe problem:
+
+1. **Assign rates** to each pipe (positive for fill, negative for drain).
+2. **Identify phases** where the set of open pipes changes.
+3. **For each phase**, compute the net rate and amount filled during that phase (rate × time).
+4. **Track cumulative fill** across phases until it reaches 1 (full tank).
+5. **Solve for the unknown time** in the final incomplete phase.
+
+---
+
+## Variation 1
+
+> A tank has pipe A (fills in 5 hours), pipe B (fills in 8 hours), and pipe C (drains in 10 hours). All three open at 6:00 AM. Pipe C closes at 9:00 AM, and pipe A closes at 10:00 AM. When is the tank full?
+
+**Rates:** A = +1/5, B = +1/8, C = −1/10
+
+**Phase 1 (6:00–9:00, 3 hours, all open):**
+
+$$r_1 = \frac{1}{5} + \frac{1}{8} - \frac{1}{10} = \frac{8}{40} + \frac{5}{40} - \frac{4}{40} = \frac{9}{40}$$
+
+$$\text{Filled}_1 = \frac{9}{40} \times 3 = \frac{27}{40}$$
+
+**Phase 2 (9:00–10:00, 1 hour, A and B open):**
+
+$$r_2 = \frac{1}{5} + \frac{1}{8} = \frac{8}{40} + \frac{5}{40} = \frac{13}{40}$$
+
+$$\text{Filled}_2 = \frac{27}{40} + \frac{13}{40} = \frac{40}{40} = 1$$
+
+**The tank is exactly full at 10:00 AM.** ✓
+
+---
+
+## Variation 2
+
+> A tank has pipe A (fills in 3 hours), pipe B

@@ -1,0 +1,80 @@
+# Solving the Tank Problem Step by Step
+
+## Setting Up the Rates
+
+Let the tank capacity be 1 unit. I'll express each pipe's rate as "tanks per hour."
+
+| Pipe | Role | Time | Rate |
+|------|------|------|------|
+| A | Fills | 6 hours | +1/6 |
+| B | Fills | 4 hours | +1/4 |
+| C | Drains | 12 hours | −1/12 |
+
+## Solving the Original Problem
+
+**Phase 1: All three pipes open (8:00 to 9:30) — duration = 1.5 hours**
+
+Combined rate:
+$$r_1 = \frac{1}{6} + \frac{1}{4} - \frac{1}{12}$$
+
+Finding common denominator (12):
+$$r_1 = \frac{2}{12} + \frac{3}{12} - \frac{1}{12} = \frac{4}{12} = \frac{1}{3} \text{ tanks per hour}$$
+
+Amount filled in Phase 1:
+$$\text{Fill}_1 = \frac{1}{3} \times 1.5 = \frac{1}{2}$$
+
+**Phase 2: Pipes A and C only (after 9:30) — pipe B is closed**
+
+Combined rate:
+$$r_2 = \frac{1}{6} - \frac{1}{12} = \frac{2}{12} - \frac{1}{12} = \frac{1}{12} \text{ tanks per hour}$$
+
+Remaining amount to fill:
+$$1 - \frac{1}{2} = \frac{1}{2}$$
+
+Time needed in Phase 2:
+$$t_2 = \frac{1/2}{1/12} = \frac{1}{2} \times 12 = 6 \text{ hours}$$
+
+**Total time from 8:00:**
+$$1.5 + 6 = 7.5 \text{ hours}$$
+
+### ✅ The tank is full at **3:30 PM** (15:30)
+
+---
+
+## Generalized Method
+
+**For any problem with multiple pipes operating in phases:**
+
+1. **Define rates** as ±1/time for each pipe (+ for filling, − for draining).
+2. **Break the timeline into phases** where the set of active pipes changes.
+3. **For each phase**, compute:
+   - Net rate = sum of active pipe rates
+   - Amount filled = net rate × duration of that phase
+4. **Track cumulative fill** until it reaches 1 (tank full).
+5. **If a phase fills the tank partway**, use:
+$$t_{\text{partial}} = \frac{\text{remaining fill}}{\text{net rate of that phase}}$$
+
+---
+
+## Variation 1: Different Timing
+
+**Problem:** A tank is filled by pipe A in 5 hours and pipe B in 10 hours, and drained by pipe C in 20 hours. All three open at 8:00 AM. Pipe A closes at 11:00 AM. When is the tank full?
+
+**Step 1: Rates**
+- A: +1/5
+- B: +1/10
+- C: −1/20
+
+**Step 2: Phase 1 — All three open (8:00 to 11:00), duration = 3 hours**
+
+$$r_1 = \frac{1}{5} + \frac{1}{10} - \frac{1}{20} = \frac{4}{20} + \frac{2}{20} - \frac{1}{20} = \frac{5}{20} = \frac{1}{4}$$
+
+$$\text{Fill}_1 = \frac{1}{4} \times 3 = \frac{3}{4}$$
+
+**Step 3: Phase 2 — B and C only (after 11:00)**
+
+$$r_2 = \frac{1}{10} - \frac{1}{20} = \frac{2}{20} - \frac{1}{20} = \frac{1}{20}$$
+
+Remaining fill needed: $1 - \frac{3}{4} = \frac{1}{4}$
+
+$$t_2 = \frac{1/4}{1/20} = \frac{1}{4} \times 20

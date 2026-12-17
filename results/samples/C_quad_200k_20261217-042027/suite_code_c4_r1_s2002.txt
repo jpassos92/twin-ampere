@@ -1,0 +1,136 @@
+```python
+"""
+ttl_lru_cache.py — Thread-safe LRU cache with per-entry TTL.
+
+Provides TTLLRUCache, a dictionary-like container that evicts the
+least-recently-used entry when the configured capacity is exceeded
+and silently drops entries whose time-to-live has elapsed.
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from types import TracebackType
+from typing import (
+    Any,
+    Callable,
+    Generic,
+    Iterator,
+    Mapping,
+    Optional,
+    Tuple,
+    TypeVar,
+)
+
+K = TypeVar("K")
+V = TypeVar("V")
+
+
+class TTLLRUCache(Generic[K, V]):
+    """Thread-safe LRU cache with per-entry TTL expiration.
+
+    Parameters
+    ----------
+    capacity : int
+        Maximum number of entries.  Must be >= 1.
+    default_ttl : float
+        Default time-to-live (in seconds) applied when a caller does
+        not supply an explicit ``ttl``.  Must be > 0.
+    time_func : callable, optional
+        A zero-argument factory returning the current time (default
+        ``time.monotonic``).  Useful for testing.
+
+    Raises
+    ------
+    ValueError
+        If *capacity* < 1 or *default_ttl* <= 0.
+
+    Notes
+    -----
+    All public methods acquire an internal lock, making the cache safe
+    to use from multiple threads.  The lock is re-entrant from the
+    caller's perspective (no user code runs under the lock), but
+    ``get_or_set`` holds the lock for the entire read-or-compute cycle
+    to guarantee that the factory is called at most once per miss.
+    """
+
+    # ------------------------------------------------------------------
+    # Construction
+    # ------------------------------------------------------------------
+
+    def __init__(
+        self,
+        capacity: int,
+        default_ttl: float,
+        time_func: Callable[[], float] = time.monotonic,
+    ) -> None:
+        if capacity < 1:
+            raise ValueError(f"capacity must be >= 1, got {capacity}")
+        if default_ttl <= 0:
+            raise ValueError(f"default_ttl must be > 0, got {default_ttl}")
+
+        self._capacity = capacity
+        self._default_ttl = default_ttl
+        self._time = time_func
+        self._lock = threading.Lock()
+        # Maps key -> (value, expire_time).  Most-recently-used last.
+        self._data: OrderedDict[K, Tuple[V, float]] = OrderedDict()
+        self._hits: int = 0
+        self._misses: int = 0
+        self._evictions: int = 0
+
+    # ------------------------------------------------------------------
+    # Core API
+    # ------------------------------------------------------------------
+
+    def set(self, key: K, value: V, ttl: Optional[float] = None) -> None:
+        """Insert or update *key* with *value*.
+
+        Parameters
+        ----------
+        key : K
+            Cache key.
+        value : V
+            Cache value.
+        ttl : float, optional
+            Time-to-live in seconds for this entry.  Defaults to
+            ``default_ttl``.  Must be > 0.
+
+        Raises
+        ------
+        ValueError
+            If *ttl* is provided and <= 0.
+        """
+        if ttl is not None and ttl <= 0:
+            raise ValueError(f"ttl must be > 0, got {ttl}")
+        effective_ttl = ttl if ttl is not None else self._default_ttl
+        now = self._time()
+        expire = now + effective_ttl
+
+        with self._lock:
+            if key in self._data:
+                # Update existing — move to end (most-recently-used).
+                self._data.move_to_end(key)
+                self._data[key] = (value, expire)
+            else:
+                if len(self._data) >= self._capacity:
+                    self._evict_one()
+                self._data[key] = (value, expire)
+
+    def get(self, key: K, default: Optional[V] = None) -> Optional[V]:
+        """Return the value for *key*, or *default* if missing/expired.
+
+        A cache hit counts toward the most-recently-used ordering.
+        """
+        with self._lock:
+            entry = self._data.get(key)
+            if entry is None:
+                self._misses += 1
+                return default
+
+            value, expire = entry
+            if self._time() >= expire:
+                # Expired — remove and count as miss.
+                del self._data[key

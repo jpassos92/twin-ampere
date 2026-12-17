@@ -1,0 +1,19 @@
+Lisbon: 754401
+Osaka: 339410
+Nairobi: 492931
+Quito: 894330
+Tromso: 200029
+
+---
+
+**How Long Documents Are Processed by Language Models**
+
+The processing of long documents by language models has become one of the most significant challenges in natural language processing. As models grow in capability, users increasingly expect them to handle entire books, legal contracts, codebases, and lengthy reports within a single context window. Yet the mechanics of how these models consume and retain information over extended inputs reveal fundamental architectural constraints.
+
+At the core of the issue lies the transformer's attention mechanism, which scales quadratically with input length. Every token in a sequence must attend to every prior token, meaning that doubling the document length roughly quadruples the computational cost. This quadratic relationship creates a steep ceiling on practical context windows. While models once handled only a few thousand tokens, recent architectures have pushed toward windows of hundreds of thousands, but the underlying computational burden remains substantial. Memory consumption grows proportionally, as each additional token requires storage for key-value pairs during inference.
+
+Techniques such as sliding window attention, sparse attention patterns, and ring attention distribute the burden across processing steps or hardware devices. Mixture-of-experts architectures reduce per-token computation by activating only a subset of parameters. Retrieval-augmented generation sidesteps the problem entirely by chunking documents and querying only relevant passages rather than processing the full text at once.
+
+Quantization and compression further enable longer effective context by reducing the memory footprint per token. Techniques like grouped-query attention shrink the key-value cache, while positional encoding schemes such as RoPE extensions allow models to generalize beyond their training length.
+
+Despite these advances, long-document processing remains imperfect. Models may lose coherence in the middle of very long contexts, a phenomenon sometimes called the "lost in the middle" problem. Attention dilution reduces precision when relevance spans thousands of tokens. Summarization, hierarchical processing, and chunked reasoning offer partial solutions, but no single approach fully resolves the tension between context length and comprehension quality. The field continues to push boundaries, driven by demand for models that can reason over entire libraries rather than isolated snippets.

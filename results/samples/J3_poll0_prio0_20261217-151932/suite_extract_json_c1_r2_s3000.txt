@@ -1,0 +1,52 @@
+```json
+[
+  {
+    "flag": "-kvo",
+    "aliases": ["--kv-offload", "-nkvo", "--no-kv-offload"],
+    "default": "enabled",
+    "summary": "whether to enable KV cache offloading"
+  },
+  {
+    "flag": "--kv-stream-arena-mib",
+    "aliases": ["--kv-stream-stage-mib"],
+    "default": "0",
+    "summary": "shared CUDA arena for block-streaming KV and phase compute buffers in MiB; 0 disables it"
+  },
+  {
+    "flag": "-ctk",
+    "aliases": ["--cache-type-k"],
+    "default": "f16",
+    "summary": "KV cache data type for K (f32, f16, bf16, f8_e4m3, q8_0, q4_0, q4_1, iq4_nl, q5_0, q5_1, turbo2, turbo3, turbo4, turbo5, turbo6, sjkvarn4)"
+  },
+  {
+    "flag": "-ctv",
+    "aliases": ["--cache-type-v"],
+    "default": "f16",
+    "summary": "KV cache data type for V (f32, f16, bf16, f8_e4m3, q8_0, q4_0, q4_1, iq4_nl, q5_0, q5_1, turbo2, turbo3, turbo4, turbo5, turbo6, sjkvarn4)"
+  },
+  {
+    "flag": "-cts",
+    "aliases": ["--cache-type-s"],
+    "default": "f32",
+    "summary": "recurrent state cache data type for gated delta-net layers (f32, bf16, f16, q8_0)"
+  },
+  {
+    "flag": "--kv-gpu-tokens",
+    "aliases": [],
+    "default": "32768",
+    "summary": "QSA layers with SJ-KVaRN: number of KV cells kept in GPU memory; older cells are sealed into pinned RAM and fetched on demand; 0 = keep every cell on the GPU"
+  },
+  {
+    "flag": "--kv-tier",
+    "aliases": [],
+    "default": "auto",
+    "summary": "Dynamic Tiered KV cache for SJ-KVaRN: 'auto' keeps standard all-VRAM KV when the requested context fits in GPU memory and enables tiered VRAM+host-RAM spillover only when it exceeds available VRAM; 'on' forces tiered VMM KV; 'off' disables dynamic tiered KV"
+  },
+  {
+    "flag": "--spec-moe-keep",
+    "aliases": [],
+    "default": "-1",
+    "summary": "MTP draft only: experts the router picks at rank >= N run only when already resident in VRAM; others are left out of the draft; verify pass is unchanged so output is unchanged, only draft acceptance can move"
+  }
+]
+```

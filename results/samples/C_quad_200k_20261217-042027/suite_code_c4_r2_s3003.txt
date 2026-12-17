@@ -1,0 +1,134 @@
+```python
+"""
+ttl_lru_cache.py — Thread-safe LRU cache with per-entry TTL expiration.
+
+Provides `TTLCache`, an LRU-evicting dictionary with configurable maximum
+size and per-entry time-to-live (TTL). All public methods are safe to call
+from multiple threads concurrently.
+
+Example:
+    >>> cache = TTLCache(maxsize=128, ttl=60.0)
+    >>> cache["key"] = "value"
+    >>> cache.get("key")
+    'value'
+    >>> cache.get("missing") is None
+    True
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from typing import (
+    Any,
+    Callable,
+    Generic,
+    Hashable,
+    Iterator,
+    Mapping,
+    Optional,
+    Tuple,
+    TypeVar,
+)
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+class TTLCache(Generic[K, V]):
+    """Thread-safe LRU cache with per-entry TTL (time-to-live) expiration.
+
+    Entries are evicted when the cache exceeds *maxsize* (LRU order) or
+    when an individual entry's TTL has elapsed.  The *ttl* argument sets
+    the default lifetime for entries that are inserted without an explicit
+    TTL override.
+
+    Args:
+        maxsize: Maximum number of entries the cache will hold.  Must be > 0.
+        ttl: Default time-to-live in seconds for new entries.  Must be > 0.
+        timer: A zero-argument callable returning the current time (seconds).
+               Defaults to :func:`time.monotonic`.  Useful for testing.
+
+    Raises:
+        ValueError: If *maxsize* or *ttl* is not positive.
+
+    Notes:
+        - Uses a monotonically increasing clock internally (via *timer*)
+          so that wall-clock adjustments do not affect expiration.
+        - All public methods acquire a :class:`threading.Lock`, making
+          them safe for concurrent use.
+    """
+
+    def __init__(
+        self,
+        maxsize: int,
+        ttl: float,
+        timer: Callable[[], float] = time.monotonic,
+    ) -> None:
+        if maxsize <= 0:
+            raise ValueError(f"maxsize must be positive, got {maxsize}")
+        if ttl <= 0:
+            raise ValueError(f"ttl must be positive, got {ttl}")
+        if not callable(timer):
+            raise TypeError("timer must be a callable")
+
+        self._maxsize = maxsize
+        self._ttl = ttl
+        self._timer = timer
+        # OrderedDict maps key -> (value, expire_at_monotonic)
+        self._data: OrderedDict[K, Tuple[V, float]] = OrderedDict()
+        self._lock = threading.Lock()
+        self._hits: int = 0
+        self._misses: int = 0
+        self._evictions: int = 0
+
+    # ------------------------------------------------------------------ #
+    # Public API
+    # ------------------------------------------------------------------ #
+
+    def get(
+        self,
+        key: K,
+        default: Optional[V] = None,
+        ttl: Optional[float] = None,
+    ) -> Optional[V]:
+        """Return the value for *key*, or *default* if missing/expired.
+
+        Args:
+            key: Cache key.
+            default: Value returned when the key is absent or expired.
+            ttl: Optional per-call TTL override (not stored; only used
+                 to decide whether the existing entry is considered fresh
+                 at lookup time).  When *None*, the entry's originally
+                 assigned TTL is used.
+
+        Returns:
+            The cached value, or *default*.
+        """
+        now = self._timer()
+        with self._lock:
+            if key not in self._data:
+                self._misses += 1
+                return default
+            value, expire_at = self._data[key]
+            if now >= expire_at:
+                # Expired — remove and count as miss.
+                del self._data[key]
+                self._evictions += 1
+                self._misses += 1
+                return default
+            # Move to end to mark as recently used.
+            self._data.move_to_end(key)
+            self._hits += 1
+            return value
+
+    def put(
+        self,
+        key: K,
+        value: V,
+        ttl: Optional[float] = None,
+    ) -> None:
+        """Insert or update *key* with *value*.
+
+        If the cache is at capacity after

@@ -1,0 +1,141 @@
+```python
+"""
+ttl_lru_cache.py — A thread-safe LRU cache with per-entry TTL expiration.
+
+Provides LRUCache, a dict-like container that evicts the least-recently-used
+entry when full and expires entries whose time-to-live has elapsed.
+
+Usage:
+    cache = LRUCache(maxsize=128, default_ttl=60.0)
+    cache.set("key", "value", ttl=30)
+    value = cache.get("key")
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from types import TracebackType
+from typing import (
+    Any,
+    Dict,
+    Generic,
+    Hashable,
+    Iterator,
+    Optional,
+    Tuple,
+    Type,
+    TypeVar,
+)
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+# Sentinel for distinguishing "expired" from "missing"
+_EXPIRED = object()
+
+
+class _Entry(Generic[V]):
+    """Internal cache entry storing value and expiration timestamp."""
+
+    __slots__ = ("value", "expires_at")
+
+    def __init__(self, value: V, expires_at: float) -> None:
+        self.value = value
+        self.expires_at = expires_at
+
+    @property
+    def is_expired(self) -> bool:
+        """Return True if the entry's TTL has elapsed."""
+        return time.monotonic() >= self.expires_at
+
+
+class LRUCache(Generic[K, V]):
+    """
+    Thread-safe LRU cache with per-entry TTL.
+
+    Parameters
+    ----------
+    maxsize : int
+        Maximum number of entries. Must be positive.
+    default_ttl : float
+        Default time-to-live in seconds for entries. Defaults to 300.0 (5 min).
+        Use ``float('inf')`` for no expiration.
+
+    Raises
+    ------
+    ValueError
+        If maxsize < 1 or default_ttl <= 0.
+
+    Examples
+    --------
+    >>> cache: LRUCache[str, int] = LRUCache(maxsize=2, default_ttl=60.0)
+    >>> cache.set("a", 1)
+    >>> cache.set("b", 2)
+    >>> cache.get("a")
+    1
+    >>> cache.set("c", 3)  # evicts "b" (LRU)
+    >>> cache.get("b") is None
+    True
+    """
+
+    def __init__(self, maxsize: int, default_ttl: float = 300.0) -> None:
+        if maxsize < 1:
+            raise ValueError(f"maxsize must be >= 1, got {maxsize}")
+        if default_ttl <= 0:
+            raise ValueError(f"default_ttl must be > 0, got {default_ttl}")
+
+        self._maxsize = maxsize
+        self._default_ttl = default_ttl
+        self._store: OrderedDict[K, _Entry[V]] = OrderedDict()
+        self._lock = threading.RLock()
+
+        # Stats
+        self._hits: int = 0
+        self._misses: int = 0
+        self._evictions: int = 0
+        self._expirations: int = 0
+
+    # ------------------------------------------------------------------ #
+    # Public API
+    # ------------------------------------------------------------------ #
+
+    def get(self, key: K, default: Optional[V] = None) -> Optional[V]:
+        """
+        Retrieve value for *key*.
+
+        Returns *default* if the key is missing or expired.
+        Promotes the entry to most-recently-used on hit.
+        """
+        with self._lock:
+            entry = self._store.get(key)
+            if entry is None:
+                self._misses += 1
+                return default
+
+            if entry.is_expired:
+                del self._store[key]
+                self._expirations += 1
+                self._misses += 1
+                return default
+
+            # Move to end (most recently used)
+            self._store.move_to_end(key)
+            self._hits += 1
+            return entry.value
+
+    def set(self, key: K, value: V, ttl: Optional[float] = None) -> None:
+        """
+        Insert or update *key* with *value*.
+
+        Parameters
+        ----------
+        ttl : float, optional
+            Per-entry TTL in seconds. Falls back to ``default_ttl`` if None.
+            Must be > 0.
+        """
+        if ttl is not None and ttl <= 0:
+            raise ValueError(f"ttl must be > 0, got {ttl}")
+
+       

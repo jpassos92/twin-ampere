@@ -1,0 +1,96 @@
+# Solving the Tank Problem
+
+## The Original Problem
+
+**Given:**
+- Pipe A fills the tank in 6 hours
+- Pipe B fills the tank in 4 hours
+- Pipe C drains the tank in 12 hours
+- All three open at 8:00
+- Pipe B closes at 9:30
+- Find when the tank is full.
+
+---
+
+## Step-by-Step Solution
+
+### Step 1: Define the rates per hour
+
+| Pipe | Rate (tank per hour) | Direction |
+|------|---------------------|-----------|
+| A | +1/6 | Filling |
+| B | +1/4 | Filling |
+| C | −1/12 | Draining |
+
+### Step 2: Break the problem into two time periods
+
+**Phase 1: 8:00 to 9:30 (1.5 hours) — All three pipes open**
+
+Net rate = 1/6 + 1/4 − 1/12
+
+Find common denominator (12):
+
+$$\frac{2}{12} + \frac{3}{12} - \frac{1}{12} = \frac{4}{12} = \frac{1}{3} \text{ tank/hour}$$
+
+Tank filled in Phase 1:
+
+$$\frac{1}{3} \times 1.5 = \frac{1}{2} \text{ tank}$$
+
+### Step 3: Phase 2 — After 9:30 (Pipe B closes)
+
+Now only pipes A and C are active:
+
+Net rate = 1/6 − 1/12 = 2/12 − 1/12 = **1/12 tank/hour**
+
+Remaining tank to fill: 1 − 1/2 = **1/2 tank**
+
+Time needed:
+
+$$\frac{1/2}{1/12} = \frac{1}{2} \times 12 = 6 \text{ hours}$$
+
+### Step 4: Find the final time
+
+- Phase 1 ends at 9:30
+- Phase 2 takes 6 hours
+
+**Tank is full at 3:30 PM (15:30)**
+
+---
+
+## Generalized Method
+
+For problems of this type:
+
+1. **Define rates** as ±1/time (positive for filling, negative for draining).
+2. **Identify phases** — any time when pipes open/close creates a new phase.
+3. **For each phase**, compute the net rate and multiply by the duration to get the fraction filled.
+4. **Accumulate** the tank fraction across phases until it reaches 1.
+5. **In the final phase**, solve: time = (remaining fraction) / (net rate of that phase).
+
+---
+
+## Variation 1
+
+> A tank is filled by pipe A in 4 hours, pipe B in 6 hours, and drained by pipe C in 8 hours. All three open at 6:00 AM. Pipe C closes at 9:00 AM. Pipe A closes at 10:00 AM. When is the tank full?
+
+**Solution:**
+
+**Rates:** A = +1/4, B = +1/6, C = −1/8
+
+**Phase 1: 6:00–9:00 (3 hours) — All three open**
+
+$$\frac{1}{4} + \frac{1}{6} - \frac{1}{8} = \frac{6}{24} + \frac{4}{24} - \frac{3}{24} = \frac{7}{24} \text{ tank/hour}$$
+
+Filled: (7/24) × 3 = 7/8 tank
+
+**Phase 2: 9:00–10:00 (1 hour) — A and B open, C closed**
+
+$$\frac{1}{4} + \frac{1}{6} = \frac{3}{12} + \frac{2}{12} = \frac{5}{12} \text{ tank/hour}$$
+
+Filled: (5/12) × 1 = 5/12 tank
+
+Accumulated: 7/8 + 5/12 = 21/24 + 10/24 = 31/24 tank
+
+**The tank overflows during Phase 2!** We need to find exactly when it hits 1.
+
+At 9:00, tank is at 7/8. Remaining = 1/8. Rate = 5/12

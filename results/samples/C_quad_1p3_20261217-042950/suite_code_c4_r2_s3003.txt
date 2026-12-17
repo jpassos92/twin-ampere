@@ -1,0 +1,127 @@
+```python
+"""
+lru_ttl_cache.py
+
+A thread-safe LRU (Least Recently Used) cache with per-entry Time-To-Live (TTL) support.
+
+Features:
+- O(1) get, put, and eviction operations
+- Per-entry TTL with automatic expiration
+- Thread-safe via reentrant locking
+- Type hints and full docstrings
+- Configurable max size and default TTL
+
+Usage:
+    cache = LRUTTLCache(maxsize=128, default_ttl=60.0)
+    cache.put("key", "value", ttl=30.0)
+    value = cache.get("key")
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from typing import Any, Hashable, Optional
+
+
+@dataclass
+class _CacheEntry:
+    """Internal storage for a single cache entry.
+
+    Attributes:
+        value: The cached value.
+        expires_at: Monotonic timestamp at which this entry expires.
+            ``None`` means the entry never expires.
+    """
+
+    value: Any
+    expires_at: Optional[float] = field(default=None)
+
+    def is_expired(self, now: float) -> bool:
+        """Return True if this entry has expired relative to *now*."""
+        if self.expires_at is None:
+            return False
+        return now >= self.expires_at
+
+
+class LRUTTLCache:
+    """A thread-safe LRU cache with per-entry TTL expiration.
+
+    This cache combines an LRU eviction policy (least-recently-used entries
+    are evicted when the cache is full) with per-entry time-to-live (TTL)
+    expiration. Entries that have expired are lazily removed upon access or
+    during capacity-based eviction.
+
+    The implementation uses an :class:`collections.OrderedDict` for O(1)
+    LRU tracking and a :class:`threading.RLock` for thread safety.
+
+    Attributes:
+        maxsize: Maximum number of entries the cache can hold. Must be >= 1.
+        default_ttl: Default time-to-live in seconds for entries that do not
+            specify an explicit TTL. ``None`` means entries never expire by
+            default.
+
+    Raises:
+        ValueError: If *maxsize* is less than 1.
+
+    Example:
+        >>> cache = LRUTTLCache(maxsize=2, default_ttl=60.0)
+        >>> cache.put("a", 1)
+        >>> cache.put("b", 2)
+        >>> cache.get("a")
+        1
+        >>> cache.put("c", 3)  # evicts "b" (least recently used)
+        >>> cache.get("b") is None
+        True
+    """
+
+    __slots__ = ("_cache", "_lock", "_maxsize", "_default_ttl")
+
+    def __init__(self, maxsize: int, default_ttl: Optional[float] = None) -> None:
+        """Initialize the LRUTTLCache.
+
+        Args:
+            maxsize: Maximum number of entries to store. Must be >= 1.
+            default_ttl: Default TTL in seconds applied when no explicit TTL
+                is provided to :meth:`put`. ``None`` means no expiration.
+                Must be positive if not None.
+
+        Raises:
+            ValueError: If *maxsize* < 1 or *default_ttl* is not None and <= 0.
+        """
+        if maxsize < 1:
+            raise ValueError(f"maxsize must be >= 1, got {maxsize}")
+        if default_ttl is not None and default_ttl <= 0:
+            raise ValueError(
+                f"default_ttl must be positive or None, got {default_ttl}"
+            )
+
+        self._maxsize: int = maxsize
+        self._default_ttl: Optional[float] = default_ttl
+        self._cache: OrderedDict[Hashable, _CacheEntry] = OrderedDict()
+        self._lock: threading.RLock = threading.RLock()
+
+    @property
+    def maxsize(self) -> int:
+        """Return the maximum cache size."""
+        return self._maxsize
+
+    @property
+    def default_ttl(self) -> Optional[float]:
+        """Return the default TTL in seconds, or None."""
+        return self._default_ttl
+
+    def __len__(self) -> int:
+        """Return the current number of entries in the cache (including
+        potentially expired entries not yet purged).
+
+        Returns:
+            Number of entries currently stored.
+        """
+        with self._lock:
+            return len(self._cache)
+
+    def __contains__(self, key: Hashable) -> bool:
+       

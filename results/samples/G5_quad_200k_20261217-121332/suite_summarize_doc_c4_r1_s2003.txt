@@ -1,0 +1,14 @@
+Here is a summary of the documentation for a new user:
+
+*   **General Utilities**: Use `-h` for help, `--version` for build info, `--list-devices` to view available hardware, and `--completion-bash` to set up shell autocomplete.
+*   **CPU Threading & Priority**: Configure core usage with `-t` (threads) and `-tb` (batch threads); optimize performance using `--cpu-mask`, `--cpu-range`, and `--prio`.
+*   **Generation & Context**: Control the model's output length with `-n` and the context window size with `-c`; use `-b` to adjust the batch size for processing.
+*   **Memory Offloading**: Use `-dev` to specify devices (like GPUs) for offloading and `-ot` to manually override where specific tensors are stored.
+*   **KV Cache Compression**: Reduce memory usage by quantizing the Key/Value cache using `-ctk` and `-ctv` (e.g., `f16`, `q8_0`); use `-nkvo` to disable offloading.
+*   **MoE Layer Management**: For Mixture of Experts models, use `-cmoe` to keep all layers on CPU or `-ncmoe` to keep a specific number of layers on CPU while offloading others.
+*   **MoE VRAM Caching**: Use `--moe-cache` to cache the "hottest" (most frequently used) CPU-based experts in VRAM to speed up generation.
+*   **MoE Expert Skipping**: Use `--moe-skip` or `--moe-skip-budget` to speed up inference by skipping "light" (low importance) experts that are not currently in VRAM.
+*   **Advanced KV Tiering**: Manage complex cache hierarchies (VRAM vs. Host RAM) using the `--sjkvarn-*` family of flags (e.g., `--sjkvarn-tail`, `--kv-tier`).
+*   **Model Loading**: Change how the model enters memory using `-lm` (e.g., `mmap` for memory mapping, `mlock` to prevent swapping) and `-lzm` for lazy loading.
+*   **RoPE & Scaling**: Adjust position embedding scaling with `--rope-scaling` (linear, yarn) or specific factors like `--rope-freq-base` to handle longer contexts.
+*   **NUMA Optimization**: Use `--numa` to distribute execution or isolate threads on specific NUMA nodes for better performance on multi-socket systems.

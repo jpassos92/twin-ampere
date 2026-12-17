@@ -1,0 +1,84 @@
+# Solving the Tank Problem Step by Step
+
+## Setting Up the Rates
+
+I'll define the rates as fractions of the tank per hour:
+
+| Pipe | Action | Time | Rate |
+|------|--------|------|------|
+| A | Fills | 6 hrs | +1/6 tank/hr |
+| B | Fills | 4 hrs | +1/4 tank/hr |
+| C | Drains | 12 hrs | −1/12 tank/hr |
+
+---
+
+## Phase 1: All three pipes open (8:00 — 9:30)
+
+**Duration:** 1.5 hours = 3/2 hours
+
+**Combined rate:**
+
+$$r_1 = \frac{1}{6} + \frac{1}{4} - \frac{1}{12}$$
+
+Finding a common denominator (12):
+
+$$r_1 = \frac{2}{12} + \frac{3}{12} - \frac{1}{12} = \frac{4}{12} = \frac{1}{3} \text{ tank/hr}$$
+
+**Tank filled in Phase 1:**
+
+$$\text{Fill}_1 = \frac{1}{3} \times \frac{3}{2} = \frac{1}{2} \text{ tank}$$
+
+---
+
+## Phase 2: Only pipes A and C open (after 9:30)
+
+**Combined rate:**
+
+$$r_2 = \frac{1}{6} - \frac{1}{12} = \frac{2}{12} - \frac{1}{12} = \frac{1}{12} \text{ tank/hr}$$
+
+**Remaining fill needed:** $1 - \frac{1}{2} = \frac{1}{2}$ tank
+
+**Time required:**
+
+$$t_2 = \frac{1/2}{1/12} = \frac{1}{2} \times 12 = 6 \text{ hours}$$
+
+---
+
+## Finding the Answer
+
+$$\text{Tank is full at } 9\text{:}30 + 6 \text{ hours} = \boxed{3\text{:}30 \text{ PM}}$$
+
+---
+
+## Generalized Method
+
+**For any multi-pipe problem with time-varying configurations:**
+
+1. **Define rates** for each pipe as $\frac{1}{T_i}$ (positive for fill, negative for drain).
+2. **Break the problem into phases** whenever pipes open or close.
+3. **For each phase**, compute the net rate and multiply by the duration to get the partial fill.
+4. **Check** if the tank reaches capacity during the current phase. If not, carry the remainder to the next phase.
+5. **Solve** the final phase's equation: $t = \frac{\text{remaining fill}}{\text{net rate}}$ and add to the clock.
+
+---
+
+## Variation 1: Different Timing
+
+> A tank is filled by pipe A in 8 hours, pipe B in 5 hours, and drained by pipe C in 20 hours. All three are open at 8:00 AM. Pipe C closes at 10:00 AM, and pipe B closes at 11:00 AM. When is the tank full?
+
+### Step-by-step solution:
+
+**Rates:**
+- A: +1/8, B: +1/5, C: −1/20
+
+**Phase 1: All three open (8:00 — 10:00), duration = 2 hrs**
+
+$$r_1 = \frac{1}{8} + \frac{1}{5} - \frac{1}{20} = \frac{5}{40} + \frac{8}{40} - \frac{2}{40} = \frac{11}{40} \text{ tank/hr}$$
+
+$$\text{Fill}_1 = \frac{11}{40} \times 2 = \frac{22}{40} = \frac{11}{20} \text{ tank}$$
+
+**Phase 2: A and B open, C closed (10:00 — 11:00), duration = 1 hr**
+
+$$r_2 = \frac{1}{8} + \frac{1}{5} = \frac{5}{40} + \frac{8}{40} = \frac{13}{40} \text{ tank/hr}$$
+
+$$\text{Fill}_2 = \frac{13}{40

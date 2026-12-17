@@ -1,0 +1,99 @@
+# Solving the Tank-Filling Problem
+
+## The Original Problem
+
+**Given:**
+- Pipe A fills the tank in 6 hours (rate: +1/6 per hour)
+- Pipe B fills the tank in 4 hours (rate: +1/4 per hour)
+- Pipe C drains the tank in 12 hours (rate: −1/12 per hour)
+- All three open at 8:00 AM
+- Pipe B closes at 9:30 AM
+- Find when the tank is full.
+
+---
+
+## Step-by-Step Solution
+
+### Step 1: Identify the rates
+
+| Pipe | Rate (tank per hour) |
+|------|---------------------|
+| A    | +1/6                |
+| B    | +1/4                |
+| C    | −1/12               |
+
+### Step 2: Define time variable
+
+Let **t = time in hours after 8:00 AM** when the tank becomes full.
+
+### Step 3: Determine phases of operation
+
+- **Phase 1 (8:00 to 9:30):** All three pipes open → duration = 1.5 hours
+- **Phase 2 (after 9:30):** Only A and C open → duration = (t − 1.5) hours
+
+### Step 4: Compute the net rate for each phase
+
+**Phase 1 — All three open:**
+
+$$r_1 = \frac{1}{6} + \frac{1}{4} - \frac{1}{12}$$
+
+Finding a common denominator (12):
+
+$$r_1 = \frac{2}{12} + \frac{3}{12} - \frac{1}{12} = \frac{4}{12} = \frac{1}{3} \text{ tank per hour}$$
+
+**Phase 2 — A and C only (B closed):**
+
+$$r_2 = \frac{1}{6} - \frac{1}{12} = \frac{2}{12} - \frac{1}{12} = \frac{1}{12} \text{ tank per hour}$$
+
+### Step 5: Set up the equation
+
+Total tank filled = 1 (one full tank):
+
+$$\underbrace{r_1 \cdot 1.5}_{\text{Phase 1}} + \underbrace{r_2 \cdot (t - 1.5)}_{\text{Phase 2}} = 1$$
+
+$$\frac{1}{3} \cdot \frac{3}{2} + \frac{1}{12} \cdot (t - 1.5) = 1$$
+
+### Step 6: Solve
+
+$$\frac{1}{2} + \frac{1}{12}(t - 1.5) = 1$$
+
+$$\frac{1}{12}(t - 1.5) = \frac{1}{2}$$
+
+$$t - 1.5 = 6$$
+
+$$t = 7.5 \text{ hours}$$
+
+### Step 7: Interpret the result
+
+The tank is full **7.5 hours after 8:00 AM**, which is:
+
+$$\boxed{3:30 \text{ PM}}$$
+
+**Verification:**
+- Phase 1 (1.5 hrs): 1/3 × 1.5 = 0.5 tanks filled
+- Phase 2 (6 hrs): 1/12 × 6 = 0.5 tanks filled
+- Total: 0.5 + 0.5 = 1 ✓
+
+---
+
+## Generalized Method
+
+**Template for any multi-phase pipe problem:**
+
+1. **List all rates** (filling = positive, draining = negative).
+2. **Identify phases** where the set of open pipes changes.
+3. **Compute net rate** for each phase.
+4. **Set up the equation:** Σ (rate × duration) = 1 for each phase.
+5. **Solve** for the unknown time.
+6. **Check** that intermediate stages don't overfill or that the tank doesn't empty.
+
+---
+
+## Variation 1: Different Closure Time and Extra Drain
+
+> A tank is filled by pipe A in 8 hours and pipe B in 5 hours, and drained by pipe C in 20 hours. All three are open from 6:00 AM. Pipe C closes at 8:00 AM, and pipe B closes at 10:00 AM. When is the tank full?
+
+### Solution
+
+**Rates:**
+- A: +1/8, B: +

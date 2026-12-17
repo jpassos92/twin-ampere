@@ -1,0 +1,133 @@
+```python
+"""
+Thread-safe LRU cache with per-entry TTL expiration.
+
+This module provides a production-ready LRU (Least Recently Used) cache
+implementation that supports per-entry time-to-live (TTL) expiration,
+thread-safe operations, and configurable capacity.
+
+Example:
+    >>> cache = TTLCache(maxsize=128, default_ttl=60.0)
+    >>> cache.put("key", "value", ttl=30.0)
+    >>> cache.get("key")
+    'value'
+    >>> cache.get("expired_key") is None
+    True
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from typing import Any, Generic, Hashable, Optional, TypeVar
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+@dataclass(frozen=True)
+class _CacheEntry(Generic[K, V]):
+    """Internal cache entry storing value and expiration metadata.
+
+    Attributes:
+        key: The cache key.
+        value: The cached value.
+        expires_at: Absolute monotonic timestamp when the entry expires.
+            Set to float('inf') if the entry never expires.
+    """
+
+    key: K
+    value: V
+    expires_at: float = field(default=float("inf"))
+
+    def is_expired(self, now: float) -> bool:
+        """Check whether this entry has expired at the given time.
+
+        Args:
+            now: Current monotonic timestamp.
+
+        Returns:
+            True if the entry is expired, False otherwise.
+        """
+        return now >= self.expires_at
+
+
+class TTLCache(Generic[K, V]):
+    """Thread-safe LRU cache with per-entry TTL expiration.
+
+    This cache evicts the least recently used entries when capacity is
+    exceeded and removes entries that have exceeded their TTL.
+
+    Attributes:
+        maxsize: Maximum number of entries the cache can hold.
+        default_ttl: Default time-to-live in seconds for entries.
+            Use None for entries that never expire.
+
+    Raises:
+        ValueError: If maxsize < 1 or default_ttl < 0.
+
+    Example:
+        >>> cache = TTLCache(maxsize=3, default_ttl=1.0)
+        >>> cache.put("a", 1)
+        >>> cache.put("b", 2)
+        >>> cache.put("c", 3)
+        >>> cache.put("d", 4)  # Evicts "a" (LRU)
+        >>> cache.get("a") is None
+        True
+    """
+
+    __slots__ = ("_cache", "_lock", "_maxsize", "_default_ttl", "_hits", "_misses", "_evictions")
+
+    def __init__(self, maxsize: int, default_ttl: Optional[float] = None) -> None:
+        """Initialize the TTLCache.
+
+        Args:
+            maxsize: Maximum number of entries. Must be >= 1.
+            default_ttl: Default TTL in seconds. Must be >= 0 or None.
+                A TTL of 0 means entries expire immediately.
+                None means entries never expire by default.
+
+        Raises:
+            ValueError: If maxsize < 1 or default_ttl is negative.
+        """
+        if maxsize < 1:
+            raise ValueError(f"maxsize must be >= 1, got {maxsize}")
+        if default_ttl is not None and default_ttl < 0:
+            raise ValueError(f"default_ttl must be >= 0 or None, got {default_ttl}")
+
+        self._cache: OrderedDict[K, _CacheEntry[K, V]] = OrderedDict()
+        self._lock = threading.RLock()
+        self._maxsize = maxsize
+        self._default_ttl = default_ttl
+        self._hits = 0
+        self._misses = 0
+        self._evictions = 0
+
+    @property
+    def maxsize(self) -> int:
+        """Return the maximum cache size."""
+        return self._maxsize
+
+    @property
+    def default_ttl(self) -> Optional[float]:
+        """Return the default TTL in seconds, or None."""
+        return self._default_ttl
+
+    @property
+    def size(self) -> int:
+        """Return the current number of entries (including possibly expired ones).
+
+        Returns:
+            Current number of entries in the cache.
+        """
+        with self._lock:
+            return len(self._cache)
+
+    @property
+    def stats(self) -> dict[str, int]:
+        """Return cache statistics.
+
+        Returns:
+            Dictionary with keys 'hits', 'misses', 'evictions', 'size

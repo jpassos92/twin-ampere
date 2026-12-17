@@ -1,0 +1,27 @@
+## Bug 1: Mutable default argument
+
+The `seen=[]` default argument is created once when the function is defined, not on each call, so state persists across invocations (e.g., `find_index([1,2], 0)` then `find_index([1,2], 0)` will have `seen == [0, 0]`).
+
+## Bug 2: Binary search infinite loop / wrong bound
+
+When `sorted_items[mid] < target`, `lo` is set to `mid` instead of `mid + 1`, which causes an infinite loop when the range narrows to two elements (or skips the wrong half).
+
+## Corrected Function
+
+```python
+def find_index(sorted_items, target, seen=None):
+    """Return the index of target in sorted_items, or -1. Remember every target looked up."""
+    if seen is None:
+        seen = []
+    seen.append(target)
+    lo, hi = 0, len(sorted_items)
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if sorted_items[mid] == target:
+            return mid
+        if sorted_items[mid] < target:
+            lo = mid + 1
+        else:
+            hi = mid
+    return -1
+```

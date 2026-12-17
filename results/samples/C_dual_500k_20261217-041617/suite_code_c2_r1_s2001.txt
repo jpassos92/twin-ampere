@@ -1,0 +1,134 @@
+```python
+"""
+Thread-safe LRU cache with per-entry TTL support.
+
+Provides a production-ready, bounded LRU cache where each entry can
+carry its own time-to-live (TTL). The cache is safe for concurrent
+use by multiple threads.
+
+Example:
+    >>> from ttllru import TTLLRUCache
+    >>> cache = TTLLRUCache(maxsize=128)
+    >>> cache.put("key", "value", ttl=60.0)
+    >>> cache.get("key")
+    'value'
+    >>> cache.get("missing")
+    None
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from typing import Any, Generic, Hashable, Optional, TypeVar
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+@dataclass
+class _CacheEntry(Generic[K, V]):
+    """Internal storage for a single cache entry."""
+
+    key: K
+    value: V
+    expires_at: Optional[float] = None  # None means no expiry
+
+    def is_expired(self, now: float) -> bool:
+        """Return True if this entry has expired relative to *now*."""
+        if self.expires_at is None:
+            return False
+        return now >= self.expires_at
+
+
+class TTLLRUCache(Generic[K, V]):
+    """
+    A thread-safe LRU cache with optional per-entry TTL.
+
+    Parameters
+    ----------
+    maxsize : int
+        Maximum number of entries the cache may hold.  Must be > 0.
+    default_ttl : float or None
+        Default TTL in seconds applied when a caller does not specify
+        an explicit *ttl* in :meth:`put`.  ``None`` means entries never
+        expire by default.
+    monotonic : bool
+        If True (default), use ``time.monotonic`` as the clock source
+        (immune to system clock adjustments).  If False, use
+        ``time.time``.
+
+    Notes
+    -----
+    * Eviction order is Least-Recently-Used: the least recently accessed
+      entry is evicted when the cache is full.
+    * Expired entries are lazily removed on access, and eagerly removed
+      when eviction is triggered.
+    * All public methods are thread-safe.
+    """
+
+    __slots__ = ("_maxsize", "_default_ttl", "_clock", "_data", "_lock",
+                 "_hits", "_misses", "_evictions", "_expirations")
+
+    def __init__(
+        self,
+        maxsize: int = 128,
+        default_ttl: Optional[float] = None,
+        *,
+        monotonic: bool = True,
+    ) -> None:
+        if maxsize <= 0:
+            raise ValueError(f"maxsize must be a positive integer, got {maxsize}")
+        if default_ttl is not None and default_ttl <= 0:
+            raise ValueError(
+                f"default_ttl must be a positive number or None, got {default_ttl}"
+            )
+
+        self._maxsize: int = maxsize
+        self._default_ttl: Optional[float] = default_ttl
+        self._clock = time.monotonic if monotonic else time.time
+        self._data: OrderedDict[K, _CacheEntry[K, V]] = OrderedDict()
+        self._lock: threading.RLock = threading.RLock()
+
+        # Statistics counters
+        self._hits: int = 0
+        self._misses: int = 0
+        self._evictions: int = 0
+        self._expirations: int = 0
+
+    # ------------------------------------------------------------------
+    # Public API
+    # ------------------------------------------------------------------
+
+    def get(self, key: K, default: Optional[V] = None) -> Optional[V]:
+        """
+        Retrieve the value associated with *key*.
+
+        If the entry has expired, it is removed and treated as a miss.
+        Accessing an entry marks it as most-recently-used.
+
+        Parameters
+        ----------
+        key : K
+            The cache key.
+        default : optional
+            Value returned when the key is not found or has expired.
+
+        Returns
+        -------
+        V or default
+            The cached value, or *default* on a miss.
+        """
+        now = self._clock()
+        with self._lock:
+            entry = self._data.get(key)
+            if entry is None:
+                self._misses += 1
+                return default
+
+            if entry.is_expired(now):
+                del self._data[key]
+                self._expirations += 1
+                self._

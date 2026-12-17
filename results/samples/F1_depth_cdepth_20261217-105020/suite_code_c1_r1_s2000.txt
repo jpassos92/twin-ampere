@@ -1,0 +1,141 @@
+```python
+"""
+Thread-safe LRU cache with per-entry TTL (time-to-live).
+
+Provides ``TTLCache``, a dictionary-like container that evicts the least
+recently used entry when full and expires entries after a configurable TTL.
+
+Example::
+
+    cache = TTLCache(maxsize=128, ttl=60.0)
+    cache["key"] = "value"
+    value = cache["key"]
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from types import TracebackType
+from typing import (
+    Any,
+    Callable,
+    Dict,
+    Generic,
+    Hashable,
+    Iterator,
+    MutableMapping,
+    Optional,
+    Tuple,
+    Type,
+    TypeVar,
+)
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+# Sentinel for missing keys
+_MISS = object()
+
+
+class CacheEntry(Generic[K, V]):
+    """Internal storage for a single cache entry with expiration tracking."""
+
+    __slots__ = ("key", "value", "expires_at")
+
+    def __init__(self, key: K, value: V, expires_at: float) -> None:
+        self.key = key
+        self.value = value
+        self.expires_at = expires_at
+
+    @property
+    def expired(self) -> bool:
+        """Return True if this entry has passed its expiration time."""
+        return time.monotonic() >= self.expires_at
+
+
+class TTLCache(MutableMapping[K, V]):
+    """
+    Thread-safe LRU cache with per-entry TTL expiration.
+
+    Parameters
+    ----------
+    maxsize : int
+        Maximum number of entries. When the cache is full and a new item is
+        inserted, the least-recently-used non-expired entry is evicted.
+        Must be > 0.
+    ttl : float
+        Default time-to-live in seconds for entries. Must be > 0.
+    get_ttl : callable, optional
+        A callable ``(key, value) -> float`` that returns a custom TTL for a
+        specific key/value pair. If provided, it overrides the default *ttl*.
+    time_func : callable, optional
+        A time function returning a float (default: ``time.monotonic``).
+        Useful for testing with mock clocks.
+
+    Raises
+    ------
+    ValueError
+        If *maxsize* or *ttl* is not positive.
+
+    Notes
+    -----
+    All public methods are protected by a reentrant lock, making the cache
+    safe for concurrent use from multiple threads.
+    """
+
+    def __init__(
+        self,
+        maxsize: int,
+        ttl: float,
+        get_ttl: Optional[Callable[[K, V], float]] = None,
+        time_func: Callable[[], float] = None,
+    ) -> None:
+        if maxsize <= 0:
+            raise ValueError("maxsize must be a positive integer")
+        if ttl <= 0:
+            raise ValueError("ttl must be a positive number")
+
+        self._maxsize = maxsize
+        self._ttl = ttl
+        self._get_ttl = get_ttl
+        self._time: Callable[[], float] = time_func or time.monotonic
+        self._lock = threading.RLock()
+        self._data: OrderedDict[K, CacheEntry[K, V]] = OrderedDict()
+        self._hits = 0
+        self._misses = 0
+        self._evictions = 0
+        self._expirations = 0
+
+    # �─────────────────────────────────────────────────────────────────────
+    # Properties
+    # ──────────────────────────────────────────────────────────────────────
+
+    @property
+    def maxsize(self) -> int:
+        """Maximum number of entries the cache can hold."""
+        return self._maxsize
+
+    @property
+    def ttl(self) -> float:
+        """Default time-to-live in seconds."""
+        return self._ttl
+
+    @property
+    def stats(self) -> Dict[str, int]:
+        """Return a snapshot of cache statistics (hits, misses, evictions, expirations)."""
+        with self._lock:
+            return {
+                "hits": self._hits,
+                "misses": self._misses,
+                "evictions": self._evictions,
+                "expirations": self._expirations,
+                "size": len(self._data),
+            }
+
+    # ──────────────────────────────────────────────────────────────────────
+    # Internal helpers
+    # ──────────────────────────────────────────────────────────────────────
+
+    def _resolve_ttl(self, key

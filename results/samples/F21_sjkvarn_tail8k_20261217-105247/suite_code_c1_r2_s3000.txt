@@ -1,0 +1,143 @@
+```python
+"""
+ttl_lru_cache.py
+
+A thread-safe LRU cache with per-entry TTL support.
+
+Features:
+    - LRU eviction based on usage order.
+    - Per-entry Time-To-Live (TTL) expiration.
+    - Thread-safe operations using re-entrant locks.
+    - Type hints and comprehensive docstrings.
+    - Capacity management and stats tracking.
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from typing import Any, Generic, Hashable, Optional, TypeVar
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+class CacheMissError(KeyError):
+    """Raised when a cache lookup fails due to an expired or missing entry."""
+
+    pass
+
+
+@dataclass
+class CacheEntry(Generic[V]):
+    """
+    Represents a single cached item with its value and metadata.
+
+    Attributes:
+        value: The stored value.
+        expires_at: Absolute timestamp (time.time()) when the entry expires.
+                    None if the entry does not expire.
+        hits: Number of times this entry was successfully accessed.
+    """
+
+    value: V
+    expires_at: Optional[float] = None
+    hits: int = 0
+
+    def is_expired(self, now: Optional[float] = None) -> bool:
+        """
+        Check if the entry has expired.
+
+        Args:
+            now: Current timestamp. Defaults to time.time().
+
+        Returns:
+            True if the entry is expired, False otherwise.
+        """
+        if self.expires_at is None:
+            return False
+        current_time = now if now is not None else time.time()
+        return current_time >= self.expires_at
+
+
+@dataclass
+class CacheStats:
+    """
+    Statistics regarding the cache performance and state.
+
+    Attributes:
+        hits: Total number of successful cache retrievals.
+        misses: Total number of failed cache retrievals (not found).
+        expired: Total number of retrievals that failed due to expiration.
+        evictions: Total number of items evicted due to capacity limits.
+        insertions: Total number of items inserted into the cache.
+    """
+
+    hits: int = 0
+    misses: int = 0
+    expired: int = 0
+    evictions: int = 0
+    insertions: int = 0
+
+    def __add__(self, other: "CacheStats") -> "CacheStats":
+        """Combine two stats objects (useful for merging)."""
+        return CacheStats(
+            hits=self.hits + other.hits,
+            misses=self.misses + other.misses,
+            expired=self.expired + other.expired,
+            evictions=self.evictions + other.evictions,
+            insertions=self.insertions + other.insertions,
+        )
+
+
+class TTLCache(Generic[K, V]):
+    """
+    A thread-safe LRU cache with per-entry Time-To-Live (TTL).
+
+    The cache evicts the least recently used item when capacity is reached.
+    Items are considered expired if their specific TTL has elapsed. Expired
+    items are treated as missing and are removed upon access or during cleanup.
+
+    Attributes:
+        capacity: Maximum number of items the cache can hold.
+    """
+
+    def __init__(self, capacity: int = 128) -> None:
+        """
+        Initialize the TTLCache.
+
+        Args:
+            capacity: The maximum number of items to store. Must be > 0.
+
+        Raises:
+            ValueError: If capacity is not positive.
+        """
+        if capacity <= 0:
+            raise ValueError("Capacity must be greater than 0.")
+
+        self.capacity = capacity
+        self._cache: OrderedDict[K, CacheEntry[V]] = OrderedDict()
+        self._lock = threading.RLock()
+        self._stats = CacheStats()
+
+    def __len__(self) -> int:
+        """Return the number of items currently in the cache (including potentially expired ones)."""
+        with self._lock:
+            return len(self._cache)
+
+    def __contains__(self, key: K) -> bool:
+        """
+        Check if a key exists in the cache and is not expired.
+
+        Note: This operation does NOT update usage stats or LRU order.
+        """
+        with self._lock:
+            if key not in self._cache:
+                return False
+            entry = self._cache[key]
+            if entry.is_expired():
+                # Cleanup happens lazily usually, but for strict 'contains' check
+                # we might want to remove it?
+                # To remain consistent with 'get' behavior

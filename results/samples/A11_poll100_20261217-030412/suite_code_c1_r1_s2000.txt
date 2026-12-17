@@ -1,0 +1,148 @@
+```python
+"""
+thread_lru_cache.py — A thread-safe, per-entry-TTL LRU cache.
+
+Features
+--------
+- LRU eviction when capacity is exceeded.
+- Per-entry time-to-live (TTL) with automatic expiry on access.
+- Thread-safe via ``threading.Lock``.
+- Full type hints and docstrings.
+
+Usage
+-----
+    cache = LRUCache(maxsize=128, default_ttl=60.0)
+    cache.put("key", "value")
+    cache.get("key")  # returns "value"
+
+Testing
+-------
+    pytest test_thread_lru_cache.py -v
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from typing import Any, Generic, Hashable, Optional, TypeVar
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+class _Entry(Generic[K, V]):
+    """Internal cache entry holding a value and its expiration time."""
+
+    __slots__ = ("value", "expires_at")
+
+    def __init__(self, value: V, expires_at: float) -> None:
+        self.value = value
+        self.expires_at = expires_at
+
+    def is_expired(self, now: float) -> bool:
+        """Return True if the entry has expired at *now*."""
+        return now >= self.expires_at
+
+
+class LRUCache(Generic[K, V]):
+    """
+    A thread-safe LRU cache with per-entry TTL expiration.
+
+    Parameters
+    ----------
+    maxsize : int
+        Maximum number of entries. Must be >= 1.
+    default_ttl : float
+        Default time-to-live in seconds for entries. Must be > 0.
+    time_fn : callable, optional
+        A callable returning the current time (defaults to ``time.monotonic``).
+        Useful for testing / time manipulation.
+
+    Raises
+    ------
+    ValueError
+        If *maxsize* < 1 or *default_ttl* <= 0.
+    """
+
+    def __init__(
+        self,
+        maxsize: int,
+        default_ttl: float,
+        time_fn: Any = time.monotonic,
+    ) -> None:
+        if maxsize < 1:
+            raise ValueError("maxsize must be >= 1")
+        if default_ttl <= 0:
+            raise ValueError("default_ttl must be > 0")
+
+        self._maxsize = maxsize
+        self._default_ttl = default_ttl
+        self._time_fn = time_fn
+        self._store: OrderedDict[K, _Entry[K, V]] = OrderedDict()
+        self._lock = threading.Lock()
+
+    # ------------------------------------------------------------------
+    # Public API
+    # ------------------------------------------------------------------
+
+    def get(self, key: K, default: Optional[V] = None) -> Optional[V]:
+        """
+        Retrieve the value for *key*.
+
+        Returns the cached value if the entry exists and has not expired.
+        Otherwise returns *default*. Expired entries are removed lazily.
+
+        Parameters
+        ----------
+        key : Hashable
+            The cache key.
+        default : Any, optional
+            Value to return on cache miss or expiry.
+
+        Returns
+        -------
+        The cached value or *default*.
+        """
+        with self._lock:
+            entry = self._store.get(key)
+            if entry is None:
+                return default
+
+            now = self._time_fn()
+            if entry.is_expired(now):
+                del self._store[key]
+                return default
+
+            # Move to end to mark as recently used.
+            self._store.move_to_end(key)
+            return entry.value
+
+    def put(self, key: K, value: V, ttl: Optional[float] = None) -> None:
+        """
+        Insert or update a cache entry.
+
+        If the cache is at capacity, the least-recently-used entry is evicted.
+
+        Parameters
+        ----------
+        key : Hashable
+            The cache key.
+        value : Any
+            The value to store.
+        ttl : float, optional
+            Time-to-live in seconds for this entry. Defaults to
+            the cache's *default_ttl*.
+        """
+        if ttl is not None and ttl <= 0:
+            raise ValueError("ttl must be > 0")
+
+        effective_ttl = ttl if ttl is not None else self._default_ttl
+        now = self._time_fn()
+        entry = _Entry(value=value, expires_at=now + effective_ttl)
+
+        with self._lock:
+            if key in self._store:
+                self._store.move_to_end(key)
+                self._store[key] = entry
+               

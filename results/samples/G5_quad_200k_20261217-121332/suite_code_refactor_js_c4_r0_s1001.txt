@@ -1,0 +1,15 @@
+```javascript
+async function loadDashboard(userId) {
+  try {
+    const user = await getUser(userId);
+    const orders = await getOrders(user.id);
+    const invoices = await getInvoices(orders.map(o => o.id));
+    const shipping = await getShipping(orders);
+    return { user, orders, invoices, shipping };
+  } catch (err) {
+    throw err;
+  }
+}
+```
+
+**What changed:** The deeply nested callbacks were replaced with a sequential `async/await` flow so each step reads top-to-bottom instead of stacking inward. The `done` callback was removed; errors are caught by the single `try/catch` and re-thrown, so the caller can handle them with `.catch()` or their own `try/catch`.

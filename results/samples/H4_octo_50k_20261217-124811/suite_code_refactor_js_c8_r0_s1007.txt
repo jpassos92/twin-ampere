@@ -1,0 +1,15 @@
+```javascript
+async function loadDashboard(userId) {
+  try {
+    const user = await getUser(userId);
+    const orders = await getOrders(user.id);
+    const invoices = await getInvoices(orders.map(o => o.id));
+    const shipping = await getShipping(orders);
+    return { user, orders, invoices, shipping };
+  } catch (err) {
+    throw err;
+  }
+}
+```
+
+**What changed:** The nested callbacks and their manual `if (err)` checks were replaced with sequential `await` calls inside a single `try`/`catch`, so each promise-returning `get*` call resolves in order and any rejection is caught and re-thrown in one place. The external `done` callback was removed entirely—the caller now gets a promise back and can handle the result with `.then()/.catch()` or their own `try`/`await`.

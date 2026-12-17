@@ -1,0 +1,25 @@
+Here is a summary of the command-line documentation, grouped by category:
+
+**General & System**
+*   **Info:** Use `-h` for help, `--version` for build info, and `--completion-bash` for shell completion setup.
+*   **CPU Threads:** Set processing power with `-t` (general threads) and `-tb` (batch/prompt processing threads).
+*   **CPU Affinity & Priority:** Control performance using `--cpu-mask` / `--cpu-range` (to pin CPUs), `--prio` (process priority), `--poll` (wait levels), and `--numa` (NUMA optimization).
+
+**Generation & Context**
+*   **Output Limits:** Use `-c` to define the prompt context size and `-n` to set the maximum number of tokens to predict.
+*   **Batching:** Adjust `-b` for logical batch size and `-ub` for physical batch size (use `--ub-auto` to let the system decide).
+*   **RoPE Scaling:** Manage position embedding scaling via `--rope-scaling` (method), `--rope-scale` (context expansion), and `--yarn` options (for advanced YaRN scaling).
+
+**Memory & Model Loading**
+*   **KV Cache Types:** Quantize memory usage using `-ctk` (Key), `-ctv` (Value), and `-cts` (State) with options like `f16`, `q8_0`, or `turbo`.
+*   **Loading Behavior:** Use `-lm` for loading strategies (e.g., `mmap`, `mlock`, `dio`) and `-lzm` to enable on-demand tensor reading for large models.
+*   **KV Cache Management:** Use `-kvo` to enable offloading, `--kv-stream-arena-mib` for shared memory arenas, and `--kv-tier` for dynamic VRAM/RAM spillover.
+
+**Mixture of Experts (MoE) Optimization**
+*   **Placement Strategy:** Decide where to store weights using `-cmoe` (all on CPU), `-ncmoe` (N layers on CPU), or `--cpu-moe`.
+*   **VRAM Caching:** Use `--moe-cache` to keep hot experts in spare VRAM; configure size with `--moe-cache-mib` or `--moe-cache-dev-mib`.
+*   **Performance Tuning:** utilize `--moe-prefetch` (predict routes), `--moe-cpu-split` (compute on CPU instead of copying over PCIe), and `--moe-skip` (omit low-priority experts to save resources).
+
+**Hardware & Offloading**
+*   **Device Selection:** Specify hardware with `-dev` (comma-separated list) and `--rpc` for remote servers.
+*   **Advanced Offloading:** Use `-ot` (override tensor buffer) and `-ncffn` (keep dense FFN layers on CPU) to manually control what runs on the GPU vs. the CPU.

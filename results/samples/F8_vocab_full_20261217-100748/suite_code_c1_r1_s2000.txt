@@ -1,0 +1,133 @@
+```python
+"""
+threadsafe_lru_cache.py — A thread-safe LRU cache with per-entry TTL support.
+
+Features:
+    - LRU eviction when capacity is exceeded.
+    - Per-entry Time-To-Live (TTL) expiration.
+    - Thread-safe operations using threading.Lock.
+    - Type-hinted public API with comprehensive docstrings.
+    - Optional maxsize and default_ttl parameters.
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from typing import Any, Generic, Hashable, Optional, TypeVar
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+@dataclass(frozen=True)
+class CacheStats:
+    """Snapshot of cache usage statistics."""
+
+    hits: int = 0
+    misses: int = 0
+    evictions: int = 0
+    expirations: int = 0
+
+    @property
+    def hit_rate(self) -> float:
+        """Return the cache hit rate as a float between 0 and 1."""
+        total = self.hits + self.misses
+        return self.hits / total if total > 0 else 0.0
+
+
+@dataclass
+class _CacheEntry(Generic[K, V]):
+    """Internal cache entry storing value, expiry timestamp, and metadata."""
+
+    key: K
+    value: V
+    expires_at: Optional[float] = None  # None means no expiry
+
+    def is_expired(self, now: Optional[float] = None) -> bool:
+        """Return True if this entry has passed its TTL."""
+        if self.expires_at is None:
+            return False
+        current = now if now is not None else time.monotonic()
+        return current >= self.expires_at
+
+
+class ThreadSafeLRUCache(Generic[K, V]):
+    """
+    A thread-safe Least Recently Used (LRU) cache with per-entry TTL.
+
+    Parameters
+    ----------
+    maxsize : int
+        Maximum number of entries the cache can hold. Must be > 0.
+        When capacity is exceeded, the least recently used entry is evicted.
+    default_ttl : float | None
+        Default time-to-live in seconds for cache entries. If None, entries
+        do not expire unless overridden at insertion time.
+    monotonic : bool
+        If True (default), use time.monotonic for expiry calculations.
+        If False, use time.time. Monotonic is recommended for TTL logic
+        as it is immune to system clock adjustments.
+
+    Examples
+    --------
+    >>> cache = ThreadSafeLRUCache[str, int](maxsize=2, default_ttl=60.0)
+    >>> cache.put("a", 1)
+    >>> cache.put("b", 2)
+    >>> cache.get("a")
+    1
+    >>> cache.put("c", 3)  # Evicts "b" (LRU)
+    >>> cache.get("b") is None
+    True
+    """
+
+    def __init__(
+        self,
+        maxsize: int,
+        default_ttl: Optional[float] = None,
+        *,
+        monotonic: bool = True,
+    ) -> None:
+        if maxsize <= 0:
+            raise ValueError(f"maxsize must be positive, got {maxsize}")
+        if default_ttl is not None and default_ttl <= 0:
+            raise ValueError(f"default_ttl must be positive or None, got {default_ttl}")
+
+        self._maxsize = maxsize
+        self._default_ttl = default_ttl
+        self._monotonic = monotonic
+        self._lock = threading.Lock()
+        self._store: OrderedDict[K, _CacheEntry[K, V]] = OrderedDict()
+        self._hits = 0
+        self._misses = 0
+        self._evictions = 0
+        self._expirations = 0
+
+    # ------------------------------------------------------------------
+    # Public API
+    # ------------------------------------------------------------------
+
+    def get(self, key: K, default: Optional[V] = None) -> Optional[V]:
+        """
+        Retrieve the value associated with *key*.
+
+        Moves the entry to the end (most-recently-used position) on success.
+        Returns *default* if the key is missing or expired.
+
+        Parameters
+        ----------
+        key : K
+            The cache key to look up.
+        default : V | None
+            Value to return if the key is not found or expired.
+
+        Returns
+        -------
+        V | None
+            The cached value or *default*.
+        """
+        now = self._now()
+        with self._lock:
+            entry

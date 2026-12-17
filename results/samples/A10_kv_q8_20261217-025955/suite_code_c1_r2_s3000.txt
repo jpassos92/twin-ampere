@@ -1,0 +1,130 @@
+```python
+"""
+lru_cache.py — A thread-safe LRU cache with per-entry TTL support.
+
+Features:
+    - LRU eviction when capacity is exceeded.
+    - Per-entry time-to-live (TTL) expiration.
+    - Thread-safe via reentrant locking.
+    - Optional max TTL cap and lazy expiration.
+    - Statistics tracking (hits, misses, evictions, expirations).
+
+Usage:
+    cache = TTLCache(maxsize=128, default_ttl=60.0)
+    cache.put("key", "value", ttl=30)
+    result = cache.get("key")
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from typing import Any, Generic, Hashable, Optional, TypeVar
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+@dataclass(frozen=True)
+class CacheStats:
+    """Snapshot of cache operational statistics."""
+
+    hits: int = 0
+    misses: int = 0
+    evictions: int = 0
+    expirations: int = 0
+    puts: int = 0
+    deletes: int = 0
+
+    @property
+    def total_requests(self) -> int:
+        """Total get requests issued."""
+        return self.hits + self.misses
+
+    @property
+    def hit_rate(self) -> float:
+        """Cache hit rate as a float between 0 and 1."""
+        total = self.total_requests
+        return self.hits / total if total > 0 else 0.0
+
+
+@dataclass
+class _CacheEntry(Generic[K, V]):
+    """Internal storage structure for a cached value."""
+
+    key: K
+    value: V
+    expires_at: Optional[float] = field(default=None)
+    """Absolute monotonic timestamp after which the entry is expired. None means no expiration."""
+
+    def is_expired(self, now: float) -> bool:
+        """Check whether this entry has expired relative to *now*."""
+        if self.expires_at is None:
+            return False
+        return now >= self.expires_at
+
+
+class TTLCache(Generic[K, V]):
+    """
+    Thread-safe LRU cache with per-entry TTL expiration.
+
+    Parameters
+    ----------
+    maxsize : int
+        Maximum number of entries the cache can hold. Must be > 0.
+    default_ttl : float or None
+        Default time-to-live in seconds for entries that do not specify
+        an explicit TTL. If None, entries never expire by default.
+    max_ttl : float or None
+        Upper bound on TTL for any individual entry. If None, no cap is applied.
+    clock : callable
+        A callable returning the current time (monotonic). Useful for testing.
+        Defaults to ``time.monotonic``.
+
+    Raises
+    ------
+    ValueError
+        If *maxsize* is not a positive integer.
+    ValueError
+        If *default_ttl* is negative.
+    ValueError
+        If *max_ttl* is negative.
+
+    Examples
+    --------
+    >>> cache: TTLCache[str, int] = TTLCache(maxsize=2, default_ttl=10.0)
+    >>> cache.put("a", 1)
+    >>> cache.put("b", 2)
+    >>> cache.get("a")
+    1
+    >>> cache.put("c", 3)  # evicts "b" (LRU)
+    >>> cache.get("b") is None
+    True
+    """
+
+    def __init__(
+        self,
+        maxsize: int,
+        default_ttl: Optional[float] = None,
+        max_ttl: Optional[float] = None,
+        clock: Any = time.monotonic,
+    ) -> None:
+        if not isinstance(maxsize, int) or maxsize <= 0:
+            raise ValueError(f"maxsize must be a positive integer, got {maxsize!r}")
+        if default_ttl is not None and default_ttl < 0:
+            raise ValueError(f"default_ttl must be non-negative or None, got {default_ttl!r}")
+        if max_ttl is not None and max_ttl < 0:
+            raise ValueError(f"max_ttl must be non-negative or None, got {max_ttl!r}")
+
+        self._maxsize = maxsize
+        self._default_ttl = default_ttl
+        self._max_ttl = max_ttl
+        self._clock = clock
+
+        self._store: OrderedDict[K, _CacheEntry[K, V]] = OrderedDict()
+        self._lock = threading.RLock()
+
+        self._hits: int = 0
+       

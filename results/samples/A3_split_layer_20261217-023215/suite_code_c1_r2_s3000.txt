@@ -1,0 +1,147 @@
+```python
+"""
+ttl_lru_cache.py — Thread-safe LRU cache with per-entry TTL expiration.
+
+Provides:
+    TTLCache: A generic, thread-safe LRU cache where each entry carries
+    an independent time-to-live (TTL) value.
+
+Usage:
+    from ttl_lru_cache import TTLCache
+
+    cache = TTLCache(maxsize=128, default_ttl=60.0)
+    cache.put("key", "value", ttl=30.0)
+    value = cache.get("key")
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from typing import (
+    Any,
+    Callable,
+    Generic,
+    Hashable,
+    Optional,
+    TypeVar,
+)
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+@dataclass(frozen=True)
+class _CacheEntry(Generic[V]):
+    """Internal representation of a single cache entry."""
+
+    value: V
+    expires_at: float
+    created_at: float = field(default_factory=time.monotonic)
+
+    def is_expired(self, now: float) -> bool:
+        """Return True if this entry has exceeded its TTL."""
+        return now >= self.expires_at
+
+
+class TTLCache(Generic[K, V]):
+    """
+    Thread-safe LRU cache with per-entry TTL expiration.
+
+    Parameters
+    ----------
+    maxsize : int
+        Maximum number of entries. When the cache is full and a new entry
+        is added, the least-recently-used entry is evicted. Must be > 0.
+    default_ttl : float
+        Default time-to-live in seconds for entries. Can be overridden
+        per-call via the ``ttl`` parameter on ``put()``.
+
+    Raises
+    ------
+    ValueError
+        If ``maxsize`` < 1 or ``default_ttl`` <= 0.
+
+    Notes
+    -----
+    - Uses ``time.monotonic`` for expiry checks (immune to system clock changes).
+    - All public methods are thread-safe.
+    - Eviction order: expired entries are lazily removed on access; LRU
+      eviction occurs eagerly on insertion when capacity is reached.
+    """
+
+    def __init__(self, maxsize: int, default_ttl: float) -> None:
+        if maxsize < 1:
+            raise ValueError(f"maxsize must be >= 1, got {maxsize}")
+        if default_ttl <= 0:
+            raise ValueError(f"default_ttl must be > 0, got {default_ttl}")
+
+        self._maxsize = maxsize
+        self._default_ttl = default_ttl
+        self._lock = threading.Lock()
+        self._store: OrderedDict[K, _CacheEntry[V]] = OrderedDict()
+        self._hits: int = 0
+        self._misses: int = 0
+
+    # ------------------------------------------------------------------
+    # Public API
+    # ------------------------------------------------------------------
+
+    def get(self, key: K, default: Optional[V] = None) -> Optional[V]:
+        """
+        Retrieve the value associated with *key*.
+
+        Moves the entry to the end (most-recently-used) if found and not
+        expired. Returns *default* on cache miss or expiry.
+
+        Parameters
+        ----------
+        key : K
+            The cache key.
+        default : optional
+            Value to return on miss/expiry. Defaults to None.
+
+        Returns
+        -------
+        V or default
+            The cached value, or *default* if not found or expired.
+        """
+        now = time.monotonic()
+        with self._lock:
+            entry = self._store.get(key)
+            if entry is None:
+                self._misses += 1
+                return default
+
+            if entry.is_expired(now):
+                del self._store[key]
+                self._misses += 1
+                return default
+
+            # Mark as recently used
+            self._store.move_to_end(key)
+            self._hits += 1
+            return entry.value
+
+    def put(self, key: K, value: V, ttl: Optional[float] = None) -> None:
+        """
+        Insert or update a cache entry.
+
+        Parameters
+        ----------
+        key : K
+            The cache key.
+        value : V
+            The value to store.
+        ttl : float, optional
+            Time-to-live in seconds for this entry. Falls back to
+            ``default_ttl`` if not provided. Must be > 0.
+
+        Raises
+        ------
+        ValueError
+            If ``ttl`` is provided and <= 0.
+        """
+        effective_ttl =

@@ -1,0 +1,274 @@
+```python
+"""
+thread_lru_cache.py
+
+A thread-safe LRU (Least Recently Used) cache with per-entry TTL (Time-To-Live).
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from typing import Any, Generic, Hashable, Optional, TypeVar
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+class LRUCacheEntry(Generic[K, V]):
+    """A single cache entry with a value and expiration time."""
+
+    __slots__ = ("key", "value", "expires_at")
+
+    def __init__(self, key: K, value: V, expires_at: float) -> None:
+        self.key = key
+        self.value = value
+        self.expires_at = expires_at
+
+    def is_expired(self, now: Optional[float] = None) -> bool:
+        """Return True if this entry has expired."""
+        if self.expires_at is None:
+            return False
+        return (now if now is not None else time.monotonic()) >= self.expires_at
+
+
+class ThreadSafeLRUCache(Generic[K, V]):
+    """
+    A thread-safe LRU cache where each entry can have its own TTL.
+
+    Parameters
+    ----------
+    capacity : int
+        Maximum number of entries the cache can hold.
+    default_ttl : float | None
+        Default time-to-live in seconds for new entries. If None, entries
+        never expire (unless overridden per-get).
+
+    Notes
+    -----
+    - All public methods are thread-safe.
+    - Eviction follows LRU policy: the least recently used entry is removed
+      when the cache exceeds capacity.
+    - Expired entries are lazily removed on access and during eviction.
+    """
+
+    def __init__(self, capacity: int, default_ttl: Optional[float] = None) -> None:
+        if capacity <= 0:
+            raise ValueError("capacity must be a positive integer")
+        if default_ttl is not None and default_ttl <= 0:
+            raise ValueError("default_ttl must be a positive number or None")
+
+        self._capacity = capacity
+        self._default_ttl = default_ttl
+        self._store: OrderedDict[K, LRUCacheEntry[K, V]] = OrderedDict()
+        self._lock = threading.Lock()
+
+    @property
+    def capacity(self) -> int:
+        """Return the maximum number of entries."""
+        return self._capacity
+
+    @property
+    def default_ttl(self) -> Optional[float]:
+        """Return the default TTL in seconds, or None."""
+        return self._default_ttl
+
+    def __len__(self) -> int:
+        """Return the number of non-expired entries in the cache."""
+        with self._lock:
+            self._evict_expired()
+            return len(self._store)
+
+    def __contains__(self, key: K) -> bool:
+        """Check if a key exists and is not expired."""
+        with self._lock:
+            entry = self._store.get(key)
+            if entry is None:
+                return False
+            if entry.is_expired():
+                del self._store[key]
+                return False
+            return True
+
+    def put(
+        self,
+        key: K,
+        value: V,
+        ttl: Optional[float] = None,
+    ) -> None:
+        """
+        Insert or update a cache entry.
+
+        Parameters
+        ----------
+        key : Hashable
+            The cache key.
+        value : Any
+            The value to store.
+        ttl : float | None
+            Time-to-live in seconds for this entry. If None, uses default_ttl.
+        """
+        effective_ttl = ttl if ttl is not None else self._default_ttl
+        expires_at: Optional[float] = None
+        if effective_ttl is not None:
+            expires_at = time.monotonic() + effective_ttl
+
+        with self._lock:
+            if key in self._store:
+                # Update existing entry and move to end (most recently used)
+                self._store.move_to_end(key)
+                self._store[key] = LRUCacheEntry(key, value, expires_at)
+            else:
+                # Evict expired entries first, then check capacity
+                self._evict_expired()
+                if len(self._store) >= self._capacity:
+                    self._evict_lru()
+                self._store[key] = LRUCacheEntry(key, value, expires_at)
+
+    def get(self, key: K, default: Optional[V] = None) -> Optional[V]:
+        """
+        Retrieve a value by key.
+
+        Parameters
+        ----------
+        key : Hashable
+            The cache key.
+        default : Any
+            Value to return if the key is not found or expired.
+
+        Returns
+        -------
+        The cached value, or default if not found/expired.
+        """
+        with self._lock:
+            entry = self._store.get(key)
+            if entry is None:
+                return default
+            if entry.is_expired():
+                del self._store[key]
+                return default
+            # Move to end to mark as recently used
+            self._store.move_to_end(key)
+            return entry.value
+
+    def delete(self, key: K) -> bool:
+        """
+        Remove a key from the cache.
+
+        Parameters
+        ----------
+        key : Hashable
+            The cache key to remove.
+
+        Returns
+        -------
+        True if the key was removed, False if it didn't exist.
+        """
+        with self._lock:
+            if key in self._store:
+                del self._store[key]
+                return True
+            return False
+
+    def clear(self) -> None:
+        """Remove all entries from the cache."""
+        with self._lock:
+            self._store.clear()
+
+    def keys(self) -> list[K]:
+        """Return a list of all non-expired keys, from least to most recently used."""
+        with self._lock:
+            self._evict_expired()
+            return list(self._store.keys())
+
+    def items(self) -> list[tuple[K, V]]:
+        """
+        Return a list of (key, value) pairs for all non-expired entries,
+        ordered from least to most recently used.
+        """
+        with self._lock:
+            self._evict_expired()
+            return [(k, e.value) for k, e in self._store.items()]
+
+    def _evict_expired(self) -> None:
+        """Remove all expired entries. Must be called under lock."""
+        now = time.monotonic()
+        expired_keys = [
+            k for k, e in self._store.items() if e.is_expired(now)
+        ]
+        for k in expired_keys:
+            del self._store[k]
+
+    def _evict_lru(self) -> None:
+        """Remove the least recently used entry. Must be called under lock."""
+        if self._store:
+            # popitem(False) removes the first item (least recently used)
+            self._store.popitem(last=False)
+
+    def stats(self) -> dict[str, Any]:
+        """
+        Return cache statistics.
+
+        Returns
+        -------
+        dict with 'size', 'capacity', and 'expired_count' keys.
+        """
+        with self._lock:
+            now = time.monotonic()
+            expired_count = sum(
+                1 for e in self._store.values() if e.is_expired(now)
+            )
+            return {
+                "size": len(self._store),
+                "capacity": self._capacity,
+                "expired_count": expired_count,
+            }
+
+    def __repr__(self) -> str:
+        with self._lock:
+            return (
+                f"ThreadSafeLRUCache(capacity={self._capacity}, "
+                f"size={len(self._store)}, "
+                f"default_ttl={self._default_ttl})"
+            )
+
+
+# ---------------------------------------------------------------------------
+# pytest test suite
+# ---------------------------------------------------------------------------
+
+import pytest
+import threading
+import time
+from unittest.mock import patch
+
+
+class TestBasicOperations:
+    """Test basic put/get/delete operations."""
+
+    def test_put_and_get(self):
+        cache = ThreadSafeLRUCache[int, str](capacity=3)
+        cache.put(1, "one")
+        assert cache.get(1) == "one"
+
+    def test_get_missing_key_returns_default(self):
+        cache = ThreadSafeLRUCache[int, str](capacity=3)
+        assert cache.get(999) is None
+        assert cache.get(999, "fallback") == "fallback"
+
+    def test_put_overwrites_existing(self):
+        cache = ThreadSafeLRUCache[int, str](capacity=3)
+        cache.put(1, "old")
+        cache.put(1, "new")
+        assert cache.get(1) == "new"
+
+    def test_delete_existing_key(self):
+        cache = ThreadSafeLRUCache[int, str](capacity=3)
+        cache.put(1, "one")
+        assert cache.delete(1) is True
+        assert cache.get(1) is None
+
+    def test_delete_nonexistent_key(self):
+        cache = ThreadSafeLRUCache[int, str](capacity=3)
+        assert cache.delete(42)

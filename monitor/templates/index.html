@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}llama-server monitor{% endblock %}
+{% block content %}
+<section class="status-line">
+  <span id="state" class="badge badge-unknown">starting</span>
+  <span id="state-text" class="muted">waiting for the first poll</span>
+  <span class="spacer"></span>
+  <span id="updated" class="muted"></span>
+</section>
+
+<section class="server-info" id="server-info"></section>
+
+<section class="tiles" id="tiles">
+  <div class="tile"><div class="k">Queued</div><div class="v" id="t-queue">-</div><div class="s">requests deferred</div></div>
+  <div class="tile"><div class="k">Active</div><div class="v" id="t-active">-</div><div class="s" id="t-active-s">requests processing</div></div>
+  <div class="tile"><div class="k">Generation</div><div class="v" id="t-gen">-</div><div class="s">tok/s now, all slots</div></div>
+  <div class="tile"><div class="k">Prompt</div><div class="v" id="t-prompt">-</div><div class="s">tok/s, 30 s average</div></div>
+  <div class="tile"><div class="k">Per request</div><div class="v" id="t-avg-gen">-</div><div class="s" id="t-avg-gen-s">avg gen tok/s while decoding</div></div>
+  <div class="tile"><div class="k">Draft accept</div><div class="v" id="t-draft">-</div><div class="s">speculative, lifetime</div></div>
+  <div class="tile"><div class="k">Generated</div><div class="v" id="t-gen-total">-</div><div class="s" id="t-gen-total-s">tokens since server start</div></div>
+  <div class="tile"><div class="k">Finished</div><div class="v" id="t-finished">-</div><div class="s">requests seen by monitor</div></div>
+</section>
+
+<div class="grid2">
+  <section class="card">
+    <h2>Slots</h2>
+    <div id="slots" class="tablewrap"><p class="muted">no data</p></div>
+  </section>
+  <section class="card">
+    <h2>GPUs</h2>
+    <div id="gpus" class="tablewrap"><p class="muted">no data</p></div>
+  </section>
+</div>
+
+<section class="card">
+  <h2>Last <span id="hist-span">hour</span></h2>
+  <div class="charts">
+    <figure><figcaption>Queue and active requests</figcaption><canvas id="c-queue" height="150"></canvas><div class="legend" id="l-queue"></div></figure>
+    <figure><figcaption>Throughput (tok/s)</figcaption><canvas id="c-tps" height="150"></canvas><div class="legend" id="l-tps"></div></figure>
+    <figure><figcaption>GPU utilization (%)</figcaption><canvas id="c-util" height="150"></canvas><div class="legend" id="l-util"></div></figure>
+    <figure><figcaption>GPU memory used (GiB)</figcaption><canvas id="c-mem" height="150"></canvas><div class="legend" id="l-mem"></div></figure>
+    <figure><figcaption>GPU power (W)</figcaption><canvas id="c-power" height="150"></canvas><div class="legend" id="l-power"></div></figure>
+    <figure><figcaption>GPU temperature (C)</figcaption><canvas id="c-temp" height="150"></canvas><div class="legend" id="l-temp"></div></figure>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Recently finished requests</h2>
+  <p class="note">Derived from slot changes between polls. Rows marked <b>exact</b> took token counts and times from the
+    server counters (one request ended in that poll interval); other rows show the last count seen, a lower bound, and a
+    duration accurate to one poll interval. <b>Evaluated</b> prompt tokens can be far fewer than the prompt size: the rest
+    came from the prompt cache (<b>Cached</b>). Prompt tok/s uses the evaluated count.</p>
+  <div id="finished" class="tablewrap"><p class="muted">none yet</p></div>
+</section>
+
+<div class="grid2">
+  <section class="card">
+    <h2>Endpoints</h2>
+    <div id="endpoints" class="tablewrap"></div>
+    <h2 class="mt">Events</h2>
+    <div id="events" class="tablewrap"><p class="muted">none</p></div>
+  </section>
+  <section class="card">
+    <h2>All metrics <a class="small" href="/api/raw/metrics">raw</a> <a class="small" href="/api/raw/slots">slots</a> <a class="small" href="/api/raw/props">props</a></h2>
+    <div id="metrics" class="tablewrap"><p class="muted">no /metrics data (start llama-server with --metrics)</p></div>
+  </section>
+</div>
+
+<script id="initial" type="application/json">{{ snap | tojson }}</script>
+<script id="config" type="application/json">{{ {"poll_s": settings.poll_s, "history_s": settings.history_s} | tojson }}</script>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', path='app.js') }}"></script>{% endblock %}

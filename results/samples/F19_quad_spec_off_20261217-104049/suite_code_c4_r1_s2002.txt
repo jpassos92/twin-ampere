@@ -1,0 +1,135 @@
+```python
+"""
+ttl_lru_cache.py — A thread-safe LRU cache with per-entry TTL support.
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from typing import Any, Generic, Hashable, Optional, TypeVar
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+@dataclass(frozen=True)
+class CacheStats:
+    """Snapshot of cache performance statistics."""
+
+    hits: int = 0
+    misses: int = 0
+    evictions: int = 0
+    expirations: int = 0
+
+    @property
+    def hit_rate(self) -> float:
+        total = self.hits + self.misses
+        return self.hits / total if total > 0 else 0.0
+
+
+@dataclass
+class _CacheEntry(Generic[K, V]):
+    """Internal cache entry storing value and expiration metadata."""
+
+    key: K
+    value: V
+    expires_at: Optional[float]  # absolute time.monotonic() when entry expires; None = never
+    created_at: float = field(default_factory=time.monotonic)
+
+    def is_expired(self, now: float) -> bool:
+        """Return True if this entry has passed its TTL."""
+        return self.expires_at is not None and now >= self.expires_at
+
+
+class TTLCache(Generic[K, V]):
+    """
+    Thread-safe LRU cache with per-entry TTL (time-to-live).
+
+    Entries are evicted when the cache exceeds ``max_size`` (LRU eviction)
+    or when their individual TTL expires. The cache is safe for concurrent
+    use from multiple threads.
+
+    Args:
+        max_size: Maximum number of entries to store. Must be >= 1.
+        default_ttl: Default TTL in seconds for entries that do not specify
+            an explicit TTL. If None, entries never expire by default.
+        monotonic_clock: Callable returning current time (for testing).
+            Defaults to ``time.monotonic``.
+
+    Raises:
+        ValueError: If max_size < 1 or default_ttl is negative.
+
+    Example:
+        >>> cache = TTLCache[str, int](max_size=128, default_ttl=60.0)
+        >>> cache.put("answer", 42)
+        >>> cache.get("answer")
+        42
+    """
+
+    def __init__(
+        self,
+        max_size: int,
+        default_ttl: Optional[float] = None,
+        monotonic_clock: Any = time.monotonic,
+    ) -> None:
+        if max_size < 1:
+            raise ValueError(f"max_size must be >= 1, got {max_size}")
+        if default_ttl is not None and default_ttl < 0:
+            raise ValueError(f"default_ttl must be >= 0 or None, got {default_ttl}")
+
+        self._max_size = max_size
+        self._default_ttl = default_ttl
+        self._clock = monotonic_clock
+        self._store: OrderedDict[K, _CacheEntry[K, V]] = OrderedDict()
+        self._lock = threading.Lock()
+        self._hits = 0
+        self._misses = 0
+        self._evictions = 0
+        self._expirations = 0
+
+    # ------------------------------------------------------------------
+    # Public API
+    # ------------------------------------------------------------------
+
+    def get(self, key: K, default: Optional[V] = None) -> Optional[V]:
+        """
+        Retrieve the value associated with *key*.
+
+        Returns *default* if the key is not found or has expired.
+        Moves the entry to the most-recently-used position on hit.
+
+        Args:
+            key: The cache key.
+            default: Value to return on cache miss.
+
+        Returns:
+            The cached value, or *default*.
+        """
+        with self._lock:
+            entry = self._store.get(key)
+            if entry is None:
+                self._misses += 1
+                return default
+
+            now = self._clock()
+            if entry.is_expired(now):
+                del self._store[key]
+                self._expirations += 1
+                self._misses += 1
+                return default
+
+            # Move to end (most recently used)
+            self._store.move_to_end(key)
+            self._hits += 1
+            return entry.value
+
+    def put(self, key: K, value: V, ttl: Optional[float] = None) -> None:
+        """
+        Insert or update a cache entry.
+
+        Args:
+            key: The cache key.
+            value: The value

@@ -1,0 +1,146 @@
+```python
+"""
+ttllru.py — Thread-safe LRU cache with per-entry TTL.
+
+Usage:
+    cache = TTLLRUCache(maxsize=128, default_ttl=60.0)
+    cache.put("key", "value", ttl=30.0)
+    result = cache.get("key")
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from typing import Any, Callable, Hashable, Optional
+
+
+@dataclass(slots=True)
+class _Entry:
+    """Internal cache entry storing value and expiration time."""
+
+    value: Any
+    expires_at: Optional[float] = field(default=None)  # None means no expiration
+
+    def is_expired(self) -> bool:
+        """Return True if this entry has expired."""
+        if self.expires_at is None:
+            return False
+        return time.monotonic() >= self.expires_at
+
+
+class TTLLRUCache:
+    """
+    Thread-safe LRU cache with per-entry TTL (time-to-live).
+
+    Parameters
+    ----------
+    maxsize : int
+        Maximum number of entries. Must be positive.
+    default_ttl : float | None
+        Default time-to-live in seconds for entries. If None, entries
+        never expire unless overridden at insertion time.
+    on_evict : callable, optional
+        Callback invoked with (key, value) when an entry is evicted
+        (due to LRU policy or expiration).
+
+    Raises
+    ------
+    ValueError
+        If maxsize is not a positive integer.
+
+    Notes
+    -----
+    - All public methods are thread-safe.
+    - Expiration is checked lazily on access and periodically on mutation.
+    - TTL values must be positive if specified.
+    """
+
+    def __init__(
+        self,
+        maxsize: int,
+        default_ttl: Optional[float] = None,
+        on_evict: Optional[Callable[[Hashable, Any], None]] = None,
+    ) -> None:
+        if not isinstance(maxsize, int) or maxsize <= 0:
+            raise ValueError("maxsize must be a positive integer")
+        if default_ttl is not None and default_ttl <= 0:
+            raise ValueError("default_ttl must be positive or None")
+
+        self._maxsize = maxsize
+        self._default_ttl = default_ttl
+        self._on_evict = on_evict
+        self._store: OrderedDict[Hashable, _Entry] = OrderedDict()
+        self._lock = threading.Lock()
+        self._hits = 0
+        self._misses = 0
+
+    # ------------------------------------------------------------------
+    # Public API
+    # ------------------------------------------------------------------
+
+    def get(self, key: Hashable, default: Any = None) -> Any:
+        """
+        Retrieve the value associated with *key*.
+
+        Returns *default* if the key is missing or expired.
+        Accessing a valid entry marks it as most-recently used.
+
+        Parameters
+        ----------
+        key : Hashable
+            The cache key.
+        default : Any
+            Value to return on cache miss.
+
+        Returns
+        -------
+        Any
+            The cached value or *default*.
+        """
+        with self._lock:
+            entry = self._store.get(key)
+            if entry is None:
+                self._misses += 1
+                return default
+
+            if entry.is_expired():
+                del self._store[key]
+                self._misses += 1
+                return default
+
+            # Move to end (most recently used)
+            self._store.move_to_end(key)
+            self._hits += 1
+            return entry.value
+
+    def put(self, key: Hashable, value: Any, ttl: Optional[float] = None) -> None:
+        """
+        Insert or update a cache entry.
+
+        Parameters
+        ----------
+        key : Hashable
+            The cache key.
+        value : Any
+            The value to store.
+        ttl : float, optional
+            Time-to-live in seconds for this entry. Falls back to
+            *default_ttl* if not specified. If both are None, the
+            entry never expires.
+
+        Raises
+        ------
+        ValueError
+            If ttl is specified and not positive.
+        """
+        if ttl is not None and ttl <= 0:
+            raise ValueError("ttl must be positive or None")
+
+        effective_ttl = ttl if ttl is not None else self._default_ttl
+        expires_at = time.monotonic() + effective_ttl if effective_ttl is not None else None
+        entry = _Entry(value=value, expires_at=expires_at)
+
+        with self._lock

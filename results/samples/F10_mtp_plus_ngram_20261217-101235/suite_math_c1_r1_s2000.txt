@@ -1,0 +1,79 @@
+# Tank Filling Problem: Complete Solution
+
+## Part 1: The Original Problem
+
+### Setting Up Rates
+
+I define each pipe's contribution as a fraction of the tank per hour:
+
+| Pipe | Action | Time | Rate |
+|------|--------|------|------|
+| A | Fills | 6 hrs | $+\dfrac{1}{6}$ tank/hr |
+| B | Fills | 4 hrs | $+\dfrac{1}{4}$ tank/hr |
+| C | Drains | 12 hrs | $-\dfrac{1}{12}$ tank/hr |
+
+### Phase 1: All Three Open (8:00 – 9:30)
+
+**Duration:** $9{:}30 - 8{:}00 = 1.5$ hours
+
+$$\text{Net rate} = \frac{1}{6} + \frac{1}{4} - \frac{1}{12} = \frac{2}{12} + \frac{3}{12} - \frac{1}{12} = \frac{4}{12} = \frac{1}{3} \text{ tank/hr}$$
+
+$$\text{Tank filled} = \frac{1}{3} \times 1.5 = \frac{1}{2} \text{ tank}$$
+
+> At 9:30, the tank is **half full**.
+
+### Phase 2: Pipe B Closes (9:30 onward)
+
+**New net rate** (A and C only):
+
+$$\frac{1}{6} - \frac{1}{12} = \frac{2}{12} - \frac{1}{12} = \frac{1}{12} \text{ tank/hr}$$
+
+**Remaining work:**
+
+$$1 - \frac{1}{2} = \frac{1}{2} \text{ tank}$$
+
+**Time to finish:**
+
+$$t = \frac{1/2}{1/12} = \frac{1}{2} \times 12 = \boxed{6 \text{ hours}}$$
+
+### Final Answer
+
+$$9{:}30 + 6 \text{ hours} = \boxed{3{:}30 \text{ PM}}$$
+
+---
+
+## Part 2: The Generalized Method
+
+For any problem of this type, follow five steps:
+
+> **Step 1.** Assign each pipe a rate $\pm\frac{1}{t_i}$ (positive for filling, negative for draining).
+>
+> **Step 2.** Divide the timeline into **phases** — intervals where the set of open pipes is constant.
+>
+> **Step 3.** In each phase, compute the **net rate** (sum of active pipe rates) and the **volume filled** $= \text{rate} \times \text{duration}$.
+>
+> **Step 4.** Track cumulative fill. When the cumulative amount reaches **1**, solve for the exact time within that phase.
+>
+> **Step 5.** Convert back to a clock time.
+
+---
+
+## Part 3: Variation 1 — Three-Phase Problem
+
+> **Problem:** Pipe A fills a tank in 5 hours, pipe B fills it in 3 hours, and pipe C drains it in 10 hours. All three open at 6:00 AM. Pipe A closes at 7:00 AM. Pipe B closes at 8:00 AM. When is the tank full?
+
+### Solution
+
+**Rates:**
+
+$$r_A = +\frac{1}{5}, \quad r_B = +\frac{1}{3}, \quad r_C = -\frac{1}{10}$$
+
+#### Phase 1: 6:00 – 7:00 (A + B + C open, 1 hour)
+
+$$\text{Net rate} = \frac{1}{5} + \frac{1}{3} - \frac{1}{10} = \frac{6}{30} + \frac{10}{30} - \frac{3}{30} = \frac{13}{30} \text{ tank/hr}$$
+
+$$\text{Fill} = \frac{13}{30} \times 1 = \frac{13}{30}$$
+
+#### Phase 2: 7:00 – 8:00 (B + C only, 1 hour)
+
+$$\text{Net rate} = \frac{1}{3} - \frac{1}{10} = \frac{10}{30} - \frac{3}{30

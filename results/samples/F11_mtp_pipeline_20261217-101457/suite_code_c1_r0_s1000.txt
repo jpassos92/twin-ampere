@@ -1,0 +1,131 @@
+```python
+"""
+ttl_lru_cache.py — Thread-safe LRU cache with per-entry TTL expiration.
+
+Provides:
+    TTLCache: A thread-safe, least-recently-used cache where each entry
+              carries an independent time-to-live (TTL) value.
+
+Example:
+    >>> cache = TTLCache(maxsize=128)
+    >>> cache.put("key", "value", ttl=60.0)
+    >>> cache.get("key")
+    'value'
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from typing import Any, Generic, Hashable, Optional, TypeVar
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+@dataclass
+class _CacheEntry(Generic[K, V]):
+    """Internal storage record for a single cache entry.
+
+    Attributes:
+        key: The cache key.
+        value: The cached value.
+        expires_at: Absolute monotonic timestamp after which the entry is expired.
+    """
+
+    key: K
+    value: V
+    expires_at: float
+
+    @property
+    def is_expired(self) -> bool:
+        """Return True if the entry's TTL has elapsed."""
+        return time.monotonic() >= self.expires_at
+
+
+class TTLCache(Generic[K, V]):
+    """Thread-safe LRU cache with per-entry TTL.
+
+    Entries are evicted in least-recently-used order when the cache exceeds
+    *maxsize*.  Each entry independently expires after its configured TTL.
+
+    Args:
+        maxsize: Maximum number of entries to store. Must be >= 1.
+        default_ttl: Default time-to-live in seconds for entries that do not
+            specify an explicit TTL. Must be > 0.
+        time_func: Callable returning the current monotonic time (for testing).
+
+    Raises:
+        ValueError: If *maxsize* < 1 or *default_ttl* <= 0.
+
+    Example:
+        >>> cache = TTLCache(maxsize=2)
+        >>> cache.put("a", 1, ttl=10)
+        >>> cache.put("b", 2, ttl=10)
+        >>> cache.get("a")
+        1
+        >>> cache.put("c", 3, ttl=10)  # evicts "b"
+        >>> cache.get("b") is None
+        True
+    """
+
+    __slots__ = ("_maxsize", "_default_ttl", "_time", "_store", "_lock", "_hits", "_misses")
+
+    def __init__(
+        self,
+        maxsize: int = 128,
+        default_ttl: float = 300.0,
+        time_func: Any = time.monotonic,
+    ) -> None:
+        if maxsize < 1:
+            raise ValueError(f"maxsize must be >= 1, got {maxsize}")
+        if default_ttl <= 0:
+            raise ValueError(f"default_ttl must be > 0, got {default_ttl}")
+
+        self._maxsize: int = maxsize
+        self._default_ttl: float = default_ttl
+        self._time = time_func
+        self._store: OrderedDict[K, _CacheEntry[K, V]] = OrderedDict()
+        self._lock: threading.Lock = threading.Lock()
+        self._hits: int = 0
+        self._misses: int = 0
+
+    # ------------------------------------------------------------------
+    # Public API
+    # ------------------------------------------------------------------
+
+    def get(self, key: K, default: Optional[V] = None) -> Optional[V]:
+        """Retrieve the value for *key*.
+
+        Returns *default* if the key is absent or expired.  Accessing a key
+        marks it as recently used (moves it toward the MRU end).
+
+        Args:
+            key: The cache key.
+            default: Value returned on cache miss or expiration.
+
+        Returns:
+            The cached value, or *default*.
+        """
+        with self._lock:
+            entry = self._store.get(key)
+            if entry is None:
+                self._misses += 1
+                return default
+
+            if entry.is_expired:
+                del self._store[key]
+                self._misses += 1
+                return default
+
+            # Move to end → mark as recently used.
+            self._store.move_to_end(key)
+            self._hits += 1
+            return entry.value
+
+    def put(self, key: K, value: V, ttl: Optional[float] = None) -> None:
+        """Insert or update a cache entry.
+
+        If the cache exceeds

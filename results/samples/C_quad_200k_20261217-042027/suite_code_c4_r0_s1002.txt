@@ -1,0 +1,121 @@
+```python
+# cache.py
+"""Thread-safe LRU cache with per-entry TTL expiration.
+
+This module provides a `TTLCache` class that combines least-recently-used
+eviction with per-entry time-to-live (TTL) expiration. The implementation
+is fully thread-safe and supports context-manager usage.
+
+Example:
+    >>> cache = TTLCache(maxsize=128, default_ttl=60.0)
+    >>> cache.put("key", "value", ttl=30.0)
+    >>> cache.get("key")
+    'value'
+    >>> "key" in cache
+    True
+    >>> cache.get("missing", default="fallback")
+    'fallback'
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from types import TracebackType
+from typing import Generic, Hashable, Optional, TypeVar
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+class CacheMiss(KeyError):
+    """Raised when a key is not found in the cache."""
+
+
+class TTLCache(Generic[K, V]):
+    """Thread-safe LRU cache with per-entry TTL expiration.
+
+    Entries are evicted when either:
+    1. The cache exceeds *maxsize* (LRU eviction), or
+    2. An entry's TTL has elapsed (lazy expiration on access).
+
+    Args:
+        maxsize: Maximum number of entries to store. Must be >= 1.
+        default_ttl: Default time-to-live in seconds for entries.
+            A value of ``None`` means entries never expire.
+
+    Raises:
+        ValueError: If *maxsize* is less than 1.
+
+    Example:
+        >>> cache = TTLCache[str, int](maxsize=2, default_ttl=60.0)
+        >>> cache.put("a", 1)
+        >>> cache.put("b", 2)
+        >>> cache.get("a")
+        1
+        >>> cache.put("c", 3)  # evicts "b" (least recently used)
+        >>> cache.get("b") is None
+        True
+    """
+
+    __slots__ = ("_maxsize", "_default_ttl", "_store", "_lock", "_hits", "_misses")
+
+    def __init__(self, maxsize: int, default_ttl: Optional[float] = None) -> None:
+        if maxsize < 1:
+            raise ValueError(f"maxsize must be >= 1, got {maxsize}")
+        if default_ttl is not None and default_ttl <= 0:
+            raise ValueError(f"default_ttl must be > 0 or None, got {default_ttl}")
+        self._maxsize: int = maxsize
+        self._default_ttl: Optional[float] = default_ttl
+        # OrderedDict maps key -> (value, expiry_timestamp)
+        self._store: OrderedDict[K, tuple[V, Optional[float]]] = OrderedDict()
+        self._lock: threading.RLock = threading.RLock()
+        self._hits: int = 0
+        self._misses: int = 0
+
+    # ------------------------------------------------------------------
+    # Public API
+    # ------------------------------------------------------------------
+
+    def get(self, key: K, default: Optional[V] = None) -> Optional[V]:
+        """Retrieve the value for *key*, returning *default* if missing or expired.
+
+        This method promotes the entry to most-recently-used on a hit.
+
+        Args:
+            key: The cache key to look up.
+            default: Value to return when the key is not found or expired.
+
+        Returns:
+            The cached value, or *default*.
+        """
+        with self._lock:
+            entry = self._store.get(key)
+            if entry is None:
+                self._misses += 1
+                return default
+
+            value, expiry = entry
+            if expiry is not None and time.monotonic() >= expiry:
+                # Entry has expired — remove it.
+                del self._store[key]
+                self._misses += 1
+                return default
+
+            # Promote to most-recently-used.
+            self._store.move_to_end(key)
+            self._hits += 1
+            return value
+
+    def put(self, key: K, value: V, ttl: Optional[float] = None) -> None:
+        """Insert or update *key* with *value*.
+
+        If the cache is at capacity after insertion, the least-recently-used
+        entry is evicted.
+
+        Args:
+            key: The cache key.
+            value: The value to store.
+            ttl: Per-entry TTL in seconds. Falls back to *default_ttl* when
+               

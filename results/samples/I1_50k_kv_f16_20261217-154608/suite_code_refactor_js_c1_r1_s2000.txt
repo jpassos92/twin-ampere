@@ -1,0 +1,17 @@
+## Refactored Code
+
+```javascript
+async function loadDashboard(userId, done) {
+  try {
+    const user = await getUser(userId);
+    const orders = await getOrders(user.id);
+    const invoices = await getInvoices(orders.map(o => o.id));
+    const shipping = await getShipping(orders);
+    done(null, { user, orders, invoices, shipping });
+  } catch (err) {
+    done(err);
+  }
+}
+```
+
+**What changed:** The deeply nested callback chain was replaced with sequential `await` calls wrapped in a single `try/catch`, which flattens the control flow while preserving the same order of execution and error-propagation semantics. The external API is kept intact—`loadDashboard` still accepts a `done` callback—so existing callers are unaffected; every error from any `get*` call now flows into the single `catch` block and is forwarded via `done(err)`, exactly as each `if (err) return done(err)` guard did before.

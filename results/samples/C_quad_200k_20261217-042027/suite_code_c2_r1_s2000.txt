@@ -1,0 +1,140 @@
+```python
+"""
+ttl_lru_cache.py — A thread-safe LRU cache with per-entry TTL expiration.
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from typing import Any, Callable, Generic, Hashable, Optional, TypeVar
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+@dataclass
+class _CacheEntry(Generic[V]):
+    """Internal cache entry storing value and expiration metadata."""
+
+    value: V
+    expires_at: Optional[float]  # absolute time; None means no expiration
+    access_count: int = 0
+
+    @property
+    def is_expired(self) -> bool:
+        """Return True if this entry has expired."""
+        if self.expires_at is None:
+            return False
+        return time.monotonic() >= self.expires_at
+
+
+class TTLLRUCache(Generic[K, V]):
+    """
+    A thread-safe Least-Recently-Used (LRU) cache with per-entry TTL.
+
+    Entries are evicted when:
+      1. The cache exceeds `max_size` (LRU eviction).
+      2. An entry's TTL has elapsed (lazy expiration on access).
+
+    Parameters
+    ----------
+    max_size : int
+        Maximum number of entries the cache can hold.
+    default_ttl : Optional[float]
+        Default time-to-live in seconds for entries. If None, entries
+        do not expire unless a TTL is explicitly provided at set-time.
+
+    Raises
+    ------
+    ValueError
+        If max_size < 1.
+
+    Examples
+    --------
+    >>> cache = TTLLRUCache[int, str](max_size=2, default_ttl=60.0)
+    >>> cache.set(1, "one")
+    >>> cache.set(2, "two")
+    >>> cache.get(1)
+    'one'
+    >>> cache.set(3, "three")  # evicts key 2 (LRU)
+    >>> cache.get(2) is None
+    True
+    """
+
+    def __init__(self, max_size: int, default_ttl: Optional[float] = None) -> None:
+        if max_size < 1:
+            raise ValueError("max_size must be at least 1")
+        self._max_size = max_size
+        self._default_ttl = default_ttl
+        self._store: OrderedDict[K, _CacheEntry[V]] = OrderedDict()
+        self._lock = threading.Lock()
+        self._hits: int = 0
+        self._misses: int = 0
+
+    # ------------------------------------------------------------------
+    # Public API
+    # ------------------------------------------------------------------
+
+    def get(self, key: K, default: Optional[V] = None) -> Optional[V]:
+        """
+        Retrieve the value for `key`.
+
+        If the entry has expired, it is removed and `default` is returned.
+        Accessing an entry moves it to the most-recently-used position.
+
+        Parameters
+        ----------
+        key : K
+            The cache key.
+        default : Optional[V]
+            Value to return if key is missing or expired.
+
+        Returns
+        -------
+        Optional[V]
+            The cached value, or `default`.
+        """
+        with self._lock:
+            entry = self._store.get(key)
+            if entry is None:
+                self._misses += 1
+                return default
+
+            if entry.is_expired:
+                del self._store[key]
+                self._misses += 1
+                return default
+
+            # Move to end (most recently used)
+            self._store.move_to_end(key)
+            entry.access_count += 1
+            self._hits += 1
+            return entry.value
+
+    def set(self, key: K, value: V, ttl: Optional[float] = None) -> None:
+        """
+        Store `value` under `key` with optional TTL override.
+
+        If the cache is at capacity and the key is new, the least-recently-used
+        entry is evicted.
+
+        Parameters
+        ----------
+        key : K
+            The cache key.
+        value : V
+            The value to store.
+        ttl : Optional[float]
+            Time-to-live in seconds. If None, uses `default_ttl`.
+            If both are None, the entry never expires.
+        """
+        effective_ttl = ttl if ttl is not None else self._default_ttl
+        expires_at: Optional[float] = None
+        if effective_ttl is not None:
+            expires_at = time.monotonic() + effective_ttl
+
+        with self._lock:
+            if key in self._store:

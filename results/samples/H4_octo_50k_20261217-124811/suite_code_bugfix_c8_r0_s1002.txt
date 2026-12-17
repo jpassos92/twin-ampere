@@ -1,0 +1,30 @@
+## Bugs
+
+1. **Mutable default argument:** Using `seen=[]` as a default creates a single list shared across all calls, causing stale/unexpected state to accumulate.
+
+2. **Infinite loop:** Setting `lo = mid` instead of `lo = mid + 1` means the search range never shrinks when the target is greater than the midpoint, causing an infinite loop.
+
+## Corrected Function
+
+```python
+def find_index(sorted_items, target, seen=None):
+    """Return the index of target in sorted_items, or -1. Remember every target looked up."""
+    if seen is None:
+        seen = []
+    seen.append(target)
+    lo, hi = 0, len(sorted_items) - 1
+    while lo <= hi:
+        mid = (lo + hi) // 2
+        if sorted_items[mid] == target:
+            return mid
+        if sorted_items[mid] < target:
+            lo = mid + 1
+        else:
+            hi = mid - 1
+    return -1
+```
+
+**Summary of fixes:**
+- Changed `seen=[]` to `seen=None` with a conditional initialization inside the function.
+- Changed `hi = len(sorted_items)` to `hi = len(sorted_items) - 1` and the loop condition to `lo <= hi` for a correct inclusive-bound binary search.
+- Changed `lo = mid` to `lo = mid + 1` so the search space always shrinks.

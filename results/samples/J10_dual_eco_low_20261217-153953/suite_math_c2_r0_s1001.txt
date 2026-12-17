@@ -1,0 +1,79 @@
+# Solving the Tank Filling Problem
+
+## Part 1: Original Problem
+
+### Setting Up
+
+Let me define the rates (fraction of tank per hour):
+
+| Pipe | Action | Rate |
+|------|--------|------|
+| A | Fills | +1/6 per hour |
+| B | Fills | +1/4 per hour |
+| C | Drains | -1/12 per hour |
+
+### Phase 1: 8:00 to 9:30 (all three pipes open, 1.5 hours)
+
+**Combined rate with all three open:**
+
+$$r_1 = \frac{1}{6} + \frac{1}{4} - \frac{1}{12} = \frac{2}{12} + \frac{3}{12} - \frac{1}{12} = \frac{4}{12} = \frac{1}{3} \text{ per hour}$$
+
+**Amount filled in 1.5 hours:**
+
+$$\text{Filled}_1 = \frac{1}{3} \times 1.5 = \frac{1}{2}$$
+
+So at 9:30, the tank is **half full**.
+
+### Phase 2: After 9:30 (pipes A and C only)
+
+**Combined rate:**
+
+$$r_2 = \frac{1}{6} - \frac{1}{12} = \frac{2}{12} - \frac{1}{12} = \frac{1}{12} \text{ per hour}$$
+
+**Time to fill the remaining 1/2 of the tank:**
+
+$$t = \frac{1/2}{1/12} = \frac{1}{2} \times 12 = 6 \text{ hours}$$
+
+### Answer
+
+The tank fills 6 hours after 9:30, which is at **3:30 PM (15:30)**.
+
+**Verification:** At 3:30 PM, total time from 8:00 is 7.5 hours. Phase 1 fills 1/2. Phase 2 fills (1/12) × 6 = 1/2. Total = 1. ✓
+
+---
+
+## Part 2: Generalized Method
+
+### General Algorithm
+
+1. **Define rates** as fractions of the tank per unit time.
+2. **Identify phases** — time intervals where different pipes are open.
+3. **For each phase**, compute the net rate and amount of water added:
+   $$\text{Amount}_i = r_i \times \Delta t_i$$
+4. **Accumulate** the filled fraction across phases until it reaches 1.
+5. **For the final (partial) phase**, solve for the unknown time:
+   $$\text{Remaining} = r_{\text{final}} \times t_{\text{final}} \implies t_{\text{final}} = \frac{\text{Remaining}}{r_{\text{final}}}$$
+
+---
+
+## Part 3: Variation 1 — Different Pipe Configuration
+
+> A tank is filled by pipe A in 8 hours, pipe B in 10 hours, and drained by pipe C in 20 hours. All three open at 9:00 AM. Pipe A closes at 11:00 AM, and pipe C closes at 12:00 noon. When is the tank full?
+
+### Step 1: Rates
+
+| Pipe | Rate |
+|------|------|
+| A | +1/8 |
+| B | +1/10 |
+| C | -1/20 |
+
+### Step 2: Phase 1 — 9:00 to 11:00 (2 hours, all three open)
+
+$$r_1 = \frac{1}{8} + \frac{1}{10} - \frac{1}{20} = \frac{5}{40} + \frac{4}{40} - \frac{2}{40} = \frac{7}{40}$$
+
+$$\text{Filled}_1 = \frac{7}{40} \times 2 = \frac{14}{40} = \frac{7}{20}$$
+
+### Step 3: Phase 2 — 11:00 to 12:00 (1 hour, B and C only; A closed)
+
+$$r_2 = \frac{1}{10} - \frac{1}{20} = \frac{2}{20} - \frac{1}{20} =

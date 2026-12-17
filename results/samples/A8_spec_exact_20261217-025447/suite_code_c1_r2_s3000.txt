@@ -1,0 +1,131 @@
+```python
+"""
+ttl_lru_cache
+=============
+
+A thread-safe LRU cache with per-entry TTL (time-to-live) support.
+
+Features
+--------
+- O(1) get / put / evict via ``collections.OrderedDict``
+- Per-entry TTL with lazy expiration and optional background sweeper
+- Thread-safe: all public methods are guarded by a reentrant lock
+- Generic over key and value types
+- Supports ``maxsize`` eviction, ``__contains__``, ``__len__``, iteration,
+  and context-manager usage for the background sweeper
+
+Usage
+-----
+>>> from ttl_lru_cache import TTLCache
+>>> cache: TTLCache[str, int] = TTLCache[str, int](maxsize=128)
+>>> cache.put("answer", 42, ttl=60.0)
+>>> cache.get("answer")
+42
+"""
+
+from __future__ import annotations
+
+import enum
+import threading
+import time
+from collections import OrderedDict
+from types import TracebackType
+from typing import (
+    Any,
+    Dict,
+    Generator,
+    Iterable,
+    Iterator,
+    List,
+    Mapping,
+    MutableMapping,
+    Optional,
+    Tuple,
+    Type,
+    TypeVar,
+)
+
+KT = TypeVar("KT")  # key type
+VT = TypeVar("VT")  # value type
+
+
+# ──────────────────────────────────────────────────────────────────────
+# Internal helpers
+# ──────────────────────────────────────────────────────────────────────
+
+
+class _CacheEntry:
+    """Immutable metadata + value for a single cache slot."""
+
+    __slots__ = ("key", "value", "expires_at")
+
+    def __init__(self, key: KT, value: VT, expires_at: Optional[float]) -> None:
+        self.key = key
+        self.value = value
+        self.expires_at = expires_at  # absolute monotonic timestamp or None
+
+    def is_expired(self, now: float) -> bool:
+        """Return *True* if this entry has passed its expiration time."""
+        return self.expires_at is not None and now >= self.expires_at
+
+    def __repr__(self) -> str:
+        return (
+            f"_CacheEntry(key={self.key!r}, value={self.value!r}, "
+            f"expires_at={self.expires_at!r})"
+        )
+
+
+# ──────────────────────────────────────────────────────────────────────
+# Public cache
+# ──────────────────────────────────────────────────────────────────────
+
+
+class TTLCache(MutableMapping[KT, VT]):
+    """Thread-safe LRU cache where every entry carries an individual TTL.
+
+    Parameters
+    ----------
+    maxsize:
+        Maximum number of entries.  When the cache exceeds this size the
+        least-recently-used (and possibly expired) entry is evicted first.
+        ``None`` means unbounded.
+    default_ttl:
+        Default time-to-live in **seconds** applied when :pymethod:`put` is
+        called without an explicit *ttl*.  ``None`` means entries never
+        expire on their own (only LRU eviction applies).
+    sweeper_interval:
+        If set (> 0), a daemon thread will periodically purge expired
+        entries every *sweeper_interval* seconds.  The thread is started
+        eagerly and stopped when the cache is garbage-collected or when
+        used as a context manager.
+
+    Notes
+    -----
+    * All timestamps use :func:`time.monotonic` to be immune to wall-clock
+      adjustments.
+    * The implementation wraps :class:`collections.OrderedDict` which is
+      *not* thread-safe on its own, hence the explicit lock.
+    """
+
+    # ── construction ─────────────────────────────────────────────────
+
+    def __init__(
+        self,
+        maxsize: Optional[int] = None,
+        default_ttl: Optional[float] = None,
+        sweeper_interval: Optional[float] = None,
+    ) -> None:
+        if maxsize is not None and maxsize < 0:
+            raise ValueError("maxsize must be non-negative or None")
+        if default_ttl is not None and default_ttl <= 0:
+            raise ValueError("default_ttl must be positive or None")
+        if sweeper_interval is not None and sweeper_interval <= 0:
+            raise ValueError("sweeper_interval must be positive or None")
+
+        self._maxsize = maxsize
+        self._default_ttl = default_ttl
+
+        self._store: OrderedDict[KT, _CacheEntry[KT, VT]] = OrderedDict()
+        self._lock = threading.RLock()
+
+        # Statistics (best-effort, not perfectly precise under contention

@@ -1,0 +1,126 @@
+```python
+"""
+ttl_lru_cache.py — A thread-safe LRU cache with per-entry TTL expiration.
+
+Features:
+    - LRU eviction when capacity is exceeded
+    - Per-entry time-to-live (TTL) expiration
+    - Thread-safe operations using reentrant locks
+    - Full type annotations and comprehensive docstrings
+    - Context manager support for temporary cache scope
+
+Usage:
+    from ttl_lru_cache import TTLLRUCache
+
+    cache = TTLLRUCache(maxsize=128, default_ttl=60.0)
+    cache.put("key", "value", ttl=30.0)
+    value = cache.get("key")
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from typing import Any, Generic, Hashable, Optional, TypeVar
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+__all__ = ["TTLLRUCache", "CacheStats"]
+
+
+@dataclass(frozen=True)
+class CacheStats:
+    """Snapshot of cache operational statistics.
+
+    Attributes:
+        hits: Number of cache hits.
+        misses: Number of cache misses (key not found).
+        expired: Number of accesses where the entry had expired.
+        evictions_lru: Number of evictions due to LRU policy.
+        evictions_ttl: Number of entries removed due to TTL expiry.
+        current_size: Current number of live entries in the cache.
+        maxsize: Maximum capacity of the cache.
+    """
+
+    hits: int = 0
+    misses: int = 0
+    expired: int = 0
+    evictions_lru: int = 0
+    evictions_ttl: int = 0
+    current_size: int = 0
+    maxsize: int = 0
+
+
+@dataclass
+class _CacheEntry(Generic[V]):
+    """Internal cache entry holding value and expiration metadata.
+
+    Attributes:
+        value: The cached value.
+        expires_at: Absolute monotonic timestamp when the entry expires.
+            ``None`` means the entry never expires.
+    """
+
+    value: V
+    expires_at: Optional[float] = field(default=None)
+
+    def is_expired(self, now: Optional[float] = None) -> bool:
+        """Return True if this entry has expired.
+
+        Args:
+            now: Current monotonic time. Defaults to ``time.monotonic()``.
+
+        Returns:
+            True if the entry is expired, False otherwise.
+        """
+        if self.expires_at is None:
+            return False
+        current = now if now is not None else time.monotonic()
+        return current >= self.expires_at
+
+
+class TTLLRUCache(Generic[K, V]):
+    """Thread-safe LRU cache with per-entry TTL expiration.
+
+    Entries are evicted using a Least Recently Used (LRU) strategy when
+    the cache exceeds its maximum size. Each entry carries an optional TTL
+    after which it is considered expired and will be treated as a miss.
+
+    This implementation is safe for concurrent access from multiple threads.
+    All public methods acquire an internal reentrant lock.
+
+    Attributes:
+        maxsize: Maximum number of entries the cache can hold.
+        default_ttl: Default time-to-live in seconds for entries that do not
+            specify an explicit TTL. ``None`` means entries never expire by
+            default.
+
+    Example:
+        >>> cache: TTLLRUCache[str, int] = TTLLRUCache(maxsize=2, default_ttl=60.0)
+        >>> cache.put("a", 1)
+        >>> cache.put("b", 2)
+        >>> cache.get("a")
+        1
+        >>> cache.put("c", 3)  # Evicts "b" (LRU)
+        >>> cache.get("b") is None
+        True
+    """
+
+    def __init__(self, maxsize: int, default_ttl: Optional[float] = None) -> None:
+        """Initialize the TTLLRUCache.
+
+        Args:
+            maxsize: Maximum number of entries. Must be a positive integer.
+            default_ttl: Default TTL in seconds for entries without explicit TTL.
+                Must be a positive number or None for no expiration.
+
+        Raises:
+            ValueError: If maxsize is not a positive integer.
+            ValueError: If default_ttl is not positive.
+        """
+        if not isinstance(maxsize, int) or maxsize <= 0:
+            raise ValueError(f"maxsize must be a positive integer, got {maxsize!r}")
+        if default_ttl is not None

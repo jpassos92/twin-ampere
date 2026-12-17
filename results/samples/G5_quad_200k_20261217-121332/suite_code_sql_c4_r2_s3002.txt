@@ -1,0 +1,43 @@
+```sql
+-- (1) Revenue per author in 2025, highest first
+SELECT a.id,
+       a.name,
+       SUM(oi.quantity * b.price) AS revenue
+FROM authors a
+JOIN books b ON b.author_id = a.id
+JOIN order_items oi ON oi.book_id = b.id
+JOIN orders o ON o.id = oi.order_id
+WHERE EXTRACT(YEAR FROM o.created_at) = 2025
+GROUP BY a.id, a.name
+ORDER BY revenue DESC;
+```
+
+```sql
+-- (2) The 5 best-selling books by total quantity
+SELECT b.id,
+       b.title,
+       SUM(oi.quantity) AS total_quantity
+FROM books b
+JOIN order_items oi ON oi.book_id = b.id
+GROUP BY b.id, b.title
+ORDER BY total_quantity DESC
+LIMIT 5;
+```
+
+```sql
+-- (3) Customers with more than 3 orders
+SELECT customer_email,
+       COUNT(*) AS order_count
+FROM orders
+GROUP BY customer_email
+HAVING COUNT(*) > 3
+ORDER BY order_count DESC;
+```
+
+```sql
+-- (4) Books never ordered
+SELECT b.id, b.title
+FROM books b
+LEFT JOIN order_items oi ON oi.book_id = b.id
+WHERE oi.book_id IS NULL;
+```

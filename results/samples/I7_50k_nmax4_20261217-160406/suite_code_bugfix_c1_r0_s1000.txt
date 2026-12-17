@@ -1,0 +1,36 @@
+## Bugs Identified
+
+1. **Mutable default argument (`seen=[]`):** The default list `seen` is created once at function definition time and persists across all calls, so it accumulates values from every invocation and causes a memory leak / unexpected state sharing.
+
+2. **Infinite loop when `lo = mid`:** Setting `lo = mid` instead of `lo = mid + 1` means that when `mid == lo` (e.g., `lo=0, hi=1`), `lo` never advances, causing an infinite loop.
+
+3. **Incorrect `hi = mid - 1`:** In a standard binary search with `hi` as an exclusive upper bound, it should be `hi = mid` (not `mid - 1`), otherwise valid elements are skipped.
+
+---
+
+## Corrected Function
+
+```python
+def find_index(sorted_items, target, seen=None):
+    """Return the index of target in sorted_items, or -1. Remember every target looked up."""
+    if seen is None:
+        seen = []
+    seen.append(target)
+    lo, hi = 0, len(sorted_items)
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if sorted_items[mid] == target:
+            return mid
+        if sorted_items[mid] < target:
+            lo = mid + 1
+        else:
+            hi = mid
+    return -1
+```
+
+### Summary of fixes:
+| Bug | Fix |
+|-----|-----|
+| Mutable default `seen=[]` | Use `seen=None` and initialize inside the function |
+| `lo = mid` (infinite loop) | Changed to `lo = mid + 1` |
+| `hi = mid - 1` (wrong exclusive bound) | Changed to `hi = mid` |

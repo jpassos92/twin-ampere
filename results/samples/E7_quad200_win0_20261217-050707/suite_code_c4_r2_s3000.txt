@@ -1,0 +1,127 @@
+```python
+"""
+lru_cache.py — A thread-safe LRU cache with per-entry TTL expiration.
+
+Features:
+    - O(1) get/put operations using OrderedDict
+    - Per-entry TTL (time-to-live) with lazy expiration
+    - Thread-safe via reentrant locks
+    - Type hints and comprehensive docstrings
+    - Configurable max size and default TTL
+    - Stats tracking (hits, misses, evictions, expirations)
+
+Example:
+    >>> cache = LRUCache(maxsize=128, default_ttl=60.0)
+    >>> cache.put("key", "value", ttl=30.0)
+    >>> cache.get("key")
+    'value'
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from typing import Any, Generic, Hashable, Optional, TypeVar
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+@dataclass(frozen=True)
+class CacheStats:
+    """Snapshot of cache operational statistics."""
+
+    hits: int = 0
+    misses: int = 0
+    evictions: int = 0
+    expirations: int = 0
+    puts: int = 0
+
+    @property
+    def hit_rate(self) -> float:
+        """Return the cache hit rate as a float between 0 and 1."""
+        total = self.hits + self.misses
+        return self.hits / total if total > 0 else 0.0
+
+
+@dataclass
+class _CacheEntry(Generic[K, V]):
+    """Internal cache entry holding the value and its expiration metadata."""
+
+    key: K
+    value: V
+    expires_at: Optional[float] = None  # None means no expiration
+
+    def is_expired(self, now: float) -> bool:
+        """Return True if this entry has expired at the given monotonic time."""
+        if self.expires_at is None:
+            return False
+        return now >= self.expires_at
+
+
+class LRUCache(Generic[K, V]):
+    """
+    A thread-safe Least-Recently-Used (LRU) cache with per-entry TTL.
+
+    Entries are evicted when the cache exceeds ``maxsize`` or when an entry's
+    TTL has elapsed. Eviction and expiration are checked lazily on access and
+    eagerly on insertion.
+
+    Args:
+        maxsize: Maximum number of entries to store. Must be >= 1.
+        default_ttl: Default time-to-live in seconds for new entries.
+            If None, entries do not expire.
+        use_monotonic: If True (default), uses time.monotonic for TTL
+            calculations (immune to system clock changes).
+
+    Raises:
+        ValueError: If maxsize < 1.
+    """
+
+    __slots__ = ("_cache", "_lock", "_maxsize", "_default_ttl", "_clock", "_stats")
+
+    def __init__(
+        self,
+        maxsize: int = 128,
+        default_ttl: Optional[float] = 60.0,
+        use_monotonic: bool = True,
+    ) -> None:
+        if maxsize < 1:
+            raise ValueError(f"maxsize must be >= 1, got {maxsize}")
+        if default_ttl is not None and default_ttl <= 0:
+            raise ValueError(f"default_ttl must be positive or None, got {default_ttl}")
+
+        self._maxsize: int = maxsize
+        self._default_ttl: Optional[float] = default_ttl
+        self._clock = time.monotonic if use_monotonic else time.time
+        self._cache: OrderedDict[K, _CacheEntry[K, V]] = OrderedDict()
+        self._lock = threading.RLock()
+        self._stats: CacheStats = CacheStats()
+
+    # ------------------------------------------------------------------
+    # Public API
+    # ------------------------------------------------------------------
+
+    def get(self, key: K, default: Optional[V] = None) -> Optional[V]:
+        """
+        Retrieve the value associated with *key*.
+
+        If the entry exists and has not expired, it is moved to the end
+        (most-recently-used position) and returned. Otherwise, returns *default*.
+
+        Args:
+            key: The cache key to look up.
+            default: Value to return if key is missing or expired.
+
+        Returns:
+            The cached value, or *default*.
+        """
+        now = self._clock()
+        with self._lock:
+            entry = self._cache.get(key)
+            if entry is None:
+                self._stats.misses += 1
+                return default
+

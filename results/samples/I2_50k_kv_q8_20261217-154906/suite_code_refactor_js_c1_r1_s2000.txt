@@ -1,0 +1,15 @@
+```javascript
+async function loadDashboard(userId, done) {
+  try {
+    const user = await getUser(userId);
+    const orders = await getOrders(user.id);
+    const invoices = await getInvoices(orders.map(o => o.id));
+    const shipping = await getShipping(orders);
+    done(null, { user, orders, invoices, shipping });
+  } catch (err) {
+    done(err);
+  }
+}
+```
+
+**What changed:** The nested callback pyramid was flattened into a sequential `try/catch` block where each `await` call replaces a callback, and any thrown error is caught once and forwarded to `done`—preserving the original error-propagation behaviour. The function signature is kept intact (still accepting a `done` callback) so downstream callers are unaffected, though the `done` parameter can be removed in a follow-up if all consumers are updated to use the returned promise.

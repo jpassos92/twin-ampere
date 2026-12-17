@@ -1,0 +1,130 @@
+```python
+"""
+ttl_lru_cache.py — Thread-safe LRU cache with per-entry TTL expiry.
+
+Usage:
+    cache = TTLCache(maxsize=128, default_ttl=60.0)
+    cache.put("key", "value", ttl=30)
+    result = cache.get("key")
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from typing import Any, Generic, Hashable, Optional, TypeVar
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+@dataclass
+class _Entry(Generic[K, V]):
+    """Internal representation of a single cache entry."""
+
+    key: K
+    value: V
+    expires_at: float
+    created_at: float = field(default_factory=time.monotonic)
+
+    def is_expired(self, now: Optional[float] = None) -> bool:
+        """Return True if this entry has passed its TTL."""
+        if self.expires_at == float("inf"):
+            return False
+        return (now if now is not None else time.monotonic()) >= self.expires_at
+
+
+class TTLCache(Generic[K, V]):
+    """
+    A thread-safe LRU (Least Recently Used) cache with per-entry TTL.
+
+    Parameters
+    ----------
+    maxsize : int
+        Maximum number of entries. When exceeded, the least-recently-used
+        entry is evicted. Must be >= 1.
+    default_ttl : float
+        Default time-to-live in seconds for entries that do not specify
+        an explicit TTL. Use ``float("inf")`` for no expiration.
+    eviction_callback : callable, optional
+        A callable invoked with (key, value) when an entry is evicted
+        (either by LRU eviction or TTL expiry on access).
+
+    Notes
+    -----
+    - All public methods are thread-safe.
+    - Expiry is checked lazily on access and during eviction scans.
+    - A background-free design avoids thread overhead.
+    """
+
+    def __init__(
+        self,
+        maxsize: int = 128,
+        default_ttl: float = 300.0,
+        *,
+        eviction_callback: Optional[Any] = None,
+    ) -> None:
+        if maxsize < 1:
+            raise ValueError("maxsize must be >= 1")
+        if default_ttl <= 0 and default_ttl != float("inf"):
+            raise ValueError("default_ttl must be > 0 or float('inf')")
+
+        self._maxsize = maxsize
+        self._default_ttl = default_ttl
+        self._eviction_callback = eviction_callback
+        self._store: OrderedDict[K, _Entry[K, V]] = OrderedDict()
+        self._lock = threading.RLock()
+        self._hits: int = 0
+        self._misses: int = 0
+        self._evictions: int = 0
+
+    # ------------------------------------------------------------------
+    # Public API
+    # ------------------------------------------------------------------
+
+    def get(self, key: K, default: Optional[V] = None) -> Optional[V]:
+        """
+        Retrieve the value for *key*.
+
+        Moves the entry to the end (most-recently-used position).
+        Returns *default* if the key is missing or expired.
+        """
+        now = time.monotonic()
+        with self._lock:
+            entry = self._store.get(key)
+            if entry is None:
+                self._misses += 1
+                return default
+
+            if entry.is_expired(now):
+                self._remove(key, expired=True)
+                self._misses += 1
+                return default
+
+            # Move to end — mark as recently used
+            self._store.move_to_end(key)
+            self._hits += 1
+            return entry.value
+
+    def put(self, key: K, value: V, ttl: Optional[float] = None) -> None:
+        """
+        Insert or update *key* with *value*.
+
+        Parameters
+        ----------
+        key : Hashable
+            Cache key.
+        value : Any
+            Value to store.
+        ttl : float, optional
+            Time-to-live in seconds for this entry. Defaults to
+            ``self._default_ttl``. Use ``float("inf")`` for no expiry.
+        """
+        effective_ttl = ttl if ttl is not None else self._default_ttl
+        if effective_ttl <= 0 and effective_ttl != float("inf"):
+            raise ValueError("ttl must be > 0 or float('inf')")
+
+        now = time.monotonic()
+        expires_at = now + effective_ttl if effective

@@ -1,0 +1,11 @@
+```javascript
+async function loadDashboard(userId) {
+  const user = await getUser(userId);
+  const orders = await getOrders(user.id);
+  const invoices = await getInvoices(orders.map(o => o.id));
+  const shipping = await getShipping(orders);
+  return { user, orders, invoices, shipping };
+}
+```
+
+**What changed:** Each callback nesting level was flattened into a sequential `await` call, and the `done` callback parameter was replaced with the function's own return value — errors now propagate automatically via promise rejection instead of being manually forwarded. The caller should use `.then()`/`.catch()` or wrap the invocation in its own `try`/`catch` to handle failures.

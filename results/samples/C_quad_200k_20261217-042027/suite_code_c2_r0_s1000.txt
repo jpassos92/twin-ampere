@@ -1,0 +1,140 @@
+```python
+"""
+Thread-safe LRU cache with per-entry TTL expiration.
+
+This module provides a `TTLCache` class that implements a Least Recently Used
+(LRU) eviction policy combined with per-entry Time-To-Live (TTL) expiration.
+The cache is fully thread-safe and supports context manager usage.
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from types import TracebackType
+from typing import (
+    Any,
+    Callable,
+    Generic,
+    Hashable,
+    Optional,
+    TypeVar,
+)
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+class CacheEntry(Generic[V]):
+    """A single cache entry with a value and an expiration timestamp."""
+
+    __slots__ = ("value", "expires_at")
+
+    def __init__(self, value: V, expires_at: Optional[float]) -> None:
+        """
+        Initialize a cache entry.
+
+        Args:
+            value: The cached value.
+            expires_at: Absolute time (epoch seconds) at which this entry expires,
+                        or None for entries that never expire.
+        """
+        self.value = value
+        self.expires_at = expires_at
+
+    def is_expired(self, now: Optional[float] = None) -> bool:
+        """
+        Check whether this entry has expired.
+
+        Args:
+            now: Current time as epoch seconds. Defaults to time.time().
+
+        Returns:
+            True if the entry has expired, False otherwise.
+        """
+        if self.expires_at is None:
+            return False
+        current = now if now is not None else time.time()
+        return current >= self.expires_at
+
+
+class TTLCache(Generic[K, V]):
+    """
+    Thread-safe LRU cache with per-entry TTL expiration.
+
+    Entries are evicted when:
+    1. The cache exceeds its maximum size (LRU eviction).
+    2. An entry's TTL has elapsed (lazy expiration on access).
+    3. ``purge_expired()`` is called (active expiration).
+
+    This implementation uses a combination of an OrderedDict for O(1) LRU
+    tracking and a threading.Lock for thread safety.
+
+    Args:
+        max_size: Maximum number of entries in the cache. Must be >= 1.
+        default_ttl: Default time-to-live in seconds for cache entries.
+                     If None, entries do not expire unless a TTL is specified
+                     at insertion time.
+        time_func: Callable returning current time as epoch seconds.
+                   Defaults to time.time. Useful for testing.
+
+    Raises:
+        ValueError: If max_size is less than 1.
+
+    Example:
+        >>> cache: TTLCache[str, int] = TTLCache(max_size=128, default_ttl=60.0)
+        >>> cache.put("key", 42)
+        >>> cache.get("key")
+        42
+        >>> cache.get("missing") is None
+        True
+    """
+
+    def __init__(
+        self,
+        max_size: int,
+        default_ttl: Optional[float] = None,
+        time_func: Callable[[], float] = time.time,
+    ) -> None:
+        """Initialize the TTLCache."""
+        if max_size < 1:
+            raise ValueError(f"max_size must be >= 1, got {max_size}")
+        if default_ttl is not None and default_ttl <= 0:
+            raise ValueError(f"default_ttl must be positive or None, got {default_ttl}")
+
+        self._max_size = max_size
+        self._default_ttl = default_ttl
+        self._time_func = time_func
+        self._store: OrderedDict[K, CacheEntry[V]] = OrderedDict()
+        self._lock = threading.Lock()
+        self._hits = 0
+        self._misses = 0
+
+    @property
+    def max_size(self) -> int:
+        """Return the maximum number of entries the cache can hold."""
+        return self._max_size
+
+    @property
+    def size(self) -> int:
+        """Return the current number of entries in the cache (including potentially expired ones)."""
+        with self._lock:
+            return len(self._store)
+
+    @property
+    def hit_count(self) -> int:
+        """Return the total number of cache hits."""
+        with self._lock:
+            return self._hits
+
+    @property
+    def miss_count(self) -> int:
+        """Return the total number of cache misses."""
+        with self._lock:
+            return self._misses
+
+    def get(
+        self,
+        key: K,
+        default: Optional[V

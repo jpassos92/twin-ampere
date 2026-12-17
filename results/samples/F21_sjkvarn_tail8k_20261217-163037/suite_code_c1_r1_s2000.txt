@@ -1,0 +1,132 @@
+```python
+"""
+thread_lru_cache.py
+
+A thread-safe LRU cache with per-entry TTL (time-to-live) support.
+
+Features:
+    - LRU eviction when capacity is exceeded
+    - Per-entry TTL with automatic expiration on access
+    - Thread-safe operations using reentrant locks
+    - Type hints and full docstrings
+    - Context manager support for deterministic cleanup
+
+Usage:
+    cache = ThreadSafeTTLCache(capacity=128, default_ttl=60.0)
+    cache.put("key", "value", ttl=30)
+    value = cache.get("key")
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from typing import Any, Generic, Hashable, Optional, TypeVar
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+@dataclass(frozen=True)
+class _CacheEntry(Generic[K, V]):
+    """Internal storage unit for a cached value with metadata."""
+
+    key: K
+    value: V
+    expires_at: float  # Absolute time (time.monotonic) when this entry expires
+    access_count: int = 0
+
+    def is_expired(self, now: Optional[float] = None) -> bool:
+        """Return True if this entry has passed its TTL."""
+        current = now if now is not None else time.monotonic()
+        return current >= self.expires_at
+
+
+@dataclass
+class CacheStats:
+    """Snapshot of cache operational statistics."""
+
+    hits: int = 0
+    misses: int = 0
+    evictions: int = 0
+    expirations: int = 0
+    puts: int = 0
+    current_size: int = 0
+    capacity: int = 0
+
+    @property
+    def hit_rate(self) -> float:
+        """Return the cache hit rate as a float between 0 and 1."""
+        total = self.hits + self.misses
+        return self.hits / total if total > 0 else 0.0
+
+
+class ThreadSafeTTLCache(Generic[K, V]):
+    """
+    A thread-safe LRU cache with per-entry TTL expiration.
+
+    This cache combines an LRU eviction policy (Least Recently Used) with
+    per-entry time-to-live semantics. When the cache reaches its capacity,
+    the least recently used entry is evicted. Entries that have exceeded
+    their TTL are treated as misses and lazily removed.
+
+    All public methods are thread-safe and may be called concurrently.
+
+    Attributes:
+        capacity: Maximum number of entries the cache can hold.
+        default_ttl: Default TTL in seconds for entries without explicit TTL.
+
+    Example:
+        >>> cache = ThreadSafeTTLCache[str, int](capacity=3, default_ttl=60.0)
+        >>> cache.put("a", 1)
+        >>> cache.put("b", 2)
+        >>> cache.get("a")
+        1
+        >>> cache.get("c") is None
+        True
+    """
+
+    def __init__(
+        self,
+        capacity: int = 128,
+        default_ttl: float = 300.0,
+        monotonic_clock: Any = time.monotonic,
+    ) -> None:
+        """
+        Initialize the ThreadSafeTTLCache.
+
+        Args:
+            capacity: Maximum number of entries. Must be a positive integer.
+            default_ttl: Default time-to-live in seconds for new entries.
+                         Must be a positive number. Use float('inf') for
+                         entries that never expire.
+            monotonic_clock: Clock function for TTL calculations. Defaults to
+                             time.monotonic. Injectable for testing.
+
+        Raises:
+            ValueError: If capacity is not positive or default_ttl is not positive.
+        """
+        if capacity <= 0:
+            raise ValueError(f"capacity must be positive, got {capacity}")
+        if default_ttl <= 0:
+            raise ValueError(f"default_ttl must be positive, got {default_ttl}")
+
+        self._capacity = capacity
+        self._default_ttl = default_ttl
+        self._clock = monotonic_clock
+        self._lock = threading.RLock()
+        self._store: OrderedDict[K, _CacheEntry[K, V]] = OrderedDict()
+        self._hits = 0
+        self._misses = 0
+        self._evictions = 0
+        self._expirations = 0
+        self._puts = 0
+        self._closed = False
+
+    # -------------------------------------------------------------------------
+    # Public API
+    # -------------------------------------------------------------------------
+
+    def get(self, key: K, default: Optional

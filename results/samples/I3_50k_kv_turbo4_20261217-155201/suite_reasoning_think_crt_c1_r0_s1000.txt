@@ -1,0 +1,66 @@
+<think>
+We need n ≡ 2 mod 3, n ≡ 3 mod 5, n ≡ 2 mod 7.
+
+Classic CRT: mod 3 and 7, n ≡ 2. So n ≡ 2 mod 21. Candidates: 2, 23, 44, 65,...
+Check mod 5 = 3: 2 mod 5 = 2 no. 23 mod 5 = 3 yes. So n = 23.
+
+Check: 23/3 = 7 remainder 2. 23/5 = 4 remainder 3. 23/7 = 3 remainder 2. Yes.
+
+Smallest positive integer is 23.
+
+Show method: CRT with construction, or the constructive approach.
+
+Let me show full CRT method: M = 105, M1 = 35, M2 = 21, M3 = 15. Inverses: 35 y ≡ 1 mod 3 → 35 ≡ 2 mod 3, 2y≡1 mod 3 → y=2. 21 z ≡ 1 mod 5 → 21≡1 mod 5 → z=1. 15 w ≡ 1 mod 7 → 15 ≡ 1 mod 7 → w=1.
+
+n = a1*M1*y1 + a2*M2*y2 + a3*M3*y3 = 2*35*2 + 3*21*1 + 2*15*1 = 140 + 63 + 30 = 233. 233 mod 105 = 233 - 210 = 23. Yes.
+
+Provide both methods.
+</think>
+## Setting Up the Problem
+
+We need the smallest positive integer $n$ with
+
+$$n \equiv 2 \pmod 3, \qquad n \equiv 3 \pmod 5, \qquad n \equiv 2 \pmod 7.$$
+
+Since $3, 5, 7$ are pairwise coprime, the Chinese Remainder Theorem guarantees a unique solution modulo $3 \cdot 5 \cdot 7 = 105$.
+
+## Method 1: Direct Substitution (Quick)
+
+Notice that $n$ leaves the **same remainder 2** upon division by 3 and by 7. So
+
+$$n - 2 \text{ is divisible by both } 3 \text{ and } 7 \implies n \equiv 2 \pmod{21}.$$
+
+Now list the candidates and test the condition $n \equiv 3 \pmod 5$:
+
+| $n$ | 2 | 23 | 44 | 65 | 86 |
+|---|---|---|---|---|---|
+| $n \bmod 5$ | 2 | **3** | 4 | 0 | 1 |
+
+The first one that works is $n = 23$.
+
+## Method 2: Full CRT Construction (General)
+
+Let $M = 105$, and $M_1 = 35,\ M_2 = 21,\ M_3 = 15$. Find $y_i$ with $M_i y_i \equiv 1 \pmod{m_i}$:
+
+- $35 \equiv 2 \pmod 3$: solve $2y_1 \equiv 1 \pmod 3 \Rightarrow y_1 = 2$
+- $21 \equiv 1 \pmod 5$: solve $y_2 \equiv 1 \pmod 5 \Rightarrow y_2 = 1$
+- $15 \equiv 1 \pmod 7$: solve $y_3 \equiv 1 \pmod 7 \Rightarrow y_3 = 1$
+
+Then
+
+$$n \equiv a_1M_1y_1 + a_2M_2y_2 + a_3M_3y_3 = 2(35)(2) + 3(21)(1) + 2(15)(1)$$
+$$= 140 + 63 + 30 = 233.$$
+
+Reduce: $233 - 2(105) = 23$.
+
+## Verification
+
+- $23 = 3(7) + 2$ ✓ (remainder 2)
+- $23 = 5(4) + 3$ ✓ (remainder 3)
+- $23 = 7(3) + 2$ ✓ (remainder 2)
+
+## Answer
+
+$$\boxed{n = 23}$$
+
+The complete solution set is $n = 23 + 105k$ for $k = 0, 1, 2, \dots$, i.e. $23, 128, 233, \dots$

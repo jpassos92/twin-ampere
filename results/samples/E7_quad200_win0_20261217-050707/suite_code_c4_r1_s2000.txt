@@ -1,0 +1,133 @@
+```python
+"""
+ttl_lru_cache.py — A thread-safe, per-entry-TTL, Least-Recently-Used cache.
+
+Features
+--------
+- O(1) amortised get / set / delete via an ordered dict + hash map.
+- Per-entry TTL (time-to-live) with configurable default.
+- Hard capacity limit; evicts the least-recently-used entry when full.
+- Fully thread-safe using a re-entrant lock.
+- Lazy expiration: expired entries are removed on access *and* opportunistically
+  during writes so stale keys don't linger indefinitely.
+- Optional background sweeper thread (``start_sweeper``).
+
+Usage
+-----
+    cache = TTL_LRUCache(maxsize=128, default_ttl=60.0)
+    cache.set("key", "value", ttl=30.0)
+    cache.get("key")          # -> "value"
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from typing import Any, Generic, Hashable, Iterator, Optional, TypeVar
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+__all__ = ["TTL_LRUCache", "CacheEntry", "CacheStats"]
+
+
+# ---------------------------------------------------------------------------
+# Data containers
+# ---------------------------------------------------------------------------
+
+@dataclass(slots=True)
+class CacheEntry(Generic[K, V]):
+    """Single cache entry with a monotonic expiration timestamp."""
+
+    key: K
+    value: V
+    expires_at: float  # time.monotonic() deadline; ``math.inf`` = never
+    created_at: float = field(default_factory=time.monotonic)
+
+    def is_expired(self, now: float | None = None) -> bool:
+        """Return *True* if the entry has passed its TTL deadline."""
+        return (now if now is not None else time.monotonic()) >= self.expires_at
+
+
+@dataclass(slots=True, frozen=True)
+class CacheStats:
+    """Snapshot of cache utilisation counters."""
+
+    hits: int
+    misses: int
+    evictions: int
+    expirations: int
+    sets: int
+    deletions: int
+    current_size: int
+    max_size: int
+
+    @property
+    def hit_rate(self) -> float:
+        """Fraction of lookups that returned a live value (0.0–1.0)."""
+        total = self.hits + self.misses
+        return self.hits / total if total else 0.0
+
+
+# ---------------------------------------------------------------------------
+# Cache implementation
+# ---------------------------------------------------------------------------
+
+class TTL_LRUCache(Generic[K, V]):
+    """Thread-safe LRU cache where every entry carries its own TTL.
+
+    Parameters
+    ----------
+    maxsize:
+        Maximum number of entries the cache will hold.  Must be >= 1.
+    default_ttl:
+        Default time-to-live (in seconds) applied when :pymeth:`set` is
+        called without an explicit *ttl*.  ``None`` means "no expiration".
+    sweep_interval:
+        Seconds between automatic background sweeps (used by
+        :meth:`start_sweeper`).  Ignored if the sweeper is never started.
+
+    Raises
+    ------
+    ValueError
+        If *maxsize* < 1 or *default_ttl* is not positive.
+    """
+
+    def __init__(
+        self,
+        maxsize: int = 128,
+        default_ttl: float | None = 300.0,
+        *,
+        sweep_interval: float = 30.0,
+    ) -> None:
+        if maxsize < 1:
+            raise ValueError(f"maxsize must be >= 1, got {maxsize}")
+        if default_ttl is not None and default_ttl <= 0:
+            raise ValueError(f"default_ttl must be positive or None, got {default_ttl}")
+
+        self._maxsize = maxsize
+        self._default_ttl = default_ttl
+        self._sweep_interval = sweep_interval
+
+        self._store: OrderedDict[K, CacheEntry[K, V]] = OrderedDict()
+        self._lock = threading.RLock()
+
+        # Stats counters
+        self._hits = 0
+        self._misses = 0
+        self._evictions = 0
+        self._expirations = 0
+        self._sets = 0
+        self._deletions = 0
+
+        # Sweeper bookkeeping
+        self._sweeper_thread: threading.Thread | None = None
+        self._sweeper_stop = threading.Event()
+
+    # ------------------------------------------------------------------
+    # Public API
+    # ------------------------------------------------------------------
+
+   

@@ -1,0 +1,13 @@
+Here is a summary of the command-line documentation, grouped for a new user:
+
+*   **General Usage & Help**: Use `-h` or `--help` to print usage instructions, `--version` to check build information, and `--list-devices` to view available hardware.
+*   **Thread Management**: Control CPU usage with `-t` (threads), `-tb` (batch threads), and `-Cr` (CPU range). Advanced affinity and priority settings are available via `--cpu-mask` and `--prio`.
+*   **Generation Parameters**: Define the prompt context size with `-c` and the maximum number of tokens to predict with `-n` (set to -1 for infinite).
+*   **Memory & Loading**: manage how the model loads into memory using `-lm` (e.g., `mmap`, `mlock`) and select specific devices for offloading with `-dev`.
+*   **Batch Processing**: Adjust logical and physical batch sizes using `-b` and `-ub` respectively.
+*   **KV Cache Quantization**: Reduce memory usage by specifying data types for the Key (`-ctk`) and Value (`-ctv`) caches; options range from `f16` to various `q4/q8` or `turbo` formats.
+*   **MoE Expert Placement (GPU/CPU)**: For Mixture of Experts models, use `-cmoe` to keep all weights in the CPU, `-ncmoe` for specific layers, or `--cpu-moe` combined with `--n-cpu-moe`.
+*   **MoE VRAM Caching**: Cache CPU-resident experts in spare GPU memory using `--moe-cache` and set specific limits with `--moe-cache-mib`.
+*   **MoE Performance Optimization**: Use `--moe-prefetch` to predict future routes and `--moe-skip` to skip non-resident experts (note: these may be "lossy" and affect output).
+*   **RoPE Scaling**: Adjust context scaling factors using `--rope-scale` or `--rope-freq-base`; specific factors for YaRN scaling are available via `--yarn-orig-ctx` and others.
+*   **Specialized Cache (SJ-KVaRN)**: Configure advanced tiered caching options, such as `--sjkvarn-tail` and `--sjkvarn-sink`, to manage how different parts of the KV cache are stored and compressed.

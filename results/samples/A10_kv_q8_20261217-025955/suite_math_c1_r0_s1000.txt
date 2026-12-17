@@ -1,0 +1,79 @@
+# Solving the Tank Problem Step by Step
+
+## Original Problem
+
+**Setup:** A tank is filled by pipe A in 6 hours, by pipe B in 4 hours, and drained by pipe C in 12 hours. All three open at 8:00. Pipe B closes at 9:30. When is the tank full?
+
+### Step 1: Determine the Rates
+
+| Pipe | Action | Rate (tank per hour) |
+|------|--------|----------------------|
+| A | Fills | +1/6 |
+| B | Fills | +1/4 |
+| C | Drains | −1/12 |
+
+### Step 2: Phase 1 — All three pipes open (8:00 to 9:30 = 1.5 hours)
+
+Combined rate:
+$$r_1 = \frac{1}{6} + \frac{1}{4} - \frac{1}{12}$$
+
+Find common denominator (12):
+$$r_1 = \frac{2}{12} + \frac{3}{12} - \frac{1}{12} = \frac{4}{12} = \frac{1}{3} \text{ tank/hour}$$
+
+Tank filled in Phase 1:
+$$\text{Filled} = \frac{1}{3} \times 1.5 = \frac{1}{2} \text{ tank}$$
+
+### Step 3: Phase 2 — Only pipes A and C (after 9:30)
+
+Pipe B is closed. Combined rate:
+$$r_2 = \frac{1}{6} - \frac{1}{12} = \frac{2}{12} - \frac{1}{12} = \frac{1}{12} \text{ tank/hour}$$
+
+Remaining to fill: $1 - \frac{1}{2} = \frac{1}{2}$ tank
+
+Time needed:
+$$t = \frac{1/2}{1/12} = \frac{1}{2} \times 12 = 6 \text{ hours}$$
+
+### Step 4: Final Answer
+
+Tank fills at **9:30 + 6 hours = 3:30 PM** (15:30).
+
+---
+
+## Generalized Method
+
+**For any problem of this type:**
+
+1. **Assign rates** as ±1/time for each pipe (positive for filling, negative for draining).
+2. **Identify phases** — times when the set of open pipes changes.
+3. **For each phase**, compute the net rate and the amount filled: $\text{fill} = \text{rate} \times \text{duration}$.
+4. **Track cumulative fill.** When cumulative fill reaches 1 (tank full), solve for the exact time within that phase.
+5. **If the tank overflows** during a phase (fill exceeds 1), back-solve: $t^* = \frac{1 - \text{fill at phase start}}{\text{rate}}$.
+
+---
+
+## Variation 1
+
+**Problem:** Pipes A and B fill a tank in 8 and 5 hours respectively. Pipe C drains it in 20 hours. All three open at 6:00 AM. Pipe C closes at 10:00 AM. When is the tank full?
+
+**Step 1: Rates**
+- A: +1/8
+- B: +1/5
+- C: −1/20
+
+**Step 2: Phase 1 (6:00 to 10:00 = 4 hours, all open)**
+
+$$r_1 = \frac{1}{8} + \frac{1}{5} - \frac{1}{20} = \frac{5}{40} + \frac{8}{40} - \frac{2}{40} = \frac{11}{40}$$
+
+Fill: $\frac{11}{40} \times 4 = \frac{11}{10} = 1.1$
+
+**This exceeds 1 — the tank fills before 10:00!**
+
+**Step 3: Find exact time in Phase 1**
+
+$$1 = \frac{11}{40} \times t \implies t = \frac{40}{11} \approx 3.636 \text{ hours} = 3\text{h } 38\text{min } 11\text{sec}$$
+
+**Answer: The tank is full at approximately 9:38 AM.**
+
+---
+
+##

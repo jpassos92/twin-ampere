@@ -1,0 +1,17 @@
+Lisbon: 218174
+Osaka: 125835
+Nairobi: 584599
+Quito: 911135
+Tromso: 525125
+
+**How Long Documents Are Processed by Language Models**
+
+Language models process documents of varying lengths, but the practical boundaries are shaped by architectural constraints, computational resources, and engineering trade-offs. Understanding these limits is essential for anyone working with transformer-based systems in production environments.
+
+At the core, transformer architectures rely on self-attention mechanisms whose computational cost grows quadratically with sequence length. This fundamental constraint means that doubling the input length roughly quadruples the memory and compute requirements. Models with context windows of 4,096 tokens handle short paragraphs and individual documents comfortably, while those supporting 32,768 or even 128,000 tokens can ingest entire books, legal contracts, or multi-hour transcription sessions. The trend has been steadily upward, driven by techniques such as rotary position embeddings, sparse attention patterns, and efficient caching strategies like key-value optimization.
+
+In practice, the effective processing length depends on more than just the theoretical context window. Batch size, memory availability, and latency requirements all interact. A model might technically support 100,000 tokens but become impractically slow at that length on consumer hardware. Techniques such as chunking, sliding windows, and retrieval-augmented generation allow systems to work around hard limits by splitting long documents into manageable segments or by retrieving only the most relevant passages.
+
+Another consideration is the quality of processing across different lengths. Models often exhibit "lost in the middle" phenomena, where information positioned in the middle of very long contexts receives less attention than content at the beginning or end. This degradation means that simply increasing the window size does not guarantee uniform comprehension across the entire document.
+
+Ultimately, document length processing remains an active area of research and engineering. The interplay between hardware capabilities, architectural innovations, and practical deployment needs continues to push the boundaries of what language models can read, understand, and synthesize in a single pass.

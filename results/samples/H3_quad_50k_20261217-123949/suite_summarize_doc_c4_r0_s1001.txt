@@ -1,0 +1,32 @@
+Here is a summary of the key command-line options for a new user:
+
+**General & Information**
+*   **Help & Version:** Use `-h` (or `--help`) to see usage instructions and `--version` to check the build info. You can use `--list-devices` to see available hardware.
+
+**Performance & Threads**
+*   **Threads:** Use `-t` to set the number of CPU threads for generation and `-tb` for batch/prompt processing.
+*   **CPU Affinity:** Use `-C` (mask) or `-Cr` (range) to restrict execution to specific CPUs.
+*   **Process Priority:** Use `--prio` to set the priority level (e.g., 0 for normal, 2 for high).
+*   **NUMA:** Use `--numa` (e.g., distribute, isolate) to optimize for Non-Uniform Memory Access systems.
+
+**Generation & Context**
+*   **Context Size:** Use `-c` to set the prompt context window size (0 loads default from the model).
+*   **Token Limit:** Use `-n` to set the maximum number of tokens to generate.
+*   **Batch Size:** Use `-b` to define the logical maximum batch size.
+*   **RoPE Scaling:** Use `--rope-scaling` (linear, yarn) or `--rope-scale` to adjust context expansion methods.
+
+**Memory Management (KV Cache)**
+*   **Data Types:** Use `-ctk` and `-ctv` to change the KV cache data types (e.g., `f16`, `q8_0`, `q4_0`) to save memory.
+*   **Offloading:** Use `-kvo` to toggle KV cache offloading (enabled by default).
+*   **GPU Memory:** Use `--kv-gpu-tokens` to control how many key-value cells remain in GPU memory versus being sealed in RAM.
+
+**Model Loading & Offloading**
+*   **Device Selection:** Use `-dev` to select specific devices (GPUs) for offloading.
+*   **Load Mode:** Use `-lm` to choose how the model loads (e.g., `mmap`, `mlock` to prevent swapping, or `dio` for DirectIO).
+*   **MoE Weights:** Use `-cmoe` or `-ncmoe` to keep Mixture of Experts (MoE) weights on the CPU instead of the GPU.
+*   **Tensor Overrides:** Use `-ot` to manually override the buffer type for specific tensors.
+
+**Advanced Features**
+*   **Bash Completion:** Use `--completion-bash` to generate a script for shell auto-completion.
+*   **RPC Servers:** Use `--rpc` to connect to remote servers via a comma-separated list (host:port).
+*   **Flash Attention:** Use `-fa` to enable or disable Flash Attention for performance gains.

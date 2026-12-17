@@ -1,0 +1,728 @@
+0.00.476.994 I srv  llama_server: initializing ...
+0.00.477.027 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+0.01.076.757 I speculative: no Qwen4 DFlash 2 companion beside model; using built-in MTP
+0.01.076.805 I speculative: MTPUB sets LLAMA_UB_SMALL_CARD_CAP=0 unless set (named table exception, qwen4exp row env_exceptions): built-in MTP, slot context 153600 <= LLAMA_QWEN4_MTP_CTX_MAX 163840 -> ub 4096 ceiling
+0.01.076.809 I FYI: mode-biased MTP (--spec-mb-mtp) is on by default with MTP drafting. To turn it off: --no-spec-mb-mtp
+0.01.076.815 I speculative: MTP drafter on by default for qwen4exp (nextn=1): draft-mtp-adaptive, n-max 6, n-min-adaptive 3, p-min 0, vocab map auto; --spec-type none disables
+0.01.277.136 I speculative: no Qwen4 DFlash 2 companion beside model; using built-in MTP
+0.01.277.183 I speculative: MTPUB sets LLAMA_UB_SMALL_CARD_CAP=0 unless set (named table exception, qwen4exp row env_exceptions): built-in MTP, slot context 153600 <= LLAMA_QWEN4_MTP_CTX_MAX 163840 -> ub 4096 ceiling
+0.01.277.187 I FYI: mode-biased MTP (--spec-mb-mtp) is on by default with MTP drafting. To turn it off: --no-spec-mb-mtp
+0.01.277.192 I speculative: MTP drafter on by default for qwen4exp (nextn=1): draft-mtp-adaptive, n-max 6, n-min-adaptive 3, p-min 0, vocab map auto; --spec-type none disables
+0.06.234.133 I srv         build: [TSP35-ONEGPU] single slot, MoE model (qwen4exp) fits one GPU: running on CUDA0 only (faster than the layer split at 1 user; LLAMA_ONEGPU_AUTO=0 keeps the layer split)
+0.06.431.639 I speculative: no Qwen4 DFlash 2 companion beside model; using built-in MTP
+0.06.431.682 I speculative: MTPUB sets LLAMA_UB_SMALL_CARD_CAP=0 unless set (named table exception, qwen4exp row env_exceptions): built-in MTP, slot context 153600 <= LLAMA_QWEN4_MTP_CTX_MAX 163840 -> ub 4096 ceiling
+0.06.431.687 I FYI: mode-biased MTP (--spec-mb-mtp) is on by default with MTP drafting. To turn it off: --no-spec-mb-mtp
+0.06.431.692 I speculative: MTP drafter on by default for qwen4exp (nextn=1): draft-mtp-adaptive, n-max 6, n-min-adaptive 3, p-min 0, vocab map auto; --spec-type none disables
+0.06.432.699 W srv  server_setup: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.06.438.209 I copy mode: off (tail = 0)
+0.06.438.262 I copy-first snapshot form (LLAMA_RTB_GDNSNAP): ENGAGED, span cap = 4, n_rs_seq = 6
+0.06.438.265 I copy-first: on (max span = 4)
+0.06.438.500 I srv    load_model: loading model '<data>\models\Qwen4-35B-A3B-ATX-24GB-4.6bpw.gguf'
+0.06.438.577 I common_init_result: dynamic ub ceiling 4096 (-b 4096) for the smallest GPU total 24575 MiB (auto: no -ub/-b given; 24 GB-class >= 23552 MiB -> per-arch table (common/arch-defaults.cpp), LLAMA_UB_CEILING, LLAMA_UBDEFAULT=0 off)
+0.09.966.935 I common_params_fit_impl: MoE placement: all experts, weights and KV at ctx 153600 fit on the GPU (3210 MiB left): stock GPU placement, expert arena and MoE cache off (LLAMA_MOEPLACE=0 restores them)
+0.15.672.598 I common_params_fit_impl: MoE placement: all experts, weights and KV at ctx 153600 fit on the GPU (2468 MiB left): stock GPU placement, expert arena and MoE cache off (LLAMA_MOEPLACE=0 restores them)
+0.17.950.758 I cmn  common_fit_a: KV on the card: qwen4exp QSA KV keeps every cell on the GPU at ctx 153600 (-np 1, same placement as host spill; --kv-gpu-tokens N or LLAMA_KVGPU_AUTO=0 seals older cells into host RAM)
+0.17.950.796 I cmn  common_fit_a: built-in MTP at ctx 153600: 256 MiB of VRAM (fit measurement) stay out of the auto-sized expert cache
+0.17.950.805 I cmn  common_init_: MoE cache: mode=off
+0.30.706.596 W llama_context: small card (4502 MiB free): LLAMA_LEAN_PROMPT on (=0 turns it off)
+0.30.706.694 W llama_context: small card (4502 MiB free): prompt host carry + async + keep auto on (LLAMA_SMALL_CARD_AUTO=0 turns them off)
+0.30.871.373 W [SELFCOMMIT] QSA persistent device kpool delta upload active (cap=38912 pools, 760.00 KiB VRAM, mode=on)
+0.31.004.314 W build_qsa_sel: lean prompt engaged: QSA direct lists (512-token batch)
+0.31.098.179 W engaged path (DEFPATH table 2026-11-27.1, arch qwen4exp, card 24g, table on; LLAMA_ENGAGED_REPORT=0 hides this):
+0.31.098.187 W   [ON      ] ub ladder                  dynamic                      UBDEFAULT default (LLAMA_DEEPCTX_LADDER=0 off)
+0.31.098.187 W   [ON      ] ub ceiling (24 GB)         -ub 4096 -b 4096             best -ub 4096 (auto)
+0.31.098.188 W   [ON      ] KV cache                   sjkvarn4/sjkvarn4            SJ-KVaRN 4/4 ship config
+0.31.098.188 W   [ON      ] flash attention            enabled                      FA routes need -fa on/auto
+0.31.098.192 W   [ON      ] drafter                    draft-mtp-adaptive           DFlash 2 companion beside model at -np 1 when present & VRAM fits (draft-dflash, auto:q4df49k, copy-json, copy-first 7), else built-in MTP head (spec-defaults.cpp row qwen4exp: draft-mtp-adaptive, n-max 7 on 24 GB 1u / 3 on -np > 1 or small cards, vocab map auto 65K)
+0.31.098.192 W   [ON      ] draft KV                   resolver/resolver            resolver: quantized draft KV over SJ-KVaRN trunk or MTP, else trunk type
+0.31.098.193 W   [ON      ] lean prompt                1                            free-MiB rule (< 14,336 MiB free after weights, MoE), best auto on 24g
+0.31.098.193 W   [ON      ] parallel                   1                            best -np 1 (one user)
+0.31.098.193 W   [ON      ] GGML_CUDA_Q4P_GDNG         unset                        fused GDN gate projection (default ON in code)
+0.31.098.193 W   [ON      ] GGML_CUDA_Q4P_QKNR         unset                        fused QK norm + RoPE (default ON in code)
+0.31.098.194 W   [ON      ] GGML_CUDA_AI65NL_SK_MAX    unset                        AI65NL bm64 split-K capped at 2 = deterministic atomic sum, same-seed runs repeat (default in code)
+0.31.098.194 W   [ON      ] LLAMA_SPEC_COPY_FIRST_INDEX unset                        flat 2-token bigram index for copy-first src=all (default ON in code)
+0.31.098.194 W   [ON      ] LLAMA_Q4S_WIN_TOPK_REARM   unset                        re-arm GPU top-K after think-block close under LLAMA_Q4S_WIN=1 (default ON in code)
+0.31.098.194 W   [ON      ] LLAMA_PLE_HINT             unset                        early async PLE page prefetch when falling back to on-demand disk reads (no-op when RAM-resident)
+0.31.098.194 W   [ON      ] GGML_CUDA_Q4_QSA_TOPK_HIST unset                        auto multi-CTA 11-bit histogram QSA top-K above 24,576 pools (>196K ctx; =1 forces always, =0 off)
+0.31.098.195 W   [ON      ] GGML_CUDA_Q4_LID_FAST      unset                        auto streaming F16 lightning-indexer rows kernel above 8,192 pools (>64K ctx; 0-ULP, =1 forces always, =0 off)
+0.31.098.195 W   [ON      ] GGML_CUDA_Q4_SJKVARN_COMPACT_DIRECT_SEL unset                        auto direct-sel O(K*T) compact union above 224K ctx (=1 forces always, =0 off)
+0.31.098.195 W   [ON      ] LLAMA_MOE_ONEGRAPH         unset                        GPU-side decode MoE cache lookups on host offload (default ON; no-op when experts resident)
+0.31.098.195 W   [ON      ] GGML_MOE_PREFETCH_ASYNC    unset                        asynchronous device-side MoE expert prefetch (default ON; =0 synchronous fallback)
+0.31.098.195 W   [ON      ] LLAMA_MOE_PREFETCH_AFTER_FFN unset                        schedule next-layer MoE prefetch after post-attention FFN input (default ON)
+0.31.098.195 W   [ON      ] GGML_MOE_PF_YIELD          unset                        yield prefetch copy stream cleanly between layer dispatches (default ON)
+0.31.098.196 W   [ON      ] LLAMA_INK_STREAM_DIRECT    unset                        direct H2D streamed expert copies from page-locked host memory on small cards (default ON for qwen4exp)
+0.31.098.196 W   [ON      ] LLAMA_MTP_KEEP_GPU         unset                        keep MTP nextn layer on GPU under --cpu-moe / small-card fit (default ON)
+0.31.098.197 W   [ON      ] GGML_CUDA_Q4P_MU_LID_FAST  1                            table; MTPLIM L1 multi-user lightning indexer, rounding-level differences only (mode=2 check 0 mismatches at 1e-4 rel); flag-only gate Taichi 3090 300 W: 4u100K +14.35%, 4u32K +9.24%, 1u +0.32%; L12 (with HC_PREFILL_MIN_T=128) 2u..8u +3.5..+13.0% (=0 kill switch)
+0.31.098.197 W   [ON      ] GGML_CUDA_Q4P_HC           1                            table; fused HC projection kernels (exact with HC_EXACT=1)
+0.31.098.197 W   [ON      ] GGML_CUDA_Q4P_HC_EXACT     1                            table; bit-exact HC accumulation
+0.31.098.198 W   [ON      ] GGML_CUDA_P35_HC_DOWN      3                            table; decode hc down: 4-warp staging + 128-thread finish, 2 rows per warp, bit-identical (=0 kill switch, =1 4 rows per warp; PROF35 G01 +3.2% with AI65PF+RBAN, G02 mode 3 +1.0% more, drafter-on flat)
+0.31.098.198 W   [ON      ] GGML_CUDA_P35_AI65PF       1                            table; T=1 dense dp4a matvec weight prefetch before LUT/WHT, bit-identical (=0 kill switch)
+0.31.098.198 W   [ON      ] LLAMA_P35_RBAN             1                            table; direct-index think-start ban after the answer reserve, same tokens banned (=0 kill switch)
+0.31.098.199 W   [ON      ] LLAMA_SAMPLER_RESERVE_KEEP 1                            table; skip the scheduler reserve when a new sampler chain has the reserved composition, same output (=0 kill switch; PROF35 G05 3090 Ti 350 W 6-seed paired 100K +0.14% / 32K +0.26%, text identical)
+0.31.098.199 W   [ON      ] LLAMA_P35_SAMPSIG          1                            table; no reserve when the server drops the GPU top-K sampler at the think close, same output (=0 kill switch; needs RESERVE_KEEP)
+0.31.098.199 W   [ON      ] GGML_CUDA_Q4P_EW           1                            table; fused elementwise decode ops
+0.31.098.200 W   [ON      ] GGML_CUDA_Q4F_GDN_NORM     1                            table; fused NC=4 GDN gated-RMSNorm epilogue + streaming state I/O
+0.31.098.200 W   [ON      ] GGML_CUDA_Q4F_MTP_HC       1                            table; fused Q5_K MTP draft HC projection
+0.31.098.200 W   [ON      ] GGML_CUDA_Q4F_Q8P_GLU      1                            table; fused gate+up+SwiGLU planar Q8_0 decode at T=2..8 (0-ULP)
+0.31.098.200 W   [ON      ] GGML_CUDA_Q4F_Q8P_MMGV24   1                            table; grouped planar Q8_0 Q+K+V at T=2..4 (0-ULP)
+0.31.098.200 W   [ON      ] GGML_CUDA_Q4F_Q8P_NOSPILL  1                            table; spill-free k_q8p_mmv launch bounds (0-ULP)
+0.31.098.201 W   [ON      ] GGML_CUDA_Q4F_DGROUP_M4    1                            table; no-split-K direct-grouped K=512 MoE down kernel with strided ids (0-ULP)
+0.31.098.201 W   [ON      ] GGML_CUDA_Q4F_MOEGLU_FAST  1                            table; high-occupancy K=2048 routed MoE gate+up+SwiGLU kernel with strided ids (0-ULP)
+0.31.098.201 W   [ON      ] GGML_CUDA_Q4F_AI5_K2048    1                            table; compile-time K=2048 AIT5_U verify kernel (0-ULP)
+0.31.098.201 W   [ON      ] GGML_CUDA_Q4_AI4_FAST      1                            table; native sm_86 AmpInt+ 512-K decode + direct-grouped MoE down (0-ULP)
+0.31.098.201 W   [ON      ] GGML_CUDA_Q4_HC_AIPREP     1                            table; fused HC-up + H256 rotated int8 activation prep for AmpInt+ consumers
+0.31.098.202 W   [ON      ] GGML_CUDA_Q4_AI4_MOE_GLU   1                            table; fused AmpInt+ routed-expert gate+up+SwiGLU decode
+0.31.098.202 W   [ON      ] GGML_CUDA_Q4_AI65_GLU      1                            table; fused IMMA AI6.5NL gate+up+GLU verify at T=2..8 (0-ULP)
+0.31.098.202 W   [ON      ] GGML_CUDA_Q4_GDNG_BF16     1                            table; fused BF16 GDN alpha/beta gate GEMV + bias/softplus/sigmoid across 30 GDN layers (0-ULP)
+0.31.098.202 W   [ON      ] GGML_CUDA_Q4P_GDNR_COLS    2                            table; NC=2 GDN recurrent state column tiling (0-ULP, 0 MiB VRAM)
+0.31.098.202 W   [OVERRIDE] LLAMA_PLE_RESIDENT         1                            set before boot; best 0; stream PLE n-gram table on demand from NVMe with auto LLAMA_PLE_HINT=1 (instant boot, zero 20 GiB RAM pin; =1 opts into RAM)
+0.31.098.203 W   [ON      ] LLAMA_PINHOST              auto                         table; pin host experts in place when host RAM headroom allows (streamed small-card prefill and MoE cache)
+0.31.098.203 W   [ON      ] LLAMA_DRAFT_HEAD_Q4        1                            table; Q4_0 MTP draft LM head
+0.31.098.203 W   [ON      ] LLAMA_DRAFT_HOT_AI         1                            table; live 2K prompt-hot vocab refresh on self-contained AI+ compact Q4_0 draft heads (-38 MiB VRAM)
+0.31.098.203 W   [ON      ] GGML_CUDA_Q8P              1                            table; fast Q8_0 decode matvec
+0.31.098.204 W   [ON      ] GGML_CUDA_SMALLGEMV        1                            table; small-dimension decode GEMV
+0.31.098.204 W   [ON      ] GGML_CUDA_ROUTERGATE       1                            table; fused MoE router gate
+0.31.098.204 W   [ON      ] GGML_CUDA_VGEMV_EXP        1                            table; expanded vector GEMV
+0.31.098.204 W   [ON      ] GGML_CUDA_Q4P_MU           1                            table; Q4P multi-use decode path
+0.31.098.204 W   [ON      ] GGML_CUDA_Q4_QSA_TOPK_SPLIT 1                            table; two-stage split top-K QSA indexer
+0.31.098.205 W   [ON      ] GGML_CUDA_Q4_SJKVARN_COMPACT 1                            table; compact 4-bit sparse SJ-KVaRN FA for gqa=8
+0.31.098.205 W   [ON      ] GGML_CUDA_Q4_SJKVARN_COMPACT_PACKED 1                            table; direct 1-bit packed mask scan in compact SJ-KVaRN FA
+0.31.098.205 W   [ON      ] GGML_CUDA_Q4_SJKVARN_COMPACT_FAST_GATHER 1                            table; vectorized fragment K/V gather + live_count[1] early-out in compact SJ-KVaRN FA
+0.31.098.205 W   [ON      ] GGML_CUDA_Q4_ATTN_OUT_PREP 1                            table; Wave 7.1: fused 1-warp TURBO_WHT + attn gate mul + S128 prep after attention (=0 kill switch; =2 verify mode)
+0.31.098.205 W   [ON      ] GGML_CUDA_Q4_FA_FIXUP_FAST 1                            table; Wave 7.1: shared-metadata empty-split-skipping Stream-K fixup for D=256 (=0 kill switch)
+0.31.098.206 W   [ON      ] GGML_CUDA_Q4_SJKVARN_GATHER_COAL 1                            table; Wave 7.2: coalesced SJ-KVaRN compact gather stores (=0 kill switch)
+0.31.098.206 W   [ON      ] LLAMA_Q4S_WIN              1                            table; single-split MTP draft/verify window + SELFCOMMIT (-np 1 only)
+0.31.098.206 W   [ON      ] LLAMA_TOPK_PLAIN           0                            table; keep plain no-draft decode fast under LLAMA_Q4S_WIN=1
+0.31.098.206 W   [ON      ] LLAMA_NK_KV_PAD            4096                         table; coarser deep-context n_kv padding step (-np 1 only; preserves Q4P_MU guard on multi-slot)
+0.31.098.207 W   [ON      ] LLAMA_NK_KV_PAD_MIN        0                            table; SHORTCTX35: use the coarse n_kv pad from the first decode step, not only above 4,096 cells, so short chats do not rebuild every per-width graph at each 256-cell crossing (=4096 restores the old floor)
+0.31.098.207 W   [ON      ] GGML_CUDA_MTP_DRAFT_FAST   1                            table; fused MTP draft head + sampling kernel
+0.31.098.207 W   [ON      ] LLAMA_MTP_DEVICE_FEEDBACK  1                            table; device-side MTP hidden state feedback (-np 1 only)
+0.31.098.207 W   [ON      ] LLAMA_MTP_PIPELINE         0                            table; keep sequential device feedback under PIPESTOP; LLAMA_MTP_PIPELINE=1 opt-in
+0.31.098.208 W   [ON      ] LLAMA_Q4S_DQ               1                            table; device-side draft probability query
+0.31.098.208 W   [ON      ] LLAMA_Q4S_PIPESTOP         0.88                         table; exact keep-then-decide MTP confidence stop
+0.31.098.208 W   [ON      ] LLAMA_Q4S_PIPESTOP_SURV    0.70                         table; cumulative survival floor for PIPESTOP
+0.31.098.208 W   [ON      ] LLAMA_Q4S_PIPESTOP_NMIN    1                            table; minimum kept draft tokens before early stop (2 on 24 GB 2u to avoid w1 stalls now that N=9..16 verify cliff is closed; =1 kill switch)
+0.31.098.208 W   [ON      ] LLAMA_Q4S_PIPESTOP_NMAX    7                            table; allow PIPESTOP MTP draft depth up to 7 on 24 GB 1u and 6 on 24 GB 2u (stays 3 on -np > 2 and <24 GB small cards; =3 kill switch)
+0.31.098.209 W   [ON      ] LLAMA_RTB_GDNSNAP          1                            table; single pre-span GDN snapshot for copy-first (-np 1 only)
+0.31.098.209 W   [ON      ] LLAMA_SPEC_COPY_FIRST      4                            table; exact copy-first lookup spans (max 4, -np 1 only)
+0.31.098.209 W   [ON      ] LLAMA_SPEC_COPY_FIRST_MIN  8                            table; copy-first trigger match length (-np 1 only)
+0.31.098.209 W   [ON      ] LLAMA_SPEC_COPY_FIRST_SRC  all                          table; search prompt and reply for copy-first matches (-np 1 only)
+0.31.098.209 W   [ON      ] LLAMA_SPEC_COPY_FIRST_START 3                            table; initial copy-first span length (-np 1 only)
+0.31.098.210 W   [ON      ] LLAMA_SPEC_COPY_FIRST_COOL 2                            table; copy-first cooldown rounds after poor span (-np 1 only)
+0.31.098.210 W   [OFF     ] GGML_CUDA_Q4_QKNR_QWHT     unset                        gated, default off; Wave 7.2 fused Q plain256 WHT in the QK norm + RoPE kernel: never printed its engaged line in the Wave 7.2 trap or speed arms on the ship config, so it stays opt-in =1 until it engages and passes its =2 check
+0.31.098.211 W   [OFF     ] GGML_CUDA_AI5_VERIFY_W2    unset                        gated, default off; Wave 7.1 AI5 verify W2: opt-in =1 only; about -10% vs baseline and not output-identical (greedy diverged at char 166 and 225 on the two test prompts)
+0.31.098.211 W   [OFF     ] GGML_CUDA_AI4_ID_TOKEN_FIRST unset                        gated, default off; BC-251: gate and up expert matmuls share one activation quantize (_VIEW, _WIDE extend it); exact, gate pending
+0.31.098.211 W   [OFF     ] LLAMA_MOE_COPY_DENSE       unset                        gated, default off; GS12: bridge short gaps in routed expert uploads with one dense copy; exact, gate pending
+0.31.098.213 W   1 lever(s) differ from the 24g best config: LLAMA_PLE_RESIDENT
+0.31.098.290 I cmn          init: llama threadpool init, n_threads = 8
+0.31.098.522 W create: [PLEPF] readers queue mapped-table reads with PrefetchVirtualMemory
+0.31.098.524 W create: [PLEPF] PLE prefetch on: 4 threads, page faults, calls of 4096+ tokens, 16384 tokens ahead
+0.31.098.834 W [NK_KV_PAD] active: decode n_kv pad=4096 (LLAMA_NK_KV_PAD)
+0.31.129.284 W [Q4S-WIN] target window graph allocated: n_tokens=2 n_splits=1
+0.31.150.399 W ggml_cuda_shexp_side_plan: GGML_CUDA_GDN_SIDE=1: GDN gate/beta controls on the side stream (30 of 30 layers in the first planned graph)
+0.31.150.885 W [Q4-AUX-STREAM] engaged: 80 aux-stream overlap run(s) in graph (nodes=4311)
+0.31.173.369 W [Q4_GDNG_BF16] engaged (K=2048, nrows=32, T=2)
+0.31.367.237 W [Q4F-AI5-K2048] engaged: compile-time K=2048 AIT5_U verify (M=12288 N=2 xsh=1)
+0.31.371.155 W [Q4-GDN-WARPSUM4] engaged (nc=2, 20->12 shuffles/tok, 0-ULP)
+0.31.383.888 W [ROUTERGATE] fused router+shexp-gate K=2048 T<=4
+0.31.395.937 W [Q4F-MOEGLU-FAST] engaged (mode=1 fast=2 M=512 K=2048 n_used=8 n_tok=2 ids_s1=256)
+0.31.396.295 W operator (): [MOEGROUP] verify widths 2..8 use exp_turbo_dgroup_s8 (direct-grouped, bit-exact, via Q4_AI4_FAST)
+0.31.396.317 W [Q4F-DGROUP-M4] engaged: no-split-K K=512 (mode=1 warps=4 fast=1 M=2048 n_used=8 n_tok=2 ids_s1=256)
+0.31.497.005 W [Q4-QSA-GATE-FUSE] engaged (path=combine_256, mode=1, rot=2, emit_s128=1, K=4096, T=2)
+0.31.768.959 I common_speculative_init_result: MTP draft context uses the draft-only vocabulary shortlist 'auto:rm24h'
+0.31.768.968 I common_speculative_init_result: draft KV cache: K = q8_0 (inherited from -ctk), V = q8_0 (inherited from -ctv)
+0.31.768.978 I common_speculative_init_result: creating MTP draft context against the target model '<data>\models\Qwen4-35B-A3B-ATX-24GB-4.6bpw.gguf'
+0.32.475.139 W init_draft_vocab: [DRAFTHEADQ4] compact draft head quantized: q6_K -> q4_0, 105.00 MiB -> 72.00 MiB, 622.9 ms
+0.32.475.154 W init_draft_vocab: compact draft head: type q4_0, n_sel 65536, 72.0 MiB on CUDA0, from output.weight (ai65nl) in 0.62 s (8 threads), rows fnv64 57b645a8e5d80ff4
+0.32.495.842 W init_draft_vocab: draft vocabulary shortlist: 65536 of 248320 tokens from built-in flash-next-65536 (Qwen3.8-Flash-Next family, tokenizer 4f951848e41f4b37), map on CUDA0 (256.0 KiB), head output.weight (ai65nl)
+0.32.513.940 W [SELFCOMMIT] QSA persistent device kpool delta upload active (cap=38912 pools, 760.00 KiB VRAM, mode=on)
+0.32.523.159 I srv    load_model: initializing, n_slots = 1, n_ctx_slot = 153600, kv_unified = 'false'
+0.32.523.304 I spec common_specu: exact p/q drafting enabled (default; LLAMA_SPEC_PQ=0 disables): draft tokens are sampled at the request's temperature and verified by rejection sampling
+0.32.523.314 I [Q4S-DQ] engaged: exact p/q verification stays active under reasoning/answer-budget reserve (rbudget without grammar)
+0.32.529.038 W mtp_handoff_init: LLAMA_MTP_B1_HANDOFF=1: per-ubatch device handoff on (staged 0, cpu 0, events 1, arch ok 1, nextn 1, type 0, devices 1)
+0.32.529.237 I spec common_specu: [Q4S-WIN] Qwen4exp MTP keeps target hidden states on device (zero-copy h_nextn_dev, batch_cap=64, ring=64 rows, handoff=1)
+0.32.529.245 W spec common_specu: chained MTP is not supported for this model; using sequential MTP
+0.32.529.402 I spec common_specu: sequential MTP: helper hidden feedback stays on device (LLAMA_MTP_DEVICE_FEEDBACK)
+0.32.529.461 I [Q4S-PIPESTOP] engaged: thr=0.880 surv=0.700 mu_thr=0.840 mu_surv=0.700 n_min=1 n_max=6 pipe=0 feedback=1 chain=0 vgraph=1
+0.32.529.611 I common_speculative_init: copy-first: max span = 4, min match = 8, start = 3, cool = 2, source = all (drafter draft-mtp-adaptive)
+0.32.529.621 I common_speculative_init: copy-first snapshot form: ENGAGED (n_rs_seq = 6, one pre-span snapshot, no per-token snapshots)
+0.32.529.707 I common_speculative_init: hybrid 4-gram relay (--spec-hybrid-ngram): ENGAGED (drafter draft-mtp-adaptive, cold_min=8, deep_cold_min=16@>=32768, hot_min=4, k_start=7, k_step=8, k_max=31, rs_streak=2, wide_min_toks=21, wide_cool=8, cool=4, rs_wide=on, slots=1)
+0.32.536.269 W create: [PLEPF] readers queue mapped-table reads with PrefetchVirtualMemory
+0.32.536.276 W create: [PLEPF] PLE prefetch on: 4 threads, page faults, calls of 4096+ tokens, 256 tokens ahead
+0.32.546.097 W [Q4S-WIN] draft window graph allocated: n_tokens=2 n_splits=1
+0.32.547.803 W [Q4_AI4_FAST] engaged (type=ait4_u2_512, M=2048, N=8, K=4096)
+0.32.551.364 W [Q4F-MOEGLU-FAST] engaged (mode=1 fast=2 M=512 K=2048 n_used=8 n_tok=1 ids_s1=256)
+0.32.556.632 W ggml_cuda_try_fuse_mtp_draft_fast: [MTP-DRAFT-FAST] fused Q4_0 LM-head+TopK+Gather engaged (N=65536, K=2048, k=10, G=256, nodes=11)
+0.32.562.583 I srv    load_model: prompt cache is disabled (explicit setting or RAM fit)
+0.32.562.666 I srv  server_setup: [FNGUARD] expert cache off (set by the fit or --moe-cache off)
+0.32.562.689 I srv  server_setup: [FNGUARD] prompt passes capped at 4096 tokens to fit RAM on a small card; at least 38 passes for slot context 153600
+0.32.562.914 I srv  server_setup: [FNGUARD] effective setup: guarded=0 cache=off cache_MiB=0.00 cache_status=0 B1=off passes_min=38 passes_basis=slot-context B1_groups=runtime threads=8/8 draft_threads=8/8 physical_cores=8 batch=4096 ubatch=4096 context=153600 draft=GPU KV=sjkvarn4/sjkvarn4:scalar(staging:q8_0/q8_0,sink:staging,edge:0@4/4:scalar) draft_KV=sjkvarn4/sjkvarn4:scalar(staging:q8_0/q8_0,sink:staging,edge:0@4/4:scalar) warnings=0 experts=n/a
+0.32.562.955 W srv          init: idle-slot prompt saves are off while the prompt RAM cache is disabled
+0.32.570.035 W srv          init: chat template supports preserving reasoning, it is enabled by default (may use more tokens, disable via --no-reasoning-preserve)
+0.32.570.078 I srv  server_run_i: model loaded
+0.32.570.083 I srv  server_on_li: listening on http://127.0.0.1:8090
+0.33.519.962 I slot get_availabl: id  0 | task -1 | selected slot by LRU, n_tokens = 0, t_last = -1
+0.33.520.151 I slot launch_slot_: id  0 | task -1 | GPU top-K candidate verification enabled
+0.33.520.218 I slot launch_slot_: id  0 | task 0 | processing task, is_child = 0
+0.33.520.369 I srv  ckpt_msg_ste: [CKMSG] periodic checkpoint step 8192 -> 16384 tokens with message-start checkpoints (LLAMA_CKPT_MSG_STEP=N sets it)
+0.33.520.380 I srv   operator (): [CKMSG] message-start checkpoints on (min 256, step 16384, pin system end, exact SJ=1)
+0.33.677.218 W [Q4_MU_WIDE] GDNG_BF16 engaged (K=2048, nrows=32, T=22)
+0.33.761.695 W [Q4_MU_WIDE] MOEGLU_FAST engaged (mw=8 mode=1 fast=2 M=512 K=2048 n_used=8 n_tok=22 routes=176)
+0.33.761.984 W [Q4_MU_WIDE] EXP_DGROUP engaged (type=ait4_u M=2048 K=512 n_used=8 n_tok=22 n_pairs=176)
+0.33.866.246 W [Q4_QKNR_QWHT] engaged (mode=-1, nq=2, T=22)
+0.34.160.487 W state_seq_get_data_async: [CKPTASYNC] engaged: async checkpoint copies on CUDA0 (63.15 MiB; LLAMA_CKPT_ASYNC=0 = off)
+0.34.160.603 I slot  operator (): id  0 | task 0 | [CKMSG] created checkpoint at n_tokens = 22 (reason = end, exact = 0, pinned = 0, total = 1/32)
+0.34.192.562 W [SELFCOMMIT] QSA dev kpool delta fast path engaged (0 B on non-boundary tokens, 20 B on pool boundary/tail rollback)
+0.34.268.263 W srv   operator (): [Q4S-WIN] skipped unused per-round speculative state snapshot (count=1, eff_draft_max=6, n_rs_seq=6; LLAMA_SPEC_SKIP_UNUSED_STATE=0 disables)
+0.34.270.790 W [SMALLGEMV] router/shexp-gate K=2048 T<=4
+0.34.292.151 I spec   pq_sampler: seq 0: p/q draft sampler rebuilt: temp=1.00 top_k=20 top_p=0.95 min_p=0.05
+0.34.379.266 W [SELFCOMMIT] QSA dev kpool delta fast path engaged (0 B on non-boundary tokens, 20 B on pool boundary/tail rollback)
+0.34.586.644 I slot print_timing: id  0 | task 0 | prompt eval time =     747.94 ms /    26 tokens (   28.77 ms per token,    34.76 tokens per second)
+0.34.586.652 I slot print_timing: id  0 | task 0 |        eval time =     318.39 ms /    10 tokens (   35.38 ms per token,    28.27 tokens per second)
+0.34.586.653 I slot print_timing: id  0 | task 0 |       total time =    1066.33 ms /    36 tokens
+0.34.586.654 I slot print_timing: id  0 | task 0 |    graphs reused =          0
+0.34.586.655 I slot print_timing: id  0 | task 0 |   graph reallocs =          0    /     0        (same size) / (changed size)
+0.34.586.663 I slot print_timing: id  0 | task 0 | draft acceptance = 0.50000 (    6 accepted /    12 generated), mean len =  3.00
+0.34.586.691 I slot print_timing: id  0 | task 0 |  round cost by draft width = (w1: 1 rounds, 2.00 tok/round, 110.70 ms/round (draft 23.95, verify 84.46, other 2.29), 18.1 tok/s; w5: 1 rounds, 3.00 tok/round, 104.25 ms/round (draft 5.27, verify 96.91, other 2.07), 28.8 tok/s; w6: 1 rounds, 4.00 tok/round, 103.45 ms/round (draft 4.34, verify 96.94, other 2.17), 38.7 tok/s)
+0.34.586.704 I slot print_timing: id  0 | task 0 | spec pq: n=8 match=7 extra=0 rej=1 mb_kept=0 mean_p_d=0.8766 mean_summin=0.8429
+0.34.586.706 I slot print_timing: id  0 | task 0 | spec pq mb: weighted=8 no_consec_skip=0 kappa=3 alpha=1 pos_weight=0 no_consec=0
+0.34.586.711 I statistics hybrid-ngram: seq = 0, #lookups = 3, #hits = 0, #rounds = 0, #gen tokens = 0, #acc tokens = 0 (0.0%), #full spans = 0, #poor spans = 0, #cooled = 0, max K = 0
+0.34.586.740 I [Q4S-PIPESTOP] stats: seq=0 rounds=3 mean_kept=4.00 stops(cap=1 step=2 surv=0 both=0 other=0) wasted_preq=0
+0.34.586.775 I slot      release: id  0 | task 0 | stop processing: n_tokens = 35, truncated = 0
+0.34.607.322 I slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.271 (> 0.100 thold), f_keep = 0.457
+0.34.607.460 I slot launch_slot_: id  0 | task -1 | GPU top-K candidate verification enabled
+0.34.607.508 I slot launch_slot_: id  0 | task 6 | processing task, is_child = 0
+0.34.660.329 W GGML_CUDA_SPLIT_WAVES_ENGAGED: units=96 nsm=82 smax=4 splits 1 -> 3
+[ai4] grouped cached AI+ GEMV first launch: M=512 K=2048 tokens=55 paired=0
+[ai4] grouped cached AI+ GEMV first launch: M=2048 K=512 tokens=55 paired=0
+0.34.797.916 W [kqtc] on: q4_K 1 q5_K 1 q6_K 1 iq3_s 0, min_n 2, warps 4, q8 cache 1, max rows 0
+0.34.849.127 I slot  operator (): id  0 | task 6 | [CKMSG] created checkpoint at n_tokens = 55 (reason = end, exact = 0, pinned = 0, total = 1/32)
+[spec-tpm] end rounds=3 p=1.000,1.000,0.030,0.000 ms=picks=
+0.36.625.558 I slot print_timing: id  0 | task 6 | prompt eval time =     335.60 ms /    59 tokens (    5.69 ms per token,   175.81 tokens per second)
+0.36.625.568 I slot print_timing: id  0 | task 6 |        eval time =    1682.42 ms /   256 tokens (    6.60 ms per token,   151.57 tokens per second)
+0.36.625.569 I slot print_timing: id  0 | task 6 |       total time =    2018.02 ms /   315 tokens
+0.36.625.570 I slot print_timing: id  0 | task 6 |    graphs reused =         71
+0.36.625.571 I slot print_timing: id  0 | task 6 |   graph reallocs =          0    /     3        (same size) / (changed size)
+0.36.625.580 I slot print_timing: id  0 | task 6 | draft acceptance = 0.72541 (  177 accepted /   244 generated), mean len =  3.30
+0.36.625.616 I slot print_timing: id  0 | task 6 |  round cost by draft width = (w1: 18 rounds, 1.56 tok/round, 15.07 ms/round (draft 0.79, verify 13.64, other 0.64), 103.2 tok/s; w2: 21 rounds, 2.52 tok/round, 15.85 ms/round (draft 1.45, verify 13.64, other 0.77), 159.2 tok/s; w3: 9 rounds, 3.33 tok/round, 24.75 ms/round (draft 2.15, verify 21.89, other 0.71), 134.7 tok/s; w4: 4 rounds, 3.50 tok/round, 44.01 ms/round (draft 2.83, verify 40.00, other 1.18), 79.5 tok/s; w5: 9 rounds, 4.78 tok/round, 26.65 ms/round (draft 3.50, verify 22.32, other 0.84), 179.3 tok/s; w6: 16 rounds, 5.38 tok/round, 22.29 ms/round (draft 4.13, verify 17.35, other 0.81), 241.1 tok/s)
+0.36.625.619 I slot print_timing: id  0 | task 6 | spec pq: n=217 match=174 extra=3 rej=40 mb_kept=0 mean_p_d=0.7875 mean_summin=0.8013
+0.36.625.623 I slot print_timing: id  0 | task 6 | spec pq mb: weighted=217 no_consec_skip=0 kappa=3 alpha=1 pos_weight=0 no_consec=0
+0.36.625.625 I statistics hybrid-ngram: seq = 0, #lookups = 77, #hits = 0, #rounds = 0, #gen tokens = 0, #acc tokens = 0 (0.0%), #full spans = 0, #poor spans = 0, #cooled = 0, max K = 0
+0.36.625.651 I [Q4S-PIPESTOP] stats: seq=0 rounds=77 mean_kept=3.17 stops(cap=17 step=31 surv=0 both=29 other=0) wasted_preq=0
+0.36.625.685 I slot      release: id  0 | task 6 | stop processing: n_tokens = 314, truncated = 0
+0.36.645.901 I slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 1.000 (> 0.100 thold), f_keep = 0.188
+0.36.646.034 I slot launch_slot_: id  0 | task -1 | GPU top-K candidate verification enabled
+0.36.646.086 I slot launch_slot_: id  0 | task 87 | processing task, is_child = 0
+0.36.788.672 I slot  operator (): id  0 | task 87 | [CKMSG] created checkpoint at n_tokens = 55 (reason = end, exact = 0, pinned = 0, total = 1/32)
+[spec-tpm] end rounds=77 p=0.868,0.797,0.551,0.422,0.287,0.163 ms=picks=
+0.36.868.956 I spec   pq_sampler: seq 0: p/q draft sampler rebuilt: temp=1.00 top_k=20 top_p=0.95 min_p=0.05
+0.39.868.903 I slot print_timing: id  0 | task 87 | n_gen =    822, tg = 273.62 t/s, tg_3s = 273.95 t/s
+0.40.507.016 I slot print_timing: id  0 | task 87 | prompt eval time =     222.25 ms /    59 tokens (    3.77 ms per token,   265.47 tokens per second)
+0.40.507.025 I slot print_timing: id  0 | task 87 |        eval time =    3638.66 ms /  1024 tokens (    3.56 ms per token,   281.15 tokens per second)
+0.40.507.026 I slot print_timing: id  0 | task 87 |       total time =    3860.90 ms /  1083 tokens
+0.40.507.027 I slot print_timing: id  0 | task 87 |    graphs reused =        326
+0.40.507.028 I slot print_timing: id  0 | task 87 |   graph reallocs =          0    /     9        (same size) / (changed size)
+0.40.507.037 I slot print_timing: id  0 | task 87 | draft acceptance = 0.76869 (  761 accepted /   990 generated), mean len =  3.92
+0.40.507.072 I slot print_timing: id  0 | task 87 |  round cost by draft width = (w1: 49 rounds, 1.69 tok/round, 9.92 ms/round (draft 0.77, verify 8.54, other 0.61), 170.8 tok/s; w2: 38 rounds, 2.32 tok/round, 11.78 ms/round (draft 1.44, verify 9.66, other 0.68), 196.6 tok/s; w3: 34 rounds, 3.21 tok/round, 13.26 ms/round (draft 2.11, verify 10.44, other 0.71), 241.7 tok/s; w4: 26 rounds, 3.65 tok/round, 15.20 ms/round (draft 2.77, verify 11.69, other 0.74), 240.4 tok/s; w5: 25 rounds, 4.60 tok/round, 15.15 ms/round (draft 3.43, verify 10.96, other 0.77), 303.5 tok/s; w6: 89 rounds, 5.98 tok/round, 15.80 ms/round (draft 4.05, verify 10.97, other 0.78), 378.4 tok/s)
+0.40.507.075 I slot print_timing: id  0 | task 87 | spec pq: n=891 match=734 extra=15 rej=136 mb_kept=6 mean_p_d=0.8276 mean_summin=0.8457
+0.40.507.078 I slot print_timing: id  0 | task 87 | spec pq mb: weighted=891 no_consec_skip=0 kappa=3 alpha=1 pos_weight=0 no_consec=0
+0.40.507.081 I statistics hybrid-ngram: seq = 0, #lookups = 261, #hits = 1, #rounds = 1, #gen tokens = 6, #acc tokens = 6 (100.0%), #full spans = 1, #poor spans = 0, #cooled = 0, max K = 6
+0.40.507.106 I [Q4S-PIPESTOP] stats: seq=0 rounds=260 mean_kept=3.78 stops(cap=88 step=75 surv=0 both=97 other=0) wasted_preq=0
+0.40.507.133 I slot      release: id  0 | task 87 | stop processing: n_tokens = 1082, truncated = 0
+0.40.530.634 I slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 1.000 (> 0.100 thold), f_keep = 0.055
+0.40.530.788 I slot launch_slot_: id  0 | task -1 | GPU top-K candidate verification enabled
+0.40.530.852 I slot launch_slot_: id  0 | task 352 | processing task, is_child = 0
+0.40.662.506 I slot  operator (): id  0 | task 352 | [CKMSG] created checkpoint at n_tokens = 55 (reason = end, exact = 0, pinned = 0, total = 1/32)
+[spec-tpm] end rounds=260 p=0.938,0.948,0.835,0.892,0.765,0.828 ms=picks=
+0.40.735.744 I spec   pq_sampler: seq 0: p/q draft sampler rebuilt: temp=1.00 top_k=20 top_p=0.95 min_p=0.05
+0.43.748.072 I slot print_timing: id  0 | task 352 | n_gen =    785, tg = 260.22 t/s, tg_3s = 260.55 t/s
+0.44.438.621 I slot print_timing: id  0 | task 352 | prompt eval time =     204.32 ms /    59 tokens (    3.46 ms per token,   288.76 tokens per second)
+0.44.438.631 I slot print_timing: id  0 | task 352 |        eval time =    3703.42 ms /  1024 tokens (    3.62 ms per token,   276.23 tokens per second)
+0.44.438.632 I slot print_timing: id  0 | task 352 |       total time =    3907.74 ms /  1083 tokens
+0.44.438.633 I slot print_timing: id  0 | task 352 |    graphs reused =        602
+0.44.438.635 I slot print_timing: id  0 | task 352 |   graph reallocs =          0    /    15        (same size) / (changed size)
+0.44.438.643 I slot print_timing: id  0 | task 352 | draft acceptance = 0.77107 (  741 accepted /   961 generated), mean len =  3.63
+0.44.438.679 I slot print_timing: id  0 | task 352 |  round cost by draft width = (w1: 63 rounds, 1.52 tok/round, 9.62 ms/round (draft 0.77, verify 8.23, other 0.62), 158.5 tok/s; w2: 51 rounds, 2.53 tok/round, 11.31 ms/round (draft 1.43, verify 9.22, other 0.66), 223.6 tok/s; w3: 45 rounds, 3.11 tok/round, 12.73 ms/round (draft 2.12, verify 9.91, other 0.71), 244.4 tok/s; w4: 28 rounds, 3.86 tok/round, 15.06 ms/round (draft 2.76, verify 11.57, other 0.73), 256.0 tok/s; w5: 21 rounds, 4.57 tok/round, 16.84 ms/round (draft 3.42, verify 12.66, other 0.76), 271.5 tok/s; w6: 74 rounds, 6.14 tok/round, 15.84 ms/round (draft 4.03, verify 11.03, other 0.78), 387.3 tok/s)
+0.44.438.683 I slot print_timing: id  0 | task 352 | spec pq: n=881 match=716 extra=18 rej=140 mb_kept=7 mean_p_d=0.8136 mean_summin=0.8288
+0.44.438.685 I slot print_timing: id  0 | task 352 | spec pq mb: weighted=881 no_consec_skip=0 kappa=3 alpha=1 pos_weight=0 no_consec=0
+0.44.438.688 I statistics hybrid-ngram: seq = 0, #lookups = 278, #hits = 1, #rounds = 1, #gen tokens = 6, #acc tokens = 0 (0.0%), #full spans = 0, #poor spans = 1, #cooled = 4, max K = 6
+0.44.438.714 I [Q4S-PIPESTOP] stats: seq=0 rounds=281 mean_kept=3.40 stops(cap=74 step=100 surv=0 both=107 other=0) wasted_preq=0
+0.44.438.741 I slot      release: id  0 | task 352 | stop processing: n_tokens = 1082, truncated = 0
+0.44.456.485 I slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 1.000 (> 0.100 thold), f_keep = 0.055
+0.44.456.609 I slot launch_slot_: id  0 | task -1 | GPU top-K candidate verification enabled
+0.44.456.655 I slot launch_slot_: id  0 | task 637 | processing task, is_child = 0
+0.44.586.369 I slot  operator (): id  0 | task 637 | [CKMSG] created checkpoint at n_tokens = 55 (reason = end, exact = 0, pinned = 0, total = 1/32)
+[spec-tpm] end rounds=281 p=0.929,0.932,0.843,0.684,0.806,0.904 ms=picks=
+0.44.677.813 I spec   pq_sampler: seq 0: p/q draft sampler rebuilt: temp=1.00 top_k=20 top_p=0.95 min_p=0.05
+0.47.680.072 I slot print_timing: id  0 | task 637 | n_gen =    850, tg = 282.73 t/s, tg_3s = 283.06 t/s
+0.48.270.768 I slot print_timing: id  0 | task 637 | prompt eval time =     220.54 ms /    59 tokens (    3.74 ms per token,   267.53 tokens per second)
+0.48.270.777 I slot print_timing: id  0 | task 637 |        eval time =    3593.55 ms /  1024 tokens (    3.51 ms per token,   284.68 tokens per second)
+0.48.270.778 I slot print_timing: id  0 | task 637 |       total time =    3814.09 ms /  1083 tokens
+0.48.270.779 I slot print_timing: id  0 | task 637 |    graphs reused =        880
+0.48.270.780 I slot print_timing: id  0 | task 637 |   graph reallocs =          0    /    21        (same size) / (changed size)
+0.48.270.788 I slot print_timing: id  0 | task 637 | draft acceptance = 0.76660 (  739 accepted /   964 generated), mean len =  3.60
+0.48.270.823 I slot print_timing: id  0 | task 637 |  round cost by draft width = (w1: 78 rounds, 1.67 tok/round, 8.98 ms/round (draft 0.77, verify 7.61, other 0.60), 185.6 tok/s; w2: 37 rounds, 2.54 tok/round, 10.98 ms/round (draft 1.42, verify 8.89, other 0.66), 231.5 tok/s; w3: 41 rounds, 3.34 tok/round, 12.09 ms/round (draft 2.10, verify 9.28, other 0.71), 276.3 tok/s; w4: 28 rounds, 4.25 tok/round, 15.14 ms/round (draft 2.77, verify 11.64, other 0.74), 280.6 tok/s; w5: 23 rounds, 4.65 tok/round, 15.36 ms/round (draft 3.42, verify 11.18, other 0.77), 302.8 tok/s; w6: 77 rounds, 5.66 tok/round, 15.76 ms/round (draft 3.93, verify 11.06, other 0.77), 359.2 tok/s)
+0.48.270.826 I slot print_timing: id  0 | task 637 | spec pq: n=868 match=694 extra=35 rej=132 mb_kept=7 mean_p_d=0.7981 mean_summin=0.8304
+0.48.270.829 I slot print_timing: id  0 | task 637 | spec pq mb: weighted=868 no_consec_skip=0 kappa=3 alpha=1 pos_weight=0 no_consec=0
+0.48.270.831 I statistics hybrid-ngram: seq = 0, #lookups = 276, #hits = 3, #rounds = 3, #gen tokens = 18, #acc tokens = 3 (16.7%), #full spans = 0, #poor spans = 2, #cooled = 8, max K = 6
+0.48.270.856 I [Q4S-PIPESTOP] stats: seq=0 rounds=281 mean_kept=3.37 stops(cap=75 step=103 surv=0 both=103 other=0) wasted_preq=0
+0.48.270.881 I slot      release: id  0 | task 637 | stop processing: n_tokens = 1082, truncated = 0
+0.48.297.682 I slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.309 (> 0.100 thold), f_keep = 0.016
+0.48.297.793 I slot launch_slot_: id  0 | task -1 | GPU top-K candidate verification enabled
+0.48.297.842 I slot launch_slot_: id  0 | task 924 | processing task, is_child = 0
+0.48.431.321 I slot  operator (): id  0 | task 924 | [CKMSG] created checkpoint at n_tokens = 51 (reason = end, exact = 0, pinned = 0, total = 1/32)
+[spec-tpm] end rounds=281 p=0.914,0.827,0.843,0.848,0.801,0.848 ms=picks=
+0.48.527.571 I spec   pq_sampler: seq 0: p/q draft sampler rebuilt: temp=1.00 top_k=20 top_p=0.95 min_p=0.05
+0.51.531.133 I slot print_timing: id  0 | task 924 | n_gen =    544, tg = 180.75 t/s, tg_3s = 181.08 t/s
+0.53.931.430 I slot print_timing: id  0 | task 924 | prompt eval time =     229.10 ms /    55 tokens (    4.17 ms per token,   240.07 tokens per second)
+0.53.931.438 I slot print_timing: id  0 | task 924 |        eval time =    5404.45 ms /   992 tokens (    5.45 ms per token,   183.37 tokens per second)
+0.53.931.439 I slot print_timing: id  0 | task 924 |       total time =    5633.56 ms /  1047 tokens
+0.53.931.440 I slot print_timing: id  0 | task 924 |    graphs reused =       1406
+0.53.931.441 I slot print_timing: id  0 | task 924 |   graph reallocs =          0    /    27        (same size) / (changed size)
+0.53.931.450 I slot print_timing: id  0 | task 924 | draft acceptance = 0.49515 (  459 accepted /   927 generated), mean len =  1.86
+0.53.931.485 I slot print_timing: id  0 | task 924 |  round cost by draft width = (w1: 305 rounds, 1.43 tok/round, 8.70 ms/round (draft 0.77, verify 7.32, other 0.62), 164.3 tok/s; w2: 120 rounds, 2.16 tok/round, 10.62 ms/round (draft 1.43, verify 8.51, other 0.68), 203.1 tok/s; w3: 67 rounds, 2.70 tok/round, 11.71 ms/round (draft 2.10, verify 8.89, other 0.71), 230.8 tok/s; w4: 25 rounds, 2.72 tok/round, 15.27 ms/round (draft 2.78, verify 11.78, other 0.72), 178.1 tok/s; w5: 9 rounds, 2.89 tok/round, 17.24 ms/round (draft 3.41, verify 13.08, other 0.74), 167.6 tok/s; w6: 6 rounds, 3.50 tok/round, 25.69 ms/round (draft 4.07, verify 20.85, other 0.77), 136.2 tok/s)
+0.53.931.489 I slot print_timing: id  0 | task 924 | spec pq: n=812 match=397 extra=53 rej=352 mb_kept=10 mean_p_d=0.4838 mean_summin=0.5303
+0.53.931.492 I slot print_timing: id  0 | task 924 | spec pq mb: weighted=812 no_consec_skip=0 kappa=3 alpha=1 pos_weight=0 no_consec=0
+0.53.931.494 I statistics hybrid-ngram: seq = 0, #lookups = 532, #hits = 0, #rounds = 0, #gen tokens = 0, #acc tokens = 0 (0.0%), #full spans = 0, #poor spans = 0, #cooled = 0, max K = 0
+0.53.931.520 I [Q4S-PIPESTOP] stats: seq=0 rounds=532 mean_kept=1.74 stops(cap=6 step=175 surv=0 both=351 other=0) wasted_preq=0
+0.53.931.545 I slot      release: id  0 | task 924 | stop processing: n_tokens = 1046, truncated = 0
+0.53.960.131 I slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 1.000 (> 0.100 thold), f_keep = 0.053
+0.53.960.253 I slot launch_slot_: id  0 | task -1 | GPU top-K candidate verification enabled
+0.53.960.299 I slot launch_slot_: id  0 | task 1459 | processing task, is_child = 0
+0.54.090.752 I slot  operator (): id  0 | task 1459 | [CKMSG] created checkpoint at n_tokens = 51 (reason = end, exact = 0, pinned = 0, total = 1/32)
+[spec-tpm] end rounds=532 p=0.551,0.465,0.349,0.169,0.059,0.000 ms=picks=
+0.54.199.525 I spec   pq_sampler: seq 0: p/q draft sampler rebuilt: temp=1.00 top_k=20 top_p=0.95 min_p=0.05
+0.57.201.332 I slot print_timing: id  0 | task 1459 | n_gen =    528, tg = 175.53 t/s, tg_3s = 175.86 t/s
+0.59.657.833 I slot print_timing: id  0 | task 1459 | prompt eval time =     238.64 ms /    55 tokens (    4.34 ms per token,   230.47 tokens per second)
+0.59.657.842 I slot print_timing: id  0 | task 1459 |        eval time =    5458.87 ms /  1024 tokens (    5.34 ms per token,   187.40 tokens per second)
+0.59.657.844 I slot print_timing: id  0 | task 1459 |       total time =    5697.51 ms /  1079 tokens
+0.59.657.844 I slot print_timing: id  0 | task 1459 |    graphs reused =       1936
+0.59.657.845 I slot print_timing: id  0 | task 1459 |   graph reallocs =          0    /    33        (same size) / (changed size)
+0.59.657.854 I slot print_timing: id  0 | task 1459 | draft acceptance = 0.51155 (  487 accepted /   952 generated), mean len =  1.91
+0.59.657.891 I slot print_timing: id  0 | task 1459 |  round cost by draft width = (w1: 285 rounds, 1.45 tok/round, 8.75 ms/round (draft 0.77, verify 7.35, other 0.62), 166.1 tok/s; w2: 145 rounds, 2.07 tok/round, 10.58 ms/round (draft 1.43, verify 8.46, other 0.68), 195.5 tok/s; w3: 68 rounds, 2.59 tok/round, 11.75 ms/round (draft 2.12, verify 8.92, other 0.71), 220.4 tok/s; w4: 25 rounds, 3.00 tok/round, 15.28 ms/round (draft 2.77, verify 11.77, other 0.74), 196.4 tok/s; w5: 5 rounds, 4.00 tok/round, 20.03 ms/round (draft 3.44, verify 15.82, other 0.77), 199.7 tok/s; w6: 8 rounds, 4.75 tok/round, 18.88 ms/round (draft 4.10, verify 13.93, other 0.84), 251.6 tok/s)
+0.59.657.894 I slot print_timing: id  0 | task 1459 | spec pq: n=844 match=426 extra=46 rej=357 mb_kept=15 mean_p_d=0.5057 mean_summin=0.5593
+0.59.657.897 I slot print_timing: id  0 | task 1459 | spec pq mb: weighted=844 no_consec_skip=0 kappa=3 alpha=1 pos_weight=0 no_consec=0
+0.59.657.899 I statistics hybrid-ngram: seq = 0, #lookups = 536, #hits = 0, #rounds = 0, #gen tokens = 0, #acc tokens = 0 (0.0%), #full spans = 0, #poor spans = 0, #cooled = 0, max K = 0
+0.59.657.925 I [Q4S-PIPESTOP] stats: seq=0 rounds=536 mean_kept=1.78 stops(cap=9 step=178 surv=0 both=349 other=0) wasted_preq=0
+0.59.657.949 I slot      release: id  0 | task 1459 | stop processing: n_tokens = 1078, truncated = 0
+0.59.678.076 I slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 1.000 (> 0.100 thold), f_keep = 0.051
+0.59.678.190 I slot launch_slot_: id  0 | task -1 | GPU top-K candidate verification enabled
+0.59.678.242 I slot launch_slot_: id  0 | task 1998 | processing task, is_child = 0
+0.59.811.071 I slot  operator (): id  0 | task 1998 | [CKMSG] created checkpoint at n_tokens = 51 (reason = end, exact = 0, pinned = 0, total = 1/32)
+[spec-tpm] end rounds=536 p=0.748,0.468,0.424,0.270,0.111,0.000 ms=picks=
+0.59.905.604 I spec   pq_sampler: seq 0: p/q draft sampler rebuilt: temp=1.00 top_k=20 top_p=0.95 min_p=0.05
+1.00.324.266 W srv   operator (): [Q4S-WIN] skipped unused per-round speculative state snapshot (count=2000, eff_draft_max=6, n_rs_seq=6; LLAMA_SPEC_SKIP_UNUSED_STATE=0 disables)
+1.02.908.525 I slot print_timing: id  0 | task 1998 | n_gen =    519, tg = 172.47 t/s, tg_3s = 172.80 t/s
+1.05.378.223 I slot print_timing: id  0 | task 1998 | prompt eval time =     226.79 ms /    55 tokens (    4.12 ms per token,   242.52 tokens per second)
+1.05.378.232 I slot print_timing: id  0 | task 1998 |        eval time =    5473.17 ms /  1024 tokens (    5.35 ms per token,   186.91 tokens per second)
+1.05.378.233 I slot print_timing: id  0 | task 1998 |       total time =    5699.96 ms /  1079 tokens
+1.05.378.234 I slot print_timing: id  0 | task 1998 |    graphs reused =       2470
+1.05.378.235 I slot print_timing: id  0 | task 1998 |   graph reallocs =          0    /    39        (same size) / (changed size)
+1.05.378.243 I slot print_timing: id  0 | task 1998 | draft acceptance = 0.50682 (  483 accepted /   953 generated), mean len =  1.89
+1.05.378.279 I slot print_timing: id  0 | task 1998 |  round cost by draft width = (w1: 293 rounds, 1.43 tok/round, 8.75 ms/round (draft 0.77, verify 7.38, other 0.61), 163.1 tok/s; w2: 146 rounds, 2.16 tok/round, 10.66 ms/round (draft 1.49, verify 8.50, other 0.67), 202.5 tok/s; w3: 56 rounds, 2.68 tok/round, 11.86 ms/round (draft 2.10, verify 9.06, other 0.69), 225.9 tok/s; w4: 29 rounds, 2.93 tok/round, 13.79 ms/round (draft 2.76, verify 10.32, other 0.72), 212.5 tok/s; w5: 12 rounds, 3.08 tok/round, 16.58 ms/round (draft 3.42, verify 12.40, other 0.76), 186.0 tok/s; w6: 4 rounds, 4.50 tok/round, 22.73 ms/round (draft 4.10, verify 17.84, other 0.78), 198.0 tok/s)
+1.05.378.282 I slot print_timing: id  0 | task 1998 | spec pq: n=837 match=421 extra=47 rej=354 mb_kept=15 mean_p_d=0.4987 mean_summin=0.5521
+1.05.378.285 I slot print_timing: id  0 | task 1998 | spec pq mb: weighted=837 no_consec_skip=0 kappa=3 alpha=1 pos_weight=0 no_consec=0
+1.05.378.287 I statistics hybrid-ngram: seq = 0, #lookups = 540, #hits = 0, #rounds = 0, #gen tokens = 0, #acc tokens = 0 (0.0%), #full spans = 0, #poor spans = 0, #cooled = 0, max K = 0
+1.05.378.312 I [Q4S-PIPESTOP] stats: seq=0 rounds=540 mean_kept=1.76 stops(cap=5 step=184 surv=0 both=351 other=0) wasted_preq=0
+1.05.378.336 I slot      release: id  0 | task 1998 | stop processing: n_tokens = 1078, truncated = 0
+1.05.399.280 I slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.155 (> 0.100 thold), f_keep = 0.015
+1.05.399.386 I slot launch_slot_: id  0 | task -1 | GPU top-K candidate verification enabled
+1.05.399.432 I slot launch_slot_: id  0 | task 2541 | processing task, is_child = 0
+1.05.580.284 I slot  operator (): id  0 | task 2541 | [CKMSG] created checkpoint at n_tokens = 99 (reason = end, exact = 0, pinned = 0, total = 1/32)
+[spec-tpm] end rounds=540 p=0.694,0.588,0.413,0.218,0.057,1.000 ms=picks=
+1.05.671.113 I spec   pq_sampler: seq 0: p/q draft sampler rebuilt: temp=1.00 top_k=20 top_p=0.95 min_p=0.05
+1.08.681.921 I slot print_timing: id  0 | task 2541 | n_gen =    838, tg = 277.95 t/s, tg_3s = 278.28 t/s
+1.09.209.360 I slot print_timing: id  0 | task 2541 | prompt eval time =     271.10 ms /   103 tokens (    2.63 ms per token,   379.93 tokens per second)
+1.09.209.369 I slot print_timing: id  0 | task 2541 |        eval time =    3538.80 ms /  1024 tokens (    3.46 ms per token,   289.08 tokens per second)
+1.09.209.371 I slot print_timing: id  0 | task 2541 |       total time =    3809.90 ms /  1127 tokens
+1.09.209.371 I slot print_timing: id  0 | task 2541 |    graphs reused =       2716
+1.09.209.372 I slot print_timing: id  0 | task 2541 |   graph reallocs =          0    /    45        (same size) / (changed size)
+1.09.209.380 I slot print_timing: id  0 | task 2541 | draft acceptance = 0.79814 (  771 accepted /   966 generated), mean len =  4.06
+1.09.209.416 I slot print_timing: id  0 | task 2541 |  round cost by draft width = (w1: 54 rounds, 1.61 tok/round, 9.91 ms/round (draft 0.77, verify 8.54, other 0.60), 162.5 tok/s; w2: 36 rounds, 2.36 tok/round, 12.11 ms/round (draft 1.44, verify 10.00, other 0.66), 194.9 tok/s; w3: 25 rounds, 3.20 tok/round, 14.10 ms/round (draft 2.12, verify 11.29, other 0.70), 226.9 tok/s; w4: 21 rounds, 4.10 tok/round, 15.99 ms/round (draft 2.79, verify 12.48, other 0.73), 256.0 tok/s; w5: 15 rounds, 4.80 tok/round, 18.56 ms/round (draft 3.45, verify 14.34, other 0.77), 258.7 tok/s; w6: 101 rounds, 6.07 tok/round, 15.85 ms/round (draft 3.92, verify 11.17, other 0.76), 383.0 tok/s)
+1.09.209.418 I slot print_timing: id  0 | task 2541 | spec pq: n=875 match=746 extra=19 rej=106 mb_kept=4 mean_p_d=0.8545 mean_summin=0.8783
+1.09.209.421 I slot print_timing: id  0 | task 2541 | spec pq mb: weighted=875 no_consec_skip=0 kappa=3 alpha=1 pos_weight=0 no_consec=0
+1.09.209.424 I statistics hybrid-ngram: seq = 0, #lookups = 165, #hits = 5, #rounds = 5, #gen tokens = 30, #acc tokens = 2 (6.7%), #full spans = 0, #poor spans = 5, #cooled = 87, max K = 6
+1.09.209.448 I [Q4S-PIPESTOP] stats: seq=0 rounds=247 mean_kept=3.79 stops(cap=97 step=72 surv=0 both=78 other=0) wasted_preq=0
+1.09.209.475 I slot      release: id  0 | task 2541 | stop processing: n_tokens = 1126, truncated = 0
+1.09.233.594 I slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 1.000 (> 0.100 thold), f_keep = 0.091
+1.09.233.706 I slot launch_slot_: id  0 | task -1 | GPU top-K candidate verification enabled
+1.09.233.753 I slot launch_slot_: id  0 | task 2796 | processing task, is_child = 0
+1.09.367.842 I slot  operator (): id  0 | task 2796 | [CKMSG] created checkpoint at n_tokens = 99 (reason = end, exact = 0, pinned = 0, total = 1/32)
+[spec-tpm] end rounds=247 p=0.952,0.864,0.853,0.913,0.810,0.862 ms=picks=
+1.09.460.848 I spec   pq_sampler: seq 0: p/q draft sampler rebuilt: temp=1.00 top_k=20 top_p=0.95 min_p=0.05
+1.12.467.132 I slot print_timing: id  0 | task 2796 | n_gen =    934, tg = 310.30 t/s, tg_3s = 310.63 t/s
+1.12.763.159 I slot print_timing: id  0 | task 2796 | prompt eval time =     226.53 ms /   103 tokens (    2.20 ms per token,   454.68 tokens per second)
+1.12.763.168 I slot print_timing: id  0 | task 2796 |        eval time =    3302.85 ms /  1024 tokens (    3.23 ms per token,   309.73 tokens per second)
+1.12.763.169 I slot print_timing: id  0 | task 2796 |       total time =    3529.38 ms /  1127 tokens
+1.12.763.170 I slot print_timing: id  0 | task 2796 |    graphs reused =       2959
+1.12.763.171 I slot print_timing: id  0 | task 2796 |   graph reallocs =          0    /    51        (same size) / (changed size)
+1.12.763.180 I slot print_timing: id  0 | task 2796 | draft acceptance = 0.81047 (  774 accepted /   955 generated), mean len =  4.11
+1.12.763.215 I slot print_timing: id  0 | task 2796 |  round cost by draft width = (w1: 59 rounds, 1.71 tok/round, 9.29 ms/round (draft 0.78, verify 7.92, other 0.59), 184.2 tok/s; w2: 33 rounds, 2.27 tok/round, 11.34 ms/round (draft 1.46, verify 9.21, other 0.67), 200.4 tok/s; w3: 18 rounds, 3.06 tok/round, 13.33 ms/round (draft 2.13, verify 10.50, other 0.70), 229.3 tok/s; w4: 26 rounds, 4.12 tok/round, 14.21 ms/round (draft 2.80, verify 10.68, other 0.73), 289.7 tok/s; w5: 6 rounds, 5.33 tok/round, 19.12 ms/round (draft 3.43, verify 14.91, other 0.78), 279.0 tok/s; w6: 107 rounds, 6.10 tok/round, 15.48 ms/round (draft 3.89, verify 10.84, other 0.75), 394.2 tok/s)
+1.12.763.218 I slot print_timing: id  0 | task 2796 | spec pq: n=852 match=730 extra=18 rej=94 mb_kept=10 mean_p_d=0.8541 mean_summin=0.8801
+1.12.763.221 I slot print_timing: id  0 | task 2796 | spec pq mb: weighted=852 no_consec_skip=0 kappa=3 alpha=1 pos_weight=0 no_consec=0
+1.12.763.224 I statistics hybrid-ngram: seq = 0, #lookups = 197, #hits = 7, #rounds = 7, #gen tokens = 42, #acc tokens = 16 (38.1%), #full spans = 1, #poor spans = 4, #cooled = 52, max K = 6
+1.12.763.250 I [Q4S-PIPESTOP] stats: seq=0 rounds=242 mean_kept=3.77 stops(cap=101 step=63 surv=0 both=78 other=0) wasted_preq=0
+1.12.763.277 I slot      release: id  0 | task 2796 | stop processing: n_tokens = 1126, truncated = 0
+1.12.793.144 I slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 1.000 (> 0.100 thold), f_keep = 0.091
+1.12.793.253 I slot launch_slot_: id  0 | task -1 | GPU top-K candidate verification enabled
+1.12.793.300 I slot launch_slot_: id  0 | task 3048 | processing task, is_child = 0
+1.12.920.771 I slot  operator (): id  0 | task 3048 | [CKMSG] created checkpoint at n_tokens = 99 (reason = end, exact = 0, pinned = 0, total = 1/32)
+[spec-tpm] end rounds=242 p=0.927,0.826,0.897,0.870,0.892,0.858 ms=picks=
+1.12.993.318 I spec   pq_sampler: seq 0: p/q draft sampler rebuilt: temp=1.00 top_k=20 top_p=0.95 min_p=0.05
+1.16.000.700 I slot print_timing: id  0 | task 3048 | n_gen =    924, tg = 306.86 t/s, tg_3s = 307.19 t/s
+1.16.254.136 I slot print_timing: id  0 | task 3048 | prompt eval time =     199.45 ms /   103 tokens (    1.94 ms per token,   516.41 tokens per second)
+1.16.254.146 I slot print_timing: id  0 | task 3048 |        eval time =    3261.36 ms /  1024 tokens (    3.19 ms per token,   313.67 tokens per second)
+1.16.254.147 I slot print_timing: id  0 | task 3048 |       total time =    3460.81 ms /  1127 tokens
+1.16.254.148 I slot print_timing: id  0 | task 3048 |    graphs reused =       3199
+1.16.254.149 I slot print_timing: id  0 | task 3048 |   graph reallocs =          0    /    57        (same size) / (changed size)
+1.16.254.158 I slot print_timing: id  0 | task 3048 | draft acceptance = 0.83191 (  777 accepted /   934 generated), mean len =  4.16
+1.16.254.193 I slot print_timing: id  0 | task 3048 |  round cost by draft width = (w1: 66 rounds, 1.64 tok/round, 9.29 ms/round (draft 0.79, verify 7.89, other 0.62), 176.1 tok/s; w2: 23 rounds, 2.57 tok/round, 11.78 ms/round (draft 1.45, verify 9.63, other 0.69), 217.7 tok/s; w3: 22 rounds, 3.64 tok/round, 13.02 ms/round (draft 2.13, verify 10.18, other 0.71), 279.2 tok/s; w4: 19 rounds, 4.21 tok/round, 14.62 ms/round (draft 2.79, verify 11.07, other 0.76), 288.0 tok/s; w5: 16 rounds, 5.00 tok/round, 16.29 ms/round (draft 3.52, verify 11.96, other 0.81), 306.9 tok/s; w6: 100 rounds, 6.16 tok/round, 15.52 ms/round (draft 3.85, verify 10.91, other 0.76), 396.9 tok/s)
+1.16.254.196 I slot print_timing: id  0 | task 3048 | spec pq: n=854 match=743 extra=21 rej=87 mb_kept=3 mean_p_d=0.8618 mean_summin=0.8856
+1.16.254.199 I slot print_timing: id  0 | task 3048 | spec pq mb: weighted=854 no_consec_skip=0 kappa=3 alpha=1 pos_weight=0 no_consec=0
+1.16.254.201 I statistics hybrid-ngram: seq = 0, #lookups = 210, #hits = 7, #rounds = 7, #gen tokens = 42, #acc tokens = 10 (23.8%), #full spans = 0, #poor spans = 5, #cooled = 36, max K = 6
+1.16.254.226 I [Q4S-PIPESTOP] stats: seq=0 rounds=239 mean_kept=3.73 stops(cap=93 step=63 surv=0 both=83 other=0) wasted_preq=0
+1.16.254.252 I slot      release: id  0 | task 3048 | stop processing: n_tokens = 1126, truncated = 0
+1.16.277.583 I slot get_availabl: id  0 | task -1 | selected slot by LRU, n_tokens = 1126, t_last = 76203916
+1.16.277.697 I slot launch_slot_: id  0 | task -1 | GPU top-K candidate verification enabled
+1.16.277.745 I slot launch_slot_: id  0 | task 3297 | processing task, is_child = 0
+1.16.414.103 I slot  operator (): id  0 | task 3297 | [CKMSG] created checkpoint at n_tokens = 123 (reason = end, exact = 0, pinned = 0, total = 1/32)
+[spec-tpm] end rounds=239 p=0.893,0.915,0.932,0.931,0.747,0.904 ms=picks=
+1.16.488.393 I spec   pq_sampler: seq 0: p/q draft sampler rebuilt: temp=1.00 top_k=20 top_p=0.95 min_p=0.05
+1.19.496.186 I slot print_timing: id  0 | task 3297 | n_gen =    763, tg = 253.30 t/s, tg_3s = 253.63 t/s
+1.22.507.698 I slot print_timing: id  0 | task 3297 | n_gen =   1508, tg = 250.34 t/s, tg_3s = 247.38 t/s
+1.22.628.613 W [Q4_MU_WIDE] MOEGLU_FAST engaged (mw=4 mode=1 fast=2 M=512 K=2048 n_used=8 n_tok=16 routes=128)
+1.22.675.926 I slot process_toke: id  0 | task 3297 | answer reserve: closing the think block, n_gen = 1536, left = 512, reserve = 512
+1.22.675.940 I slot process_toke: id  0 | task 3297 | answer reserve: think block stays closed (no re-open)
+1.22.762.848 I slot process_toke: id  0 | task 3297 | [Q4S-WIN] re-armed GPU top-K backend sampler after think-block close (n_gen = 1537, bans = 1)
+1.25.511.662 I slot print_timing: id  0 | task 3297 | n_gen =   2029, tg = 224.74 t/s, tg_3s = 173.44 t/s
+1.25.587.872 I slot print_timing: id  0 | task 3297 | prompt eval time =     210.06 ms /   127 tokens (    1.65 ms per token,   604.59 tokens per second)
+1.25.587.881 I slot print_timing: id  0 | task 3297 |        eval time =    9100.05 ms /  2048 tokens (    4.45 ms per token,   224.94 tokens per second)
+1.25.587.882 I slot print_timing: id  0 | task 3297 |       total time =    9310.11 ms /  2175 tokens
+1.25.587.883 I slot print_timing: id  0 | task 3297 |    graphs reused =       3885
+1.25.587.884 I slot print_timing: id  0 | task 3297 |   graph reallocs =          0    /    63        (same size) / (changed size)
+1.25.587.892 I slot print_timing: id  0 | task 3297 | draft acceptance = 0.72172 ( 1346 accepted /  1865 generated), mean len =  2.92
+1.25.587.933 I slot print_timing: id  0 | task 3297 |  round cost by draft width = (w1: 291 rounds, 1.60 tok/round, 9.40 ms/round (draft 0.78, verify 8.02, other 0.60), 169.9 tok/s; w2: 131 rounds, 2.44 tok/round, 14.02 ms/round (draft 1.48, verify 11.80, other 0.73), 173.7 tok/s; w3: 70 rounds, 3.13 tok/round, 13.78 ms/round (draft 2.13, verify 10.93, other 0.72), 227.1 tok/s; w4: 62 rounds, 4.19 tok/round, 15.63 ms/round (draft 2.80, verify 12.07, other 0.75), 268.4 tok/s; w5: 37 rounds, 4.30 tok/round, 18.29 ms/round (draft 3.45, verify 14.05, other 0.79), 234.9 tok/s; w6: 109 rounds, 5.61 tok/round, 16.26 ms/round (draft 3.61, verify 11.89, other 0.76), 344.8 tok/s; w15: 1 rounds, 14.00 tok/round, 145.13 ms/round (draft 0.04, verify 116.89, other 28.20), 96.5 tok/s)
+1.25.587.936 I slot print_timing: id  0 | task 3297 |  checkpoint saves = 1 (25.61 ms/save), reused = 0, wide in-place rollbacks = 1, replayed committed tokens = 0
+1.25.587.938 I slot print_timing: id  0 | task 3297 |  keep-base rounds = 0 / wide rounds = 1, keep-base memory = off, fused snapshot write = yes
+1.25.587.940 I slot print_timing: id  0 | task 3297 | spec pq: n=1610 match=1161 extra=104 rej=320 mb_kept=25 mean_p_d=0.7197 mean_summin=0.7832
+1.25.587.943 I slot print_timing: id  0 | task 3297 | spec pq mb: weighted=1610 no_consec_skip=0 kappa=3 alpha=1 pos_weight=0 no_consec=0
+1.25.587.943 I slot print_timing: id  0 | task 3297 | [Q4S-DQ] rbudget p/q verified positions=410 of 1610
+1.25.587.946 I statistics hybrid-ngram: seq = 0, #lookups = 564, #hits = 15, #rounds = 15, #gen tokens = 99, #acc tokens = 56 (56.6%), #full spans = 5, #poor spans = 8, #cooled = 137, max K = 15
+1.25.587.971 I [Q4S-PIPESTOP] stats: seq=0 rounds=686 mean_kept=2.57 stops(cap=96 step=246 surv=0 both=344 other=0) wasted_preq=0
+1.25.587.999 I slot      release: id  0 | task 3297 | stop processing: n_tokens = 2174, truncated = 0
+1.25.611.750 I slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 1.000 (> 0.100 thold), f_keep = 0.058
+1.25.612.103 I slot launch_slot_: id  0 | task -1 | GPU top-K candidate verification enabled
+1.25.612.150 I slot launch_slot_: id  0 | task 4001 | processing task, is_child = 0
+1.25.903.286 I slot  operator (): id  0 | task 4001 | [CKMSG] created checkpoint at n_tokens = 123 (reason = end, exact = 0, pinned = 0, total = 1/32)
+[spec-tpm] end rounds=686 p=0.800,0.849,0.855,0.735,0.889,0.782 ms=picks=
+1.25.999.198 I spec   pq_sampler: seq 0: p/q draft sampler rebuilt: temp=1.00 top_k=20 top_p=0.95 min_p=0.05
+1.27.096.714 W srv   operator (): [Q4S-WIN] skipped unused per-round speculative state snapshot (count=4000, eff_draft_max=6, n_rs_seq=6; LLAMA_SPEC_SKIP_UNUSED_STATE=0 disables)
+1.29.003.530 I slot print_timing: id  0 | task 4001 | n_gen =    611, tg = 202.80 t/s, tg_3s = 203.13 t/s
+1.32.006.309 I slot print_timing: id  0 | task 4001 | n_gen =   1449, tg = 240.90 t/s, tg_3s = 279.07 t/s
+1.32.326.240 I slot process_toke: id  0 | task 4001 | answer reserve: closing the think block, n_gen = 1536, left = 512, reserve = 512
+1.32.326.247 I slot process_toke: id  0 | task 4001 | answer reserve: think block stays closed (no re-open)
+1.32.412.914 I slot process_toke: id  0 | task 4001 | [Q4S-WIN] re-armed GPU top-K backend sampler after think-block close (n_gen = 1537, bans = 1)
+1.35.011.896 I slot print_timing: id  0 | task 4001 | n_gen =   1983, tg = 219.82 t/s, tg_3s = 177.67 t/s
+1.35.375.286 I slot print_timing: id  0 | task 4001 | prompt eval time =     383.41 ms /   127 tokens (    3.02 ms per token,   331.24 tokens per second)
+1.35.375.297 I slot print_timing: id  0 | task 4001 |        eval time =    9379.72 ms /  2048 tokens (    4.58 ms per token,   218.24 tokens per second)
+1.35.375.298 I slot print_timing: id  0 | task 4001 |       total time =    9763.13 ms /  2175 tokens
+1.35.375.299 I slot print_timing: id  0 | task 4001 |    graphs reused =       4546
+1.35.375.300 I slot print_timing: id  0 | task 4001 |   graph reallocs =          0    /    63        (same size) / (changed size)
+1.35.375.309 I slot print_timing: id  0 | task 4001 | draft acceptance = 0.71406 ( 1371 accepted /  1920 generated), mean len =  3.03
+1.35.375.346 I slot print_timing: id  0 | task 4001 |  round cost by draft width = (w1: 260 rounds, 1.59 tok/round, 10.81 ms/round (draft 0.81, verify 9.36, other 0.64), 146.9 tok/s; w2: 116 rounds, 2.37 tok/round, 12.45 ms/round (draft 1.46, verify 10.29, other 0.70), 190.5 tok/s; w3: 75 rounds, 3.37 tok/round, 14.73 ms/round (draft 2.15, verify 11.84, other 0.74), 229.1 tok/s; w4: 51 rounds, 3.96 tok/round, 17.71 ms/round (draft 2.82, verify 14.11, other 0.78), 223.7 tok/s; w5: 39 rounds, 4.74 tok/round, 20.22 ms/round (draft 3.50, verify 15.90, other 0.83), 234.6 tok/s; w6: 134 rounds, 5.36 tok/round, 16.78 ms/round (draft 3.75, verify 12.24, other 0.79), 319.4 tok/s)
+1.35.375.350 I slot print_timing: id  0 | task 4001 | spec pq: n=1683 match=1241 extra=87 rej=326 mb_kept=29 mean_p_d=0.7349 mean_summin=0.7947
+1.35.375.353 I slot print_timing: id  0 | task 4001 | spec pq mb: weighted=1683 no_consec_skip=0 kappa=3 alpha=1 pos_weight=0 no_consec=0
+1.35.375.354 I slot print_timing: id  0 | task 4001 | [Q4S-DQ] rbudget p/q verified positions=414 of 1683
+1.35.375.357 I statistics hybrid-ngram: seq = 0, #lookups = 250, #hits = 14, #rounds = 14, #gen tokens = 84, #acc tokens = 14 (16.7%), #full spans = 0, #poor spans = 13, #cooled = 425, max K = 6
+1.35.375.390 I [Q4S-PIPESTOP] stats: seq=0 rounds=661 mean_kept=2.78 stops(cap=121 step=215 surv=0 both=325 other=0) wasted_preq=0
+1.35.375.423 I slot      release: id  0 | task 4001 | stop processing: n_tokens = 2174, truncated = 0
+1.35.403.167 I slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 1.000 (> 0.100 thold), f_keep = 0.058
+1.35.403.493 I slot launch_slot_: id  0 | task -1 | GPU top-K candidate verification enabled
+1.35.403.544 I slot launch_slot_: id  0 | task 4680 | processing task, is_child = 0
+1.35.688.106 I slot  operator (): id  0 | task 4680 | [CKMSG] created checkpoint at n_tokens = 123 (reason = end, exact = 0, pinned = 0, total = 1/32)
+[spec-tpm] end rounds=661 p=0.732,0.832,0.758,0.740,0.840,0.701 ms=picks=
+1.35.784.872 I spec   pq_sampler: seq 0: p/q draft sampler rebuilt: temp=1.00 top_k=20 top_p=0.95 min_p=0.05
+1.38.790.867 I slot print_timing: id  0 | task 4680 | n_gen =    623, tg = 206.68 t/s, tg_3s = 207.01 t/s
+1.41.790.991 I slot print_timing: id  0 | task 4680 | n_gen =   1414, tg = 235.12 t/s, tg_3s = 263.66 t/s
+1.42.264.256 I slot process_toke: id  0 | task 4680 | answer reserve: closing the think block, n_gen = 1535, left = 513, reserve = 512
+1.42.264.264 I slot process_toke: id  0 | task 4680 | answer reserve: think block stays closed (no re-open)
+1.42.350.350 I slot process_toke: id  0 | task 4680 | [Q4S-WIN] re-armed GPU top-K backend sampler after think-block close (n_gen = 1536, bans = 1)
+1.44.797.098 I slot print_timing: id  0 | task 4680 | n_gen =   1967, tg = 218.06 t/s, tg_3s = 183.96 t/s
+1.45.085.985 I slot print_timing: id  0 | task 4680 | prompt eval time =     377.84 ms /   127 tokens (    2.98 ms per token,   336.12 tokens per second)
+1.45.085.994 I slot print_timing: id  0 | task 4680 |        eval time =    9304.58 ms /  2048 tokens (    4.55 ms per token,   220.00 tokens per second)
+1.45.085.996 I slot print_timing: id  0 | task 4680 |       total time =    9682.42 ms /  2175 tokens
+1.45.085.996 I slot print_timing: id  0 | task 4680 |    graphs reused =       5207
+1.45.085.998 I slot print_timing: id  0 | task 4680 |   graph reallocs =          0    /    64        (same size) / (changed size)
+1.45.086.006 I slot print_timing: id  0 | task 4680 | draft acceptance = 0.73134 ( 1372 accepted /  1876 generated), mean len =  3.03
+1.45.086.043 I slot print_timing: id  0 | task 4680 |  round cost by draft width = (w1: 273 rounds, 1.68 tok/round, 9.82 ms/round (draft 0.81, verify 8.40, other 0.61), 171.5 tok/s; w2: 111 rounds, 2.46 tok/round, 15.01 ms/round (draft 1.48, verify 12.78, other 0.75), 163.8 tok/s; w3: 73 rounds, 3.36 tok/round, 14.87 ms/round (draft 2.15, verify 11.99, other 0.73), 225.7 tok/s; w4: 48 rounds, 3.90 tok/round, 18.00 ms/round (draft 2.84, verify 14.36, other 0.80), 216.4 tok/s; w5: 50 rounds, 4.52 tok/round, 19.02 ms/round (draft 3.51, verify 14.68, other 0.82), 237.7 tok/s; w6: 120 rounds, 5.47 tok/round, 17.13 ms/round (draft 3.78, verify 12.57, other 0.78), 319.1 tok/s)
+1.45.086.047 I slot print_timing: id  0 | task 4680 | spec pq: n=1641 match=1214 extra=119 rej=282 mb_kept=26 mean_p_d=0.7430 mean_summin=0.8056
+1.45.086.050 I slot print_timing: id  0 | task 4680 | spec pq mb: weighted=1641 no_consec_skip=0 kappa=3 alpha=1 pos_weight=0 no_consec=0
+1.45.086.051 I slot print_timing: id  0 | task 4680 | [Q4S-DQ] rbudget p/q verified positions=430 of 1641
+1.45.086.053 I statistics hybrid-ngram: seq = 0, #lookups = 455, #hits = 12, #rounds = 12, #gen tokens = 72, #acc tokens = 13 (18.1%), #full spans = 0, #poor spans = 10, #cooled = 220, max K = 6
+1.45.086.079 I [Q4S-PIPESTOP] stats: seq=0 rounds=663 mean_kept=2.72 stops(cap=109 step=205 surv=0 both=349 other=0) wasted_preq=0
+1.45.086.111 I slot      release: id  0 | task 4680 | stop processing: n_tokens = 2174, truncated = 0
+1.45.115.097 I slot get_availabl: id  0 | task -1 | selected slot by LRU, n_tokens = 2174, t_last = 105035840
+1.45.115.436 I slot launch_slot_: id  0 | task -1 | GPU top-K candidate verification enabled
+1.45.115.493 I slot launch_slot_: id  0 | task 5358 | processing task, is_child = 0
+1.45.217.028 W ub_loan_begin_fine: [UBSTEP] KV loan engaged: prompt ubatch 4096 rows: compute 1729.39 MiB, 22 KV chunks x 29.27 MiB lent from the unused KV tail (loanable 644 MiB) + 1 owned x 1242.76 MiB (mixed plan, largest tensor 608 MiB, owned budget 1243 MiB, guard 36864 tokens; LLAMA_Q4_MTP_UB=0 off)
+1.45.286.978 E ggml_gallocr_external_fits: borrowed CUDA0 chunk 23 too small (0 bytes, 637534208 bytes needed)
+1.45.286.988 E graph_reserve: failed to allocate compute buffers
+1.45.287.084 W prompt_buffers_resize: dynamic scratch 4096 rows failed in the KV loan: failed to allocate compute pp buffers
+1.45.632.662 W [INKSJD128] SJ node without the packed flag: node_608, T 3072
+1.46.251.089 W stop: [PLEPF] 4096 tokens: 41391 pages (162 MiB) in 40061 reads, guessed in 3.8 ms, 41391 read, last read at 20.7 ms; 2 ubatches waited 0.0 ms in all, 4 readers; bulk mapped runs=0; direct mapped runs=01.46.253.144 I slot  operator (): id  0 | task 5358 | [CKMSG] created checkpoint at n_tokens = 4096 (reason = end, exact = 0, pinned = 0, total = 1/32)
+1.46.597.814 I slot  operator (): id  0 | task 5358 | [CKMSG] created checkpoint at n_tokens = 5057 (reason = last-asst, exact = 1, pinned = 0, total = 2/32)
+[spec-tpm] end rounds=663 p=0.827,0.846,0.868,0.784,0.836,0.835 ms=picks=
+1.46.845.460 W [Q4_SJKVARN_GATHER_COAL] engaged (mode=1, hkv=2, cap=2304)
+1.46.855.985 I spec   pq_sampler: seq 0: p/q draft sampler rebuilt: temp=1.00 top_k=20 top_p=0.95 min_p=0.05
+1.49.854.548 I slot print_timing: id  0 | task 5358 | n_gen =    847, tg = 280.69 t/s, tg_3s = 281.02 t/s
+1.50.327.711 I slot print_timing: id  0 | task 5358 | prompt eval time =    1725.07 ms /  5062 tokens (    0.34 ms per token,  2934.38 tokens per second)
+1.50.327.721 I slot print_timing: id  0 | task 5358 |        eval time =    3487.12 ms /  1024 tokens (    3.41 ms per token,   293.36 tokens per second)
+1.50.327.722 I slot print_timing: id  0 | task 5358 |       total time =    5212.19 ms /  6086 tokens
+1.50.327.723 I slot print_timing: id  0 | task 5358 |    graphs reused =       5372
+1.50.327.724 I slot print_timing: id  0 | task 5358 |   graph reallocs =          0    /    64        (same size) / (changed size)
+1.50.327.732 I slot print_timing: id  0 | task 5358 | draft acceptance = 0.84945 (  852 accepted /  1003 generated), mean len =  5.98
+1.50.327.774 I slot print_timing: id  0 | task 5358 |  round cost by draft width = (w1: 5 rounds, 2.00 tok/round, 31.66 ms/round (draft 0.79, verify 30.00, other 0.87), 63.2 tok/s; w2: 6 rounds, 2.33 tok/round, 29.81 ms/round (draft 1.46, verify 27.42, other 0.93), 78.3 tok/s; w3: 1 rounds, 2.00 tok/round, 90.85 ms/round (draft 2.10, verify 87.10, other 1.65), 22.0 tok/s; w5: 6 rounds, 5.33 tok/round, 33.92 ms/round (draft 3.51, verify 29.41, other 1.00), 157.2 tok/s; w6: 150 rounds, 6.22 tok/round, 15.82 ms/round (draft 3.23, verify 11.84, other 0.75), 393.3 tok/s; w15: 2 rounds, 10.00 tok/round, 119.08 ms/round (draft 0.04, verify 51.71, other 67.33), 84.0 tok/s; w23: 1 rounds, 12.00 tok/round, 245.03 ms/round (draft 0.06, verify 97.85, other 147.12), 49.0 tok/s)
+1.50.327.776 I slot print_timing: id  0 | task 5358 |  checkpoint restores = 2 rounds (8.84 ms/restore state load; their verify + replay decode is folded into the next round's other)
+1.50.327.778 I slot print_timing: id  0 | task 5358 |  checkpoint saves = 3 (13.96 ms/save), reused = 0, wide in-place rollbacks = 0, replayed committed tokens = 0
+1.50.327.779 I slot print_timing: id  0 | task 5358 |  keep-base rounds = 0 / wide rounds = 3, keep-base memory = off, fused snapshot write = yes
+1.50.327.781 I slot print_timing: id  0 | task 5358 | spec pq: n=706 match=684 extra=3 rej=17 mb_kept=2 mean_p_d=0.9711 mean_summin=0.9737
+1.50.327.784 I slot print_timing: id  0 | task 5358 | spec pq mb: weighted=706 no_consec_skip=0 kappa=3 alpha=1 pos_weight=0 no_consec=0
+1.50.327.787 I statistics hybrid-ngram: seq = 0, #lookups = 85, #hits = 41, #rounds = 41, #gen tokens = 281, #acc tokens = 163 (58.0%), #full spans = 17, #poor spans = 16, #cooled = 86, max K = 23
+1.50.327.811 I [Q4S-PIPESTOP] stats: seq=0 rounds=130 mean_kept=5.55 stops(cap=112 step=6 surv=0 both=12 other=0) wasted_preq=0
+1.50.328.083 I slot      release: id  0 | task 5358 | stop processing: n_tokens = 6085, truncated = 0
+1.50.357.187 I slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 1.000 (> 0.100 thold), f_keep = 0.832
+1.50.357.321 I slot launch_slot_: id  0 | task -1 | GPU top-K candidate verification enabled
+1.50.357.373 I slot launch_slot_: id  0 | task 5535 | processing task, is_child = 0
+1.51.263.807 W stop: [PLEPF] 4096 tokens: 41391 pages (162 MiB) in 40061 reads, guessed in 3.9 ms, 41391 read, last read at 14.1 ms; 2 ubatches waited 0.0 ms in all, 4 readers; bulk mapped runs=0; direct mapped runs=01.51.278.845 I slot  operator (): id  0 | task 5535 | [CKMSG] created checkpoint at n_tokens = 4096 (reason = end, exact = 0, pinned = 0, total = 1/32)
+1.51.566.436 I slot  operator (): id  0 | task 5535 | [CKMSG] created checkpoint at n_tokens = 5057 (reason = last-asst, exact = 1, pinned = 0, total = 2/32)
+[spec-tpm] end rounds=130 p=1.000,0.935,0.980,1.000,0.980,0.952 ms=picks=
+1.51.813.984 I spec   pq_sampler: seq 0: p/q draft sampler rebuilt: temp=1.00 top_k=20 top_p=0.95 min_p=0.05
+1.54.812.656 I slot print_timing: id  0 | task 5535 | n_gen =    821, tg = 273.14 t/s, tg_3s = 273.47 t/s
+1.55.369.630 I slot print_timing: id  0 | task 5535 | prompt eval time =    1453.11 ms /  5062 tokens (    0.29 ms per token,  3483.57 tokens per second)
+1.55.369.640 I slot print_timing: id  0 | task 5535 |        eval time =    3559.12 ms /  1024 tokens (    3.48 ms per token,   287.43 tokens per second)
+1.55.369.641 I slot print_timing: id  0 | task 5535 |       total time =    5012.23 ms /  6086 tokens
+1.55.369.642 I slot print_timing: id  0 | task 5535 |    graphs reused =       5536
+1.55.369.643 I slot print_timing: id  0 | task 5535 |   graph reallocs =          0    /    70        (same size) / (changed size)
+1.55.369.651 I slot print_timing: id  0 | task 5535 | draft acceptance = 0.85887 (  852 accepted /   992 generated), mean len =  5.98
+1.55.369.696 I slot print_timing: id  0 | task 5535 |  round cost by draft width = (w1: 5 rounds, 2.00 tok/round, 31.79 ms/round (draft 0.80, verify 30.15, other 0.84), 62.9 tok/s; w2: 8 rounds, 2.00 tok/round, 25.96 ms/round (draft 1.46, verify 23.64, other 0.87), 77.0 tok/s; w3: 2 rounds, 3.50 tok/round, 68.85 ms/round (draft 2.15, verify 65.32, other 1.39), 50.8 tok/s; w4: 1 rounds, 4.00 tok/round, 49.45 ms/round (draft 2.87, verify 45.72, other 0.86), 80.9 tok/s; w5: 4 rounds, 5.25 tok/round, 42.86 ms/round (draft 3.44, verify 38.29, other 1.13), 122.5 tok/s; w6: 148 rounds, 6.28 tok/round, 15.79 ms/round (draft 3.21, verify 11.83, other 0.75), 397.9 tok/s; w15: 2 rounds, 10.50 tok/round, 138.73 ms/round (draft 0.04, verify 71.88, other 66.81), 75.7 tok/s; w23: 1 rounds, 14.00 tok/round, 219.17 ms/round (draft 0.07, verify 96.29, other 122.81), 63.9 tok/s)
+1.55.369.698 I slot print_timing: id  0 | task 5535 |  checkpoint restores = 2 rounds (8.86 ms/restore state load; their verify + replay decode is folded into the next round's other)
+1.55.369.700 I slot print_timing: id  0 | task 5535 |  checkpoint saves = 3 (14.10 ms/save), reused = 0, wide in-place rollbacks = 0, replayed committed tokens = 0
+1.55.369.702 I slot print_timing: id  0 | task 5535 |  keep-base rounds = 0 / wide rounds = 3, keep-base memory = off, fused snapshot write = yes
+1.55.369.704 I slot print_timing: id  0 | task 5535 | spec pq: n=722 match=696 extra=4 rej=22 mb_kept=0 mean_p_d=0.9643 mean_summin=0.9689
+1.55.369.706 I slot print_timing: id  0 | task 5535 | spec pq mb: weighted=722 no_consec_skip=0 kappa=3 alpha=1 pos_weight=0 no_consec=0
+1.55.369.709 I statistics hybrid-ngram: seq = 0, #lookups = 77, #hits = 38, #rounds = 38, #gen tokens = 263, #acc tokens = 152 (57.8%), #full spans = 15, #poor spans = 14, #cooled = 94, max K = 23
+1.55.369.734 I [Q4S-PIPESTOP] stats: seq=0 rounds=133 mean_kept=5.48 stops(cap=114 step=5 surv=0 both=14 other=0) wasted_preq=0
+1.55.370.019 I slot      release: id  0 | task 5535 | stop processing: n_tokens = 6085, truncated = 0
+1.55.395.830 I slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 1.000 (> 0.100 thold), f_keep = 0.832
+1.55.395.970 I slot launch_slot_: id  0 | task -1 | GPU top-K candidate verification enabled
+1.55.396.024 I slot launch_slot_: id  0 | task 5712 | processing task, is_child = 0
+1.56.261.213 W stop: [PLEPF] 4096 tokens: 41391 pages (162 MiB) in 40061 reads, guessed in 3.9 ms, 41391 read, last read at 13.7 ms; 2 ubatches waited 0.0 ms in all, 4 readers; bulk mapped runs=0; direct mapped runs=01.56.276.186 I slot  operator (): id  0 | task 5712 | [CKMSG] created checkpoint at n_tokens = 4096 (reason = end, exact = 0, pinned = 0, total = 1/32)
+1.56.565.459 I slot  operator (): id  0 | task 5712 | [CKMSG] created checkpoint at n_tokens = 5057 (reason = last-asst, exact = 1, pinned = 0, total = 2/32)
+[spec-tpm] end rounds=133 p=0.993,0.920,0.999,0.995,0.983,0.909 ms=picks=
+1.56.811.628 I spec   pq_sampler: seq 0: p/q draft sampler rebuilt: temp=1.00 top_k=20 top_p=0.95 min_p=0.05
+1.59.547.156 I slot print_timing: id  0 | task 5712 | prompt eval time =    1412.11 ms /  5062 tokens (    0.28 ms per token,  3584.70 tokens per second)
+1.59.547.165 I slot print_timing: id  0 | task 5712 |        eval time =    2738.95 ms /   710 tokens (    3.86 ms per token,   258.86 tokens per second)
+1.59.547.166 I slot print_timing: id  0 | task 5712 |       total time =    4151.06 ms /  5772 tokens
+1.59.547.167 I slot print_timing: id  0 | task 5712 |    graphs reused =       5647
+1.59.547.168 I slot print_timing: id  0 | task 5712 |   graph reallocs =          0    /    77        (same size) / (changed size)
+1.59.547.177 I slot print_timing: id  0 | task 5712 | draft acceptance = 0.87040 (  591 accepted /   679 generated), mean len =  6.01
+1.59.547.226 I slot print_timing: id  0 | task 5712 |  round cost by draft width = (w1: 4 rounds, 2.00 tok/round, 37.55 ms/round (draft 0.79, verify 35.85, other 0.91), 53.3 tok/s; w2: 7 rounds, 2.57 tok/round, 27.29 ms/round (draft 1.45, verify 24.97, other 0.86), 94.2 tok/s; w3: 4 rounds, 3.75 tok/round, 42.00 ms/round (draft 2.25, verify 38.73, other 1.02), 89.3 tok/s; w4: 1 rounds, 5.00 tok/round, 91.01 ms/round (draft 2.87, verify 86.97, other 1.17), 54.9 tok/s; w5: 2 rounds, 5.50 tok/round, 70.47 ms/round (draft 3.40, verify 65.68, other 1.39), 78.1 tok/s; w6: 97 rounds, 6.42 tok/round, 16.31 ms/round (draft 3.24, verify 12.31, other 0.76), 393.9 tok/s; w15: 2 rounds, 9.00 tok/round, 98.30 ms/round (draft 0.04, verify 31.72, other 66.54), 91.6 tok/s; w23: 1 rounds, 11.00 tok/round, 219.39 ms/round (draft 0.07, verify 97.06, other 122.25), 50.1 tok/s)
+1.59.547.228 I slot print_timing: id  0 | task 5712 |  checkpoint restores = 2 rounds (8.86 ms/restore state load; their verify + replay decode is folded into the next round's other)
+1.59.547.230 I slot print_timing: id  0 | task 5712 |  checkpoint saves = 3 (13.83 ms/save), reused = 0, wide in-place rollbacks = 0, replayed committed tokens = 0
+1.59.547.232 I slot print_timing: id  0 | task 5712 |  keep-base rounds = 0 / wide rounds = 3, keep-base memory = off, fused snapshot write = yes
+1.59.547.234 I slot print_timing: id  0 | task 5712 | spec pq: n=479 match=462 extra=2 rej=12 mb_kept=3 mean_p_d=0.9638 mean_summin=0.9669
+1.59.547.237 I slot print_timing: id  0 | task 5712 | spec pq mb: weighted=479 no_consec_skip=0 kappa=3 alpha=1 pos_weight=0 no_consec=0
+1.59.547.239 I statistics hybrid-ngram: seq = 0, #lookups = 82, #hits = 26, #rounds = 26, #gen tokens = 191, #acc tokens = 125 (65.4%), #full spans = 14, #poor spans = 8, #cooled = 36, max K = 23
+1.59.547.265 I [Q4S-PIPESTOP] stats: seq=0 rounds=92 mean_kept=5.30 stops(cap=74 step=10 surv=0 both=8 other=0) wasted_preq=0
+1.59.547.554 I slot      release: id  0 | task 5712 | stop processing: n_tokens = 5771, truncated = 0
+1.59.563.863 I slot get_availabl: id  0 | task -1 | selected slot by LRU, n_tokens = 5771, t_last = 119497320
+1.59.564.013 I slot launch_slot_: id  0 | task -1 | GPU top-K candidate verification enabled
+1.59.564.071 I slot launch_slot_: id  0 | task 5836 | processing task, is_child = 0
+2.00.061.687 I slot  operator (): id  0 | task 5836 | [CKMSG] created checkpoint at n_tokens = 1101 (reason = last-asst, exact = 1, pinned = 0, total = 1/32)
+2.00.313.450 I slot  operator (): id  0 | task 5836 | [CKMSG] created checkpoint at n_tokens = 1102 (reason = end, exact = 0, pinned = 0, total = 2/32)
+[spec-tpm] end rounds=92 p=1.000,0.965,0.969,0.950,0.993,0.938 ms=picks=
+2.00.412.485 I spec   pq_sampler: seq 0: p/q draft sampler rebuilt: temp=1.00 top_k=20 top_p=0.95 min_p=0.05
+2.03.417.948 I slot print_timing: id  0 | task 5836 | n_gen =    737, tg = 244.60 t/s, tg_3s = 244.93 t/s
+2.03.515.519 I slot print_timing: id  0 | task 5836 | prompt eval time =     844.82 ms /  1106 tokens (    0.76 ms per token,  1309.16 tokens per second)
+2.03.515.528 I slot print_timing: id  0 | task 5836 |        eval time =    3106.60 ms /   768 tokens (    4.05 ms per token,   246.89 tokens per second)
+2.03.515.529 I slot print_timing: id  0 | task 5836 |       total time =    3951.42 ms /  1874 tokens
+2.03.515.530 I slot print_timing: id  0 | task 5836 |    graphs reused =       5826
+2.03.515.531 I slot print_timing: id  0 | task 5836 |   graph reallocs =          0    /    82        (same size) / (changed size)
+2.03.515.539 I slot print_timing: id  0 | task 5836 | draft acceptance = 0.70889 (  582 accepted /   821 generated), mean len =  4.15
+2.03.515.574 I slot print_timing: id  0 | task 5836 |  round cost by draft width = (w1: 22 rounds, 1.23 tok/round, 13.96 ms/round (draft 0.79, verify 12.49, other 0.68), 87.9 tok/s; w2: 22 rounds, 2.18 tok/round, 15.59 ms/round (draft 1.47, verify 13.39, other 0.73), 140.0 tok/s; w3: 13 rounds, 2.23 tok/round, 20.38 ms/round (draft 2.18, verify 17.48, other 0.73), 109.4 tok/s; w4: 19 rounds, 3.53 tok/round, 19.07 ms/round (draft 2.84, verify 15.40, other 0.83), 184.9 tok/s; w5: 14 rounds, 4.86 tok/round, 22.44 ms/round (draft 3.51, verify 18.06, other 0.87), 216.5 tok/s; w6: 95 rounds, 5.56 tok/round, 15.95 ms/round (draft 3.49, verify 11.70, other 0.75), 348.5 tok/s)
+2.03.515.577 I slot print_timing: id  0 | task 5836 | spec pq: n=633 match=537 extra=0 rej=94 mb_kept=2 mean_p_d=0.8499 mean_summin=0.8514
+2.03.515.580 I slot print_timing: id  0 | task 5836 | spec pq mb: weighted=633 no_consec_skip=0 kappa=3 alpha=1 pos_weight=0 no_consec=0
+2.03.515.582 I statistics hybrid-ngram: seq = 0, #lookups = 77, #hits = 17, #rounds = 17, #gen tokens = 102, #acc tokens = 43 (42.2%), #full spans = 6, #poor spans = 10, #cooled = 108, max K = 6
+2.03.515.607 I [Q4S-PIPESTOP] stats: seq=0 rounds=168 mean_kept=4.28 stops(cap=79 step=41 surv=0 both=48 other=0) wasted_preq=0
+2.03.515.695 I slot      release: id  0 | task 5836 | stop processing: n_tokens = 1873, truncated = 0
+2.03.535.530 I slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 1.000 (> 0.100 thold), f_keep = 0.590
+2.03.535.679 I slot launch_slot_: id  0 | task -1 | GPU top-K candidate verification enabled
+2.03.535.734 I slot launch_slot_: id  0 | task 6025 | processing task, is_child = 0
+2.04.022.103 I slot  operator (): id  0 | task 6025 | [CKMSG] created checkpoint at n_tokens = 1101 (reason = last-asst, exact = 1, pinned = 0, total = 1/32)
+2.04.270.209 I slot  operator (): id  0 | task 6025 | [CKMSG] created checkpoint at n_tokens = 1102 (reason = end, exact = 0, pinned = 0, total = 2/32)
+[spec-tpm] end rounds=168 p=0.792,0.846,0.835,0.807,0.938,0.932 ms=picks=
+2.04.368.028 I spec   pq_sampler: seq 0: p/q draft sampler rebuilt: temp=1.00 top_k=20 top_p=0.95 min_p=0.05
+2.05.577.431 W srv   operator (): [Q4S-WIN] skipped unused per-round speculative state snapshot (count=6000, eff_draft_max=6, n_rs_seq=6; LLAMA_SPEC_SKIP_UNUSED_STATE=0 disables)
+2.07.374.518 I slot print_timing: id  0 | task 6025 | n_gen =    739, tg = 245.18 t/s, tg_3s = 245.51 t/s
+2.07.459.443 I slot print_timing: id  0 | task 6025 | prompt eval time =     828.72 ms /  1106 tokens (    0.75 ms per token,  1334.59 tokens per second)
+2.07.459.452 I slot print_timing: id  0 | task 6025 |        eval time =    3094.96 ms /   768 tokens (    4.04 ms per token,   247.82 tokens per second)
+2.07.459.453 I slot print_timing: id  0 | task 6025 |       total time =    3923.68 ms /  1874 tokens
+2.07.459.454 I slot print_timing: id  0 | task 6025 |    graphs reused =       6000
+2.07.459.455 I slot print_timing: id  0 | task 6025 |   graph reallocs =          0    /    87        (same size) / (changed size)
+2.07.459.464 I slot print_timing: id  0 | task 6025 | draft acceptance = 0.74210 (  587 accepted /   791 generated), mean len =  4.26
+2.07.459.499 I slot print_timing: id  0 | task 6025 |  round cost by draft width = (w1: 22 rounds, 1.36 tok/round, 14.13 ms/round (draft 0.79, verify 12.66, other 0.68), 96.5 tok/s; w2: 18 rounds, 2.00 tok/round, 16.95 ms/round (draft 1.47, verify 14.72, other 0.76), 118.0 tok/s; w3: 16 rounds, 2.94 tok/round, 18.81 ms/round (draft 2.16, verify 15.92, other 0.73), 156.2 tok/s; w4: 21 rounds, 3.86 tok/round, 18.72 ms/round (draft 2.85, verify 15.06, other 0.81), 206.0 tok/s; w5: 17 rounds, 4.71 tok/round, 20.99 ms/round (draft 3.52, verify 16.62, other 0.85), 224.2 tok/s; w6: 86 rounds, 5.73 tok/round, 16.61 ms/round (draft 3.97, verify 11.88, other 0.76), 345.2 tok/s)
+2.07.459.503 I slot print_timing: id  0 | task 6025 | spec pq: n=669 match=575 extra=1 rej=93 mb_kept=0 mean_p_d=0.8607 mean_summin=0.8597
+2.07.459.506 I slot print_timing: id  0 | task 6025 | spec pq mb: weighted=669 no_consec_skip=0 kappa=3 alpha=1 pos_weight=0 no_consec=0
+2.07.459.508 I statistics hybrid-ngram: seq = 0, #lookups = 56, #hits = 6, #rounds = 6, #gen tokens = 36, #acc tokens = 11 (30.6%), #full spans = 1, #poor spans = 5, #cooled = 124, max K = 6
+2.07.459.534 I [Q4S-PIPESTOP] stats: seq=0 rounds=174 mean_kept=4.34 stops(cap=81 step=43 surv=0 both=50 other=0) wasted_preq=0
+2.07.459.621 I slot      release: id  0 | task 6025 | stop processing: n_tokens = 1873, truncated = 0
+2.07.488.945 I slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 1.000 (> 0.100 thold), f_keep = 0.590
+2.07.489.097 I slot launch_slot_: id  0 | task -1 | GPU top-K candidate verification enabled
+2.07.489.148 I slot launch_slot_: id  0 | task 6209 | processing task, is_child = 0
+2.07.971.204 I slot  operator (): id  0 | task 6209 | [CKMSG] created checkpoint at n_tokens = 1101 (reason = last-asst, exact = 1, pinned = 0, total = 1/32)
+2.08.219.677 I slot  operator (): id  0 | task 6209 | [CKMSG] created checkpoint at n_tokens = 1102 (reason = end, exact = 0, pinned = 0, total = 2/32)
+[spec-tpm] end rounds=174 p=0.840,0.848,0.888,0.809,0.909,0.938 ms=picks=
+2.08.320.938 I spec   pq_sampler: seq 0: p/q draft sampler rebuilt: temp=1.00 top_k=20 top_p=0.95 min_p=0.05
+2.11.317.778 I slot print_timing: id  0 | task 6209 | n_gen =    742, tg = 246.97 t/s, tg_3s = 247.30 t/s
+2.11.385.449 I slot print_timing: id  0 | task 6209 | prompt eval time =     828.20 ms /  1106 tokens (    0.75 ms per token,  1335.42 tokens per second)
+2.11.385.458 I slot print_timing: id  0 | task 6209 |        eval time =    3068.07 ms /   768 tokens (    4.00 ms per token,   249.99 tokens per second)
+2.11.385.459 I slot print_timing: id  0 | task 6209 |       total time =    3896.27 ms /  1874 tokens
+2.11.385.460 I slot print_timing: id  0 | task 6209 |    graphs reused =       6173
+2.11.385.460 I slot print_timing: id  0 | task 6209 |   graph reallocs =          0    /    92        (same size) / (changed size)
+2.11.385.469 I slot print_timing: id  0 | task 6209 | draft acceptance = 0.72862 (  588 accepted /   807 generated), mean len =  4.28
+2.11.385.504 I slot print_timing: id  0 | task 6209 |  round cost by draft width = (w1: 22 rounds, 1.14 tok/round, 14.12 ms/round (draft 0.81, verify 12.62, other 0.70), 80.5 tok/s; w2: 22 rounds, 2.23 tok/round, 15.83 ms/round (draft 1.48, verify 13.61, other 0.74), 140.7 tok/s; w3: 9 rounds, 2.89 tok/round, 24.67 ms/round (draft 2.15, verify 21.71, other 0.81), 117.1 tok/s; w4: 14 rounds, 3.50 tok/round, 21.51 ms/round (draft 2.85, verify 17.85, other 0.82), 162.7 tok/s; w5: 14 rounds, 4.14 tok/round, 22.41 ms/round (draft 3.55, verify 18.00, other 0.86), 184.9 tok/s; w6: 98 rounds, 5.71 tok/round, 16.04 ms/round (draft 3.55, verify 11.75, other 0.75), 356.2 tok/s)
+2.11.385.507 I slot print_timing: id  0 | task 6209 | spec pq: n=638 match=545 extra=1 rej=91 mb_kept=1 mean_p_d=0.8520 mean_summin=0.8531
+2.11.385.510 I slot print_timing: id  0 | task 6209 | spec pq mb: weighted=638 no_consec_skip=0 kappa=3 alpha=1 pos_weight=0 no_consec=0
+2.11.385.512 I statistics hybrid-ngram: seq = 0, #lookups = 76, #hits = 17, #rounds = 17, #gen tokens = 102, #acc tokens = 41 (40.2%), #full spans = 5, #poor spans = 10, #cooled = 103, max K = 6
+2.11.385.538 I [Q4S-PIPESTOP] stats: seq=0 rounds=162 mean_kept=4.35 stops(cap=82 step=39 surv=0 both=41 other=0) wasted_preq=0
+2.11.385.625 I slot      release: id  0 | task 6209 | stop processing: n_tokens = 1873, truncated = 0
+2.11.404.576 I slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.372 (> 0.100 thold), f_keep = 0.009
+2.11.404.692 I slot launch_slot_: id  0 | task -1 | GPU top-K candidate verification enabled
+2.11.404.739 I slot launch_slot_: id  0 | task 6392 | processing task, is_child = 0
+2.11.555.202 I slot  operator (): id  0 | task 6392 | [CKMSG] created checkpoint at n_tokens = 39 (reason = end, exact = 0, pinned = 0, total = 1/32)
+[spec-tpm] end rounds=162 p=0.851,0.844,0.839,0.898,0.830,0.927 ms=picks=
+2.11.645.906 I spec   pq_sampler: seq 0: p/q draft sampler rebuilt: temp=1.00 top_k=20 top_p=0.95 min_p=0.05
+2.12.342.628 I slot print_timing: id  0 | task 6392 | prompt eval time =     240.56 ms /    43 tokens (    5.59 ms per token,   178.75 tokens per second)
+2.12.342.636 I slot print_timing: id  0 | task 6392 |        eval time =     697.29 ms /   115 tokens (    6.12 ms per token,   163.49 tokens per second)
+2.12.342.638 I slot print_timing: id  0 | task 6392 |       total time =     937.85 ms /   158 tokens
+2.12.342.638 I slot print_timing: id  0 | task 6392 |    graphs reused =       6215
+2.12.342.640 I slot print_timing: id  0 | task 6392 |   graph reallocs =          0    /    98        (same size) / (changed size)
+2.12.342.648 I slot print_timing: id  0 | task 6392 | draft acceptance = 0.62857 (   66 accepted /   105 generated), mean len =  2.38
+2.12.342.684 I slot print_timing: id  0 | task 6392 |  round cost by draft width = (w1: 24 rounds, 1.50 tok/round, 10.13 ms/round (draft 0.79, verify 8.73, other 0.60), 148.1 tok/s; w2: 11 rounds, 2.64 tok/round, 13.56 ms/round (draft 1.46, verify 11.43, other 0.68), 194.4 tok/s; w3: 3 rounds, 3.00 tok/round, 22.32 ms/round (draft 2.15, verify 19.47, other 0.71), 134.4 tok/s; w4: 3 rounds, 3.33 tok/round, 23.45 ms/round (draft 2.81, verify 19.91, other 0.72), 142.1 tok/s; w5: 4 rounds, 4.00 tok/round, 22.27 ms/round (draft 3.49, verify 17.98, other 0.80), 179.6 tok/s; w6: 3 rounds, 4.67 tok/round, 26.21 ms/round (draft 4.16, verify 21.25, other 0.80), 178.1 tok/s)
+2.12.342.687 I slot print_timing: id  0 | task 6392 | spec pq: n=92 match=58 extra=8 rej=25 mb_kept=1 mean_p_d=0.6575 mean_summin=0.7443
+2.12.342.690 I slot print_timing: id  0 | task 6392 | spec pq mb: weighted=92 no_consec_skip=0 kappa=3 alpha=1 pos_weight=0 no_consec=0
+2.12.342.693 I statistics hybrid-ngram: seq = 0, #lookups = 48, #hits = 0, #rounds = 0, #gen tokens = 0, #acc tokens = 0 (0.0%), #full spans = 0, #poor spans = 0, #cooled = 0, max K = 0
+2.12.342.719 I [Q4S-PIPESTOP] stats: seq=0 rounds=48 mean_kept=2.19 stops(cap=3 step=18 surv=0 both=27 other=0) wasted_preq=0
+2.12.342.742 I slot      release: id  0 | task 6392 | stop processing: n_tokens = 157, truncated = 0
+2.12.363.359 I slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 1.000 (> 0.100 thold), f_keep = 0.274
+2.12.363.473 I slot launch_slot_: id  0 | task -1 | GPU top-K candidate verification enabled
+2.12.363.520 I slot launch_slot_: id  0 | task 6443 | processing task, is_child = 0
+2.12.507.540 I slot  operator (): id  0 | task 6443 | [CKMSG] created checkpoint at n_tokens = 39 (reason = end, exact = 0, pinned = 0, total = 1/32)
+[spec-tpm] end rounds=48 p=0.577,0.383,0.214,0.917,0.941,1.000 ms=picks=
+2.12.586.746 I spec   pq_sampler: seq 0: p/q draft sampler rebuilt: temp=1.00 top_k=20 top_p=0.95 min_p=0.05
+2.13.442.978 I slot print_timing: id  0 | task 6443 | prompt eval time =     222.60 ms /    43 tokens (    5.18 ms per token,   193.17 tokens per second)
+2.13.442.987 I slot print_timing: id  0 | task 6443 |        eval time =     856.80 ms /   140 tokens (    6.16 ms per token,   162.23 tokens per second)
+2.13.442.988 I slot print_timing: id  0 | task 6443 |       total time =    1079.40 ms /   183 tokens
+2.13.442.989 I slot print_timing: id  0 | task 6443 |    graphs reused =       6272
+2.13.442.990 I slot print_timing: id  0 | task 6443 |   graph reallocs =          0    /   104        (same size) / (changed size)
+2.13.442.998 I slot print_timing: id  0 | task 6443 | draft acceptance = 0.54676 (   76 accepted /   139 generated), mean len =  2.21
+2.13.443.036 I slot print_timing: id  0 | task 6443 |  round cost by draft width = (w1: 31 rounds, 1.52 tok/round, 9.88 ms/round (draft 0.79, verify 8.47, other 0.62), 153.5 tok/s; w2: 12 rounds, 1.92 tok/round, 12.94 ms/round (draft 1.45, verify 10.79, other 0.69), 148.1 tok/s; w3: 8 rounds, 2.50 tok/round, 15.66 ms/round (draft 2.16, verify 12.72, other 0.78), 159.6 tok/s; w4: 4 rounds, 4.75 tok/round, 21.17 ms/round (draft 2.86, verify 17.52, other 0.79), 224.3 tok/s; w5: 4 rounds, 3.50 tok/round, 22.49 ms/round (draft 3.49, verify 18.22, other 0.79), 155.6 tok/s; w6: 4 rounds, 4.00 tok/round, 23.83 ms/round (draft 4.37, verify 18.62, other 0.83), 167.9 tok/s)
+2.13.443.039 I slot print_timing: id  0 | task 6443 | spec pq: n=117 match=67 extra=6 rej=40 mb_kept=4 mean_p_d=0.6078 mean_summin=0.6554
+2.13.443.042 I slot print_timing: id  0 | task 6443 | spec pq mb: weighted=117 no_consec_skip=0 kappa=3 alpha=1 pos_weight=0 no_consec=0
+2.13.443.044 I statistics hybrid-ngram: seq = 0, #lookups = 63, #hits = 0, #rounds = 0, #gen tokens = 0, #acc tokens = 0 (0.0%), #full spans = 0, #poor spans = 0, #cooled = 0, max K = 0
+2.13.443.070 I [Q4S-PIPESTOP] stats: seq=0 rounds=63 mean_kept=2.21 stops(cap=4 step=22 surv=0 both=37 other=0) wasted_preq=0
+2.13.443.096 I slot      release: id  0 | task 6443 | stop processing: n_tokens = 182, truncated = 0
+2.13.469.183 I slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 1.000 (> 0.100 thold), f_keep = 0.236
+2.13.469.332 I slot launch_slot_: id  0 | task -1 | GPU top-K candidate verification enabled
+2.13.469.389 I slot launch_slot_: id  0 | task 6509 | processing task, is_child = 0
+2.13.541.853 I slot  operator (): id  0 | task 6509 | [CKMSG] created checkpoint at n_tokens = 39 (reason = end, exact = 0, pinned = 0, total = 1/32)
+[spec-tpm] end rounds=63 p=0.563,0.378,0.192,0.944,0.059,0.000 ms=picks=
+2.13.582.725 I spec   pq_sampler: seq 0: p/q draft sampler rebuilt: temp=1.00 top_k=20 top_p=0.95 min_p=0.05
+2.14.262.340 I slot print_timing: id  0 | task 6509 | prompt eval time =     112.77 ms /    43 tokens (    2.62 ms per token,   381.32 tokens per second)
+2.14.262.347 I slot print_timing: id  0 | task 6509 |        eval time =     680.14 ms /   109 tokens (    6.30 ms per token,   158.79 tokens per second)
+2.14.262.349 I slot print_timing: id  0 | task 6509 |       total time =     792.90 ms /   152 tokens
+2.14.262.349 I slot print_timing: id  0 | task 6509 |    graphs reused =       6310
+2.14.262.350 I slot print_timing: id  0 | task 6509 |   graph reallocs =          0    /   110        (same size) / (changed size)
+2.14.262.359 I slot print_timing: id  0 | task 6509 | draft acceptance = 0.57658 (   64 accepted /   111 generated), mean len =  2.45
+2.14.262.395 I slot print_timing: id  0 | task 6509 |  round cost by draft width = (w1: 20 rounds, 1.60 tok/round, 10.44 ms/round (draft 0.79, verify 9.02, other 0.63), 153.2 tok/s; w2: 3 rounds, 2.00 tok/round, 20.10 ms/round (draft 1.44, verify 17.98, other 0.68), 99.5 tok/s; w3: 11 rounds, 3.18 tok/round, 14.59 ms/round (draft 2.19, verify 11.67, other 0.73), 218.1 tok/s; w4: 3 rounds, 3.33 tok/round, 23.75 ms/round (draft 2.88, verify 20.13, other 0.74), 140.3 tok/s; w5: 2 rounds, 3.50 tok/round, 32.94 ms/round (draft 3.50, verify 28.61, other 0.83), 106.2 tok/s; w6: 5 rounds, 3.60 tok/round, 22.68 ms/round (draft 4.18, verify 17.75, other 0.74), 158.7 tok/s)
+2.14.262.399 I slot print_timing: id  0 | task 6509 | spec pq: n=88 match=60 extra=4 rej=23 mb_kept=1 mean_p_d=0.6788 mean_summin=0.7313
+2.14.262.401 I slot print_timing: id  0 | task 6509 | spec pq mb: weighted=88 no_consec_skip=0 kappa=3 alpha=1 pos_weight=0 no_consec=0
+2.14.262.404 I statistics hybrid-ngram: seq = 0, #lookups = 44, #hits = 0, #rounds = 0, #gen tokens = 0, #acc tokens = 0 (0.0%), #full spans = 0, #poor spans = 0, #cooled = 0, max K = 0
+2.14.262.429 I [Q4S-PIPESTOP] stats: seq=0 rounds=44 mean_kept=2.52 stops(cap=5 step=15 surv=0 both=24 other=0) wasted_preq=0
+2.14.262.452 I slot      release: id  0 | task 6509 | stop processing: n_tokens = 151, truncated = 0
+2.14.317.156 I slot get_availabl: id  0 | task -1 | selected slot by LRU, n_tokens = 151, t_last = 134212249
+2.14.317.317 I slot launch_slot_: id  0 | task -1 | GPU top-K candidate verification enabled
+2.14.317.377 I slot launch_slot_: id  0 | task 6556 | processing task, is_child = 0
+2.15.192.457 W stop: [PLEPF] 4096 tokens: 63786 pages (249 MiB) in 61811 reads, guessed in 4.8 ms, 63786 read, last read at 32.1 ms; 2 ubatches waited 0.0 ms in all, 4 readers; bulk mapped runs=0; direct mapped runs=02.15.972.691 W stop: [PLEPF] 4096 tokens: 63896 pages (250 MiB) in 61949 reads, guessed in 5.0 ms, 63896 read, last read at 30.7 ms; 2 ubatches waited 0.0 ms in all, 4 readers; bulk mapped runs=0; direct mapped runs=02.16.797.622 W stop: [PLEPF] 4096 tokens: 63358 pages (247 MiB) in 61486 reads, guessed in 4.8 ms, 63358 read, last read at 30.1 ms; 2 ubatches waited 0.0 ms in all, 4 readers; bulk mapped runs=0; direct mapped runs=02.17.641.163 W stop: [PLEPF] 4096 tokens: 63651 pages (249 MiB) in 61719 reads, guessed in 4.7 ms, 63651 read, last read at 30.1 ms; 2 ubatches waited 0.0 ms in all, 4 readers; bulk mapped runs=0; direct mapped runs=02.17.642.580 I slot print_timing: id  0 | task 6556 | prompt processing, n_tokens =  16384, progress = 0.51, t =   3.33 s / 4927.45 tokens per second
+2.17.644.499 I slot  operator (): id  0 | task 6556 | [CKMSG] created checkpoint at n_tokens = 16384 (reason = step, exact = 0, pinned = 0, total = 1/32)
+2.18.467.752 W stop: [PLEPF] 4096 tokens: 63844 pages (249 MiB) in 61870 reads, guessed in 4.9 ms, 63844 read, last read at 31.7 ms; 2 ubatches waited 0.0 ms in all, 4 readers; bulk mapped runs=0; direct mapped runs=02.18.469.377 I slot print_timing: id  0 | task 6556 | prompt processing, n_tokens =  20480, progress = 0.64, t =   4.15 s / 4932.72 tokens per second
+2.19.298.248 W stop: [PLEPF] 4096 tokens: 63621 pages (249 MiB) in 61686 reads, guessed in 4.8 ms, 63621 read, last read at 29.7 ms; 2 ubatches waited 0.0 ms in all, 4 readers; bulk mapped runs=0; direct mapped runs=02.19.299.794 I slot print_timing: id  0 | task 6556 | prompt processing, n_tokens =  24576, progress = 0.76, t =   4.98 s / 4932.69 tokens per second
+2.19.314.874 I slot  operator (): id  0 | task 6556 | [CKMSG] created checkpoint at n_tokens = 24576 (reason = end, exact = 0, pinned = 0, total = 2/32)
+2.20.146.024 W stop: [PLEPF] 4096 tokens: 63511 pages (248 MiB) in 61502 reads, guessed in 4.9 ms, 63511 read, last read at 30.9 ms; 2 ubatches waited 0.0 ms in all, 4 readers; bulk mapped runs=0; direct mapped runs=02.20.147.665 I slot print_timing: id  0 | task 6556 | prompt processing, n_tokens =  28672, progress = 0.89, t =   5.83 s / 4917.89 tokens per second
+2.20.161.874 I slot  operator (): id  0 | task 6556 | [CKMSG] created checkpoint at n_tokens = 28672 (reason = end, exact = 0, pinned = 0, total = 3/32)
+2.20.256.899 W ub_loan_begin_fine: [UBSTEP] KV loan engaged: prompt ubatch 3584 rows: compute 1513.40 MiB, 22 KV chunks x 21.91 MiB lent from the unused KV tail (loanable 482 MiB) + 1 owned x 1193.77 MiB (mixed plan, largest tensor 532 MiB, owned budget 1194 MiB, guard 36329 tokens; LLAMA_Q4_MTP_UB=0 off)
+2.20.324.772 E ggml_gallocr_external_fits: borrowed CUDA0 chunk 23 too small (0 bytes, 557842432 bytes needed)
+2.20.324.781 E graph_reserve: failed to allocate compute buffers
+2.20.324.842 W prompt_buffers_resize: dynamic scratch 3584 rows failed in the KV loan: failed to allocate compute pp buffers
+2.20.406.554 W ub_loan_begin_fine: [UBSTEP] KV loan engaged: prompt ubatch 3072 rows: compute 1297.41 MiB, 22 KV chunks x 21.91 MiB lent from the unused KV tail (loanable 482 MiB) + 1 owned x 1140.00 MiB (mixed plan, largest tensor 456 MiB, owned budget 1210 MiB, guard 36329 tokens; LLAMA_Q4_MTP_UB=0 off)
+2.20.472.134 E ggml_gallocr_external_fits: borrowed CUDA0 chunk 23 too small (0 bytes, 201326592 bytes needed)
+2.20.472.142 E graph_reserve: failed to allocate compute buffers
+2.20.472.200 W prompt_buffers_resize: dynamic scratch 3072 rows failed in the KV loan: failed to allocate compute pp buffers
+2.21.406.276 I slot print_timing: id  0 | task 6556 | prompt processing, n_tokens =  32233, progress = 1.00, t =   7.09 s / 4547.06 tokens per second
+2.21.484.662 I slot  operator (): id  0 | task 6556 | [CKMSG] created checkpoint at n_tokens = 32233 (reason = last-asst, exact = 1, pinned = 0, total = 4/32)
+[spec-tpm] end rounds=44 p=0.793,0.914,0.888,0.973,0.941,1.000 ms=picks=
+2.21.732.719 I spec   pq_sampler: seq 0: p/q draft sampler rebuilt: temp=1.00 top_k=20 top_p=0.95 min_p=0.05
+2.24.695.430 I slot print_timing: id  0 | task 6556 | prompt eval time =    7411.60 ms / 32238 tokens (    0.23 ms per token,  4349.67 tokens per second)
+2.24.695.439 I slot print_timing: id  0 | task 6556 |        eval time =    2966.42 ms /   465 tokens (    6.39 ms per token,   156.42 tokens per second)
+2.24.695.440 I slot print_timing: id  0 | task 6556 |       total time =   10378.02 ms / 32703 tokens
+2.24.695.441 I slot print_timing: id  0 | task 6556 |    graphs reused =       6507
+2.24.695.442 I slot print_timing: id  0 | task 6556 |   graph reallocs =          9    /   115        (same size) / (changed size)
+2.24.695.451 I slot print_timing: id  0 | task 6556 | draft acceptance = 0.57871 (  261 accepted /   451 generated), mean len =  2.29
+2.24.695.486 I slot print_timing: id  0 | task 6556 |  round cost by draft width = (w1: 82 rounds, 1.48 tok/round, 10.82 ms/round (draft 0.81, verify 9.37, other 0.64), 136.4 tok/s; w2: 61 rounds, 2.13 tok/round, 12.94 ms/round (draft 1.56, verify 10.66, other 0.72), 164.7 tok/s; w3: 26 rounds, 3.00 tok/round, 16.80 ms/round (draft 2.19, verify 13.83, other 0.78), 178.6 tok/s; w4: 16 rounds, 3.06 tok/round, 20.98 ms/round (draft 2.87, verify 17.32, other 0.79), 146.0 tok/s; w5: 3 rounds, 3.33 tok/round, 52.66 ms/round (draft 3.57, verify 47.91, other 1.18), 63.3 tok/s; w6: 15 rounds, 5.07 tok/round, 23.96 ms/round (draft 4.22, verify 18.89, other 0.85), 211.4 tok/s)
+2.24.695.489 I slot print_timing: id  0 | task 6556 | spec pq: n=393 match=248 extra=12 rej=131 mb_kept=2 mean_p_d=0.6164 mean_summin=0.6562
+2.24.695.492 I slot print_timing: id  0 | task 6556 | spec pq mb: weighted=393 no_consec_skip=0 kappa=3 alpha=1 pos_weight=0 no_consec=0
+2.24.695.494 I statistics hybrid-ngram: seq = 0, #lookups = 203, #hits = 0, #rounds = 0, #gen tokens = 0, #acc tokens = 0 (0.0%), #full spans = 0, #poor spans = 0, #cooled = 0, max K = 0
+2.24.695.520 I [Q4S-PIPESTOP] stats: seq=0 rounds=203 mean_kept=2.22 stops(cap=15 step=69 surv=0 both=119 other=0) wasted_preq=0
+2.24.697.111 I slot      release: id  0 | task 6556 | stop processing: n_tokens = 32702, truncated = 0
+2.24.758.110 I slot get_availabl: id  0 | task -1 | selected slot by LRU, n_tokens = 32702, t_last = 144646934
+2.24.758.270 I slot launch_slot_: id  0 | task -1 | GPU top-K candidate verification enabled
+2.24.758.326 I slot launch_slot_: id  0 | task 6769 | processing task, is_child = 0
+2.24.886.444 W ub_loan_begin_fine: [UBSTEP] KV loan engaged: prompt ubatch 4096 rows: compute 1729.39 MiB, 22 KV chunks x 29.27 MiB lent from the unused KV tail (loanable 644 MiB) + 1 owned x 1177.81 MiB (mixed plan, largest tensor 608 MiB, owned budget 1178 MiB, guard 36864 tokens; LLAMA_Q4_MTP_UB=0 off)
+2.24.957.934 E ggml_gallocr_external_fits: borrowed CUDA0 chunk 23 too small (0 bytes, 742457344 bytes needed)
+2.24.957.943 E graph_reserve: failed to allocate compute buffers
+2.24.958.006 W prompt_buffers_resize: dynamic scratch 4096 rows failed in the KV loan: failed to allocate compute pp buffers
+2.25.041.312 W ub_loan_begin_fine: [UBSTEP] KV loan engaged: prompt ubatch 3072 rows: compute 1297.41 MiB, 22 KV chunks x 29.27 MiB lent from the unused KV tail (loanable 644 MiB) + 1 owned x 1140.00 MiB (mixed plan, largest tensor 456 MiB, owned budget 1210 MiB, guard 36864 tokens; LLAMA_Q4_MTP_UB=0 off)
+2.25.106.637 E ggml_gallocr_external_fits: borrowed CUDA0 chunk 23 too small (0 bytes, 201326592 bytes needed)
+2.25.106.646 E graph_reserve: failed to allocate compute buffers
+2.25.106.712 W prompt_buffers_resize: dynamic scratch 3072 rows failed in the KV loan: failed to allocate compute pp buffers
+2.25.992.451 W stop: [PLEPF] 4096 tokens: 63945 pages (250 MiB) in 62014 reads, guessed in 4.9 ms, 63945 read, last read at 30.8 ms; 2 ubatches waited 0.0 ms in all, 4 readers; bulk mapped runs=0; direct mapped runs=02.26.778.848 W stop: [PLEPF] 4096 tokens: 63793 pages (249 MiB) in 61810 reads, guessed in 4.8 ms, 63793 read, last read at 29.7 ms; 2 ubatches waited 0.0 ms in all, 4 readers; bulk mapped runs=0; direct mapped runs=02.27.619.179 W stop: [PLEPF] 4096 tokens: 64039 pages (250 MiB) in 62017 reads, guessed in 4.7 ms, 64039 read, last read at 29.3 ms; 2 ubatches waited 0.0 ms in all, 4 readers; bulk mapped runs=0; direct mapped runs=02.28.455.798 W stop: [PLEPF] 4096 tokens: 63836 pages (249 MiB) in 61877 reads, guessed in 4.8 ms, 63836 read, last read at 29.1 ms; 2 ubatches waited 0.0 ms in all, 4 readers; bulk mapped runs=0; direct mapped runs=02.28.457.292 I slot print_timing: id  0 | task 6769 | prompt processing, n_tokens =  16384, progress = 0.51, t =   3.70 s / 4429.50 tokens per second
+2.28.472.044 I slot  operator (): id  0 | task 6769 | [CKMSG] created checkpoint at n_tokens = 16384 (reason = step, exact = 0, pinned = 0, total = 1/32)
+2.29.279.194 W stop: [PLEPF] 4096 tokens: 64053 pages (250 MiB) in 62074 reads, guessed in 4.8 ms, 64053 read, last read at 31.4 ms; 2 ubatches waited 0.0 ms in all, 4 readers; bulk mapped runs=0; direct mapped runs=02.29.280.897 I slot print_timing: id  0 | task 6769 | prompt processing, n_tokens =  20480, progress = 0.64, t =   4.52 s / 4528.55 tokens per second
+2.30.097.577 W stop: [PLEPF] 4096 tokens: 64104 pages (250 MiB) in 62083 reads, guessed in 4.9 ms, 64104 read, last read at 28.9 ms; 2 ubatches waited 0.0 ms in all, 4 readers; bulk mapped runs=0; direct mapped runs=02.30.099.055 I slot print_timing: id  0 | task 6769 | prompt processing, n_tokens =  24576, progress = 0.76, t =   5.34 s / 4601.75 tokens per second
+2.30.113.811 I slot  operator (): id  0 | task 6769 | [CKMSG] created checkpoint at n_tokens = 24576 (reason = end, exact = 0, pinned = 0, total = 2/32)
+2.30.941.553 W stop: [PLEPF] 4096 tokens: 63502 pages (248 MiB) in 61525 reads, guessed in 4.8 ms, 63502 read, last read at 30.4 ms; 2 ubatches waited 0.0 ms in all, 4 readers; bulk mapped runs=0; direct mapped runs=02.30.943.150 I slot print_timing: id  0 | task 6769 | prompt processing, n_tokens =  28672, progress = 0.89, t =   6.18 s / 4635.97 tokens per second
+2.30.957.160 I slot  operator (): id  0 | task 6769 | [CKMSG] created checkpoint at n_tokens = 28672 (reason = end, exact = 0, pinned = 0, total = 3/32)
+2.31.049.027 W ub_loan_begin_fine: [UBSTEP] KV loan engaged: prompt ubatch 3584 rows: compute 1513.40 MiB, 22 KV chunks x 21.91 MiB lent from the unused KV tail (loanable 482 MiB) + 1 owned x 1193.78 MiB (mixed plan, largest tensor 532 MiB, owned budget 1194 MiB, guard 36244 tokens; LLAMA_Q4_MTP_UB=0 off)
+2.31.118.482 E ggml_gallocr_external_fits: borrowed CUDA0 chunk 23 too small (0 bytes, 557842432 bytes needed)
+2.31.118.490 E graph_reserve: failed to allocate compute buffers
+2.31.118.549 W prompt_buffers_resize: dynamic scratch 3584 rows failed in the KV loan: failed to allocate compute pp buffers
+2.31.200.121 W ub_loan_begin_fine: [UBSTEP] KV loan engaged: prompt ubatch 3072 rows: compute 1297.41 MiB, 22 KV chunks x 21.91 MiB lent from the unused KV tail (loanable 482 MiB) + 1 owned x 1140.00 MiB (mixed plan, largest tensor 456 MiB, owned budget 1210 MiB, guard 36244 tokens; LLAMA_Q4_MTP_UB=0 off)
+2.31.264.999 E ggml_gallocr_external_fits: borrowed CUDA0 chunk 23 too small (0 bytes, 201326592 bytes needed)
+2.31.265.008 E graph_reserve: failed to allocate compute buffers
+2.31.265.067 W prompt_buffers_resize: dynamic scratch 3072 rows failed in the KV loan: failed to allocate compute pp buffers
+2.32.201.950 I slot print_timing: id  0 | task 6769 | prompt processing, n_tokens =  32148, progress = 1.00, t =   7.44 s / 4318.93 tokens per second
+2.32.218.940 I slot  operator (): id  0 | task 6769 | [CKMSG] created checkpoint at n_tokens = 32148 (reason = last-asst, exact = 1, pinned = 0, total = 4/32)
+[spec-tpm] end rounds=203 p=0.706,0.424,0.634,0.798,0.943,1.000 ms=picks=
+2.32.465.788 I spec   pq_sampler: seq 0: p/q draft sampler rebuilt: temp=1.00 top_k=20 top_p=0.95 min_p=0.05
+2.35.250.344 I slot print_timing: id  0 | task 6769 | prompt eval time =    7703.71 ms / 32153 tokens (    0.24 ms per token,  4173.70 tokens per second)
+2.35.250.352 I slot print_timing: id  0 | task 6769 |        eval time =    2788.27 ms /   434 tokens (    6.44 ms per token,   155.29 tokens per second)
+2.35.250.354 I slot print_timing: id  0 | task 6769 |       total time =   10491.99 ms / 32587 tokens
+2.35.250.355 I slot print_timing: id  0 | task 6769 |    graphs reused =       6692
+2.35.250.356 I slot print_timing: id  0 | task 6769 |   graph reallocs =         22    /   120        (same size) / (changed size)
+2.35.250.365 I slot print_timing: id  0 | task 6769 | draft acceptance = 0.60804 (  242 accepted /   398 generated), mean len =  2.27
+2.35.250.401 I slot print_timing: id  0 | task 6769 |  round cost by draft width = (w1: 92 rounds, 1.51 tok/round, 10.66 ms/round (draft 0.80, verify 9.22, other 0.64), 141.8 tok/s; w2: 47 rounds, 2.21 tok/round, 13.39 ms/round (draft 1.58, verify 11.10, other 0.71), 165.3 tok/s; w3: 21 rounds, 2.81 tok/round, 17.80 ms/round (draft 2.19, verify 14.82, other 0.79), 157.9 tok/s; w4: 15 rounds, 3.27 tok/round, 21.44 ms/round (draft 2.88, verify 17.79, other 0.77), 152.4 tok/s; w5: 7 rounds, 4.14 tok/round, 31.41 ms/round (draft 3.57, verify 26.83, other 1.01), 131.9 tok/s; w6: 9 rounds, 5.89 tok/round, 29.24 ms/round (draft 4.26, verify 24.05, other 0.93), 201.4 tok/s)
+2.35.250.405 I slot print_timing: id  0 | task 6769 | spec pq: n=358 match=221 extra=17 rej=115 mb_kept=5 mean_p_d=0.6202 mean_summin=0.6528
+2.35.250.408 I slot print_timing: id  0 | task 6769 | spec pq mb: weighted=358 no_consec_skip=0 kappa=3 alpha=1 pos_weight=0 no_consec=0
+2.35.250.410 I statistics hybrid-ngram: seq = 0, #lookups = 191, #hits = 0, #rounds = 0, #gen tokens = 0, #acc tokens = 0 (0.0%), #full spans = 0, #poor spans = 0, #cooled = 0, max K = 0
+2.35.250.436 I [Q4S-PIPESTOP] stats: seq=0 rounds=191 mean_kept=2.08 stops(cap=9 step=64 surv=0 both=118 other=0) wasted_preq=0
+2.35.251.948 I slot      release: id  0 | task 6769 | stop processing: n_tokens = 32586, truncated = 0

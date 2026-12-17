@@ -1,0 +1,134 @@
+```python
+"""
+Thread-safe LRU Cache with per-entry TTL.
+
+This module provides an LRU (Least Recently Used) cache implementation that:
+- Evicts the least recently used entries when capacity is exceeded.
+- Supports per-entry Time-To-Live (TTL) expiration.
+- Is fully thread-safe using reentrant locks.
+
+Example:
+    >>> cache = TTLCache(maxsize=2, default_ttl=10.0)
+    >>> cache.put("a", 1)
+    >>> cache.get("a")
+    1
+    >>> cache.get("missing")
+    None
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from typing import Any, Generic, Hashable, Optional, TypeVar
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+class TTLCache(Generic[K, V]):
+    """A thread-safe LRU cache with per-entry TTL expiration.
+
+    Args:
+        maxsize: Maximum number of entries in the cache.
+        default_ttl: Default time-to-live in seconds for entries.
+                     Use None for no expiration by default.
+
+    Raises:
+        ValueError: If maxsize is not a positive integer.
+
+    Attributes:
+        maxsize: The maximum cache size.
+        default_ttl: The default TTL applied when no TTL is specified.
+    """
+
+    def __init__(self, maxsize: int, default_ttl: Optional[float] = None) -> None:
+        if not isinstance(maxsize, int) or maxsize <= 0:
+            raise ValueError("maxsize must be a positive integer")
+        self.maxsize: int = maxsize
+        self.default_ttl: Optional[float] = default_ttl
+        self._cache: OrderedDict[K, tuple[V, float]] = OrderedDict()
+        self._lock: threading.RLock = threading.RLock()
+
+    def get(self, key: K, default: Optional[V] = None) -> Optional[V]:
+        """Retrieve the value associated with *key*.
+
+        Returns the cached value if it exists and has not expired,
+        otherwise returns *default*. Accessing an entry marks it as
+        recently used.
+
+        Args:
+            key: The cache key.
+            default: Value to return if the key is missing or expired.
+
+        Returns:
+            The cached value or *default*.
+        """
+        with self._lock:
+            if key not in self._cache:
+                return default
+
+            value, expires_at = self._cache[key]
+
+            if self._is_expired(expires_at):
+                del self._cache[key]
+                return default
+
+            # Mark as recently used
+            self._cache.move_to_end(key)
+            return value
+
+    def put(self, key: K, value: V, ttl: Optional[float] = None) -> None:
+        """Insert or update a cache entry.
+
+        If the cache is at capacity, the least recently used entry
+        is evicted to make room.
+
+        Args:
+            key: The cache key.
+            value: The value to store.
+            ttl: Time-to-live in seconds for this entry.
+                 Falls back to ``default_ttl`` if None.
+        """
+        effective_ttl = ttl if ttl is not None else self.default_ttl
+        expires_at = (time.monotonic() + effective_ttl) if effective_ttl is not None else float("inf")
+
+        with self._lock:
+            if key in self._cache:
+                # Update existing entry
+                self._cache.move_to_end(key)
+                self._cache[key] = (value, expires_at)
+            else:
+                # Evict if at capacity
+                if len(self._cache) >= self.maxsize:
+                    self._cache.popitem(last=False)
+                self._cache[key] = (value, expires_at)
+
+    def delete(self, key: K) -> bool:
+        """Remove *key* from the cache.
+
+        Args:
+            key: The cache key to remove.
+
+        Returns:
+            True if the key was removed, False if it wasn't present.
+        """
+        with self._lock:
+            if key in self._cache:
+                del self._cache[key]
+                return True
+            return False
+
+    def clear(self) -> None:
+        """Remove all entries from the cache."""
+        with self._lock:
+            self._cache.clear()
+
+    def __len__(self) -> int:
+        """Return the number of entries currently in the cache (including expired)."""
+        with self._lock:
+            return len(self._cache)
+
+    def __contains__(self, key: K) -> bool:
+        """Check

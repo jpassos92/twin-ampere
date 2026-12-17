@@ -1,0 +1,24 @@
+## Refactored Code
+
+```javascript
+async function loadDashboard(userId) {
+  const user = await getUser(userId);
+  const orders = await getOrders(user.id);
+  const invoices = await getInvoices(orders.map(o => o.id));
+  const shipping = await getShipping(orders);
+
+  return { user, orders, invoices, shipping };
+}
+```
+
+### What changed
+
+The deeply nested callback pyramid ("callback hell") was replaced with a flat, sequential `async/await` flow, and the explicit `if (err)` checks at every level were removed since rejected promises will automatically propagate as exceptions to the caller. The caller now handles errors with a standard `try/catch` (or `.catch()`), e.g.:
+
+```javascript
+try {
+  const dashboard = await loadDashboard(userId);
+} catch (err) {
+  // handle error
+}
+```

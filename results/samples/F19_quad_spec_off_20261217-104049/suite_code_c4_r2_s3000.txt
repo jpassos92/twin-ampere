@@ -1,0 +1,156 @@
+```python
+"""
+ttl_lru_cache — A thread-safe LRU cache with per-entry TTL expiration.
+
+Features:
+    - Least-Recently-Used eviction
+    - Per-entry time-to-live (TTL) in seconds
+    - Thread-safe via reentrant lock
+    - Typed, fully documented public API
+    - Optional max-size enforcement
+    - Stats tracking (hits, misses, evictions, expirations)
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from typing import (
+    Any,
+    Callable,
+    Generic,
+    Hashable,
+    Optional,
+    TypeVar,
+)
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+@dataclass(frozen=True)
+class CacheStats:
+    """Snapshot of cache performance counters."""
+
+    hits: int = 0
+    misses: int = 0
+    evictions: int = 0
+    expirations: int = 0
+
+    @property
+    def total_requests(self) -> int:
+        return self.hits + self.misses
+
+    @property
+    def hit_rate(self) -> float:
+        if self.total_requests == 0:
+            return 0.0
+        return self.hits / self.total_requests
+
+
+@dataclass
+class _CacheEntry(Generic[K, V]):
+    """Internal bookkeeping for a single cache entry."""
+
+    key: K
+    value: V
+    expires_at: Optional[float]  # None means no expiration
+    created_at: float = field(default_factory=time.monotonic)
+
+    def is_expired(self, now: Optional[float] = None) -> bool:
+        if self.expires_at is None:
+            return False
+        reference = now if now is not None else time.monotonic()
+        return reference >= self.expires_at
+
+
+class TTLCache(Generic[K, V]):
+    """
+    A thread-safe LRU cache where every entry carries its own TTL.
+
+    Parameters
+    ----------
+    maxsize : int
+        Maximum number of entries to store.  ``0`` means unlimited.
+    default_ttl : float | None
+        Default time-to-live in **seconds** applied when a caller does not
+        supply an explicit ``ttl``.  ``None`` means entries never expire
+        unless overridden.
+    time_fn : callable
+        Monotonic clock function (default ``time.monotonic``).  Exposed for
+        testing.
+
+    Examples
+    --------
+    >>> cache: TTLCache[str, int] = TTLCache(maxsize=128, default_ttl=60.0)
+    >>> cache.put("answer", 42, ttl=30)
+    >>> cache.get("answer")
+    42
+    """
+
+    __slots__ = (
+        "_store",
+        "_lock",
+        "_maxsize",
+        "_default_ttl",
+        "_time_fn",
+        "_hits",
+        "_misses",
+        "_evictions",
+        "_expirations",
+    )
+
+    def __init__(
+        self,
+        maxsize: int = 128,
+        default_ttl: Optional[float] = None,
+        time_fn: Callable[[], float] = time.monotonic,
+    ) -> None:
+        if maxsize < 0:
+            raise ValueError("maxsize must be non-negative")
+        if default_ttl is not None and default_ttl <= 0:
+            raise ValueError("default_ttl must be positive or None")
+
+        self._store: OrderedDict[K, _CacheEntry[K, V]] = OrderedDict()
+        self._lock = threading.RLock()
+        self._maxsize = maxsize
+        self._default_ttl = default_ttl
+        self._time_fn = time_fn
+
+        # Statistics
+        self._hits = 0
+        self._misses = 0
+        self._evictions = 0
+        self._expirations = 0
+
+    # ------------------------------------------------------------------
+    # Public API
+    # ------------------------------------------------------------------
+
+    def get(
+        self,
+        key: K,
+        default: Optional[V] = None,
+    ) -> Optional[V]:
+        """
+        Retrieve the value for *key*.
+
+        Returns *default* when the key is missing or expired.  Expired
+        entries are lazily removed.
+
+        Parameters
+        ----------
+        key : K
+            Cache key.
+        default : V | None
+            Value returned on cache miss.
+
+        Returns
+        -------
+        V | None
+        """
+        now = self._time_fn()
+        with self._lock:
+           

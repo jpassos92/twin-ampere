@@ -1,0 +1,138 @@
+```python
+"""
+Thread-safe LRU Cache with per-entry TTL.
+
+Provides an LRU (Least Recently Used) cache where each entry has an
+individual time-to-live (TTL) after which it is considered expired.
+
+Usage:
+    from lru_ttl_cache import LRUTTLCache
+
+    cache = LRUTTLCache(capacity=128, default_ttl=60.0)
+    cache.set("key", "value", ttl=30)
+    value = cache.get("key")
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from typing import Any, Generic, Hashable, Optional, TypeVar
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+class CacheEntry(Generic[V]):
+    """Represents a single cache entry with its value and expiration time."""
+
+    __slots__ = ("value", "expires_at")
+
+    def __init__(self, value: V, expires_at: float) -> None:
+        """
+        Initialize a cache entry.
+
+        Args:
+            value: The cached value.
+            expires_at: Absolute time (from time.monotonic) at which this entry expires.
+        """
+        self.value = value
+        self.expires_at = expires_at
+
+    @property
+    def is_expired(self) -> bool:
+        """Check whether this entry has expired."""
+        return time.monotonic() >= self.expires_at
+
+
+class LRUTTLCache(Generic[K, V]):
+    """
+    A thread-safe LRU cache with per-entry TTL (time-to-live).
+
+    When the cache exceeds its capacity, the least recently used entries
+    are evicted. Each entry expires independently after its own TTL.
+
+    Args:
+        capacity: Maximum number of entries to store.
+        default_ttl: Default time-to-live in seconds for entries that
+            do not specify a custom TTL. Use None for no expiration.
+
+    Raises:
+        ValueError: If capacity is less than 1 or default_ttl is negative.
+    """
+
+    def __init__(self, capacity: int, default_ttl: Optional[float] = 60.0) -> None:
+        """Initialize the LRU TTL cache."""
+        if capacity < 1:
+            raise ValueError("capacity must be at least 1")
+        if default_ttl is not None and default_ttl < 0:
+            raise ValueError("default_ttl must be non-negative or None")
+
+        self._capacity = capacity
+        self._default_ttl = default_ttl
+        self._cache: OrderedDict[K, CacheEntry[V]] = OrderedDict()
+        self._lock = threading.RLock()
+
+    @property
+    def capacity(self) -> int:
+        """Return the maximum capacity of the cache."""
+        return self._capacity
+
+    @property
+    def default_ttl(self) -> Optional[float]:
+        """Return the default TTL in seconds, or None if entries never expire."""
+        return self._default_ttl
+
+    def __len__(self) -> int:
+        """Return the number of non-expired entries currently in the cache."""
+        with self._lock:
+            self._evict_expired()
+            return len(self._cache)
+
+    def __contains__(self, key: K) -> bool:
+        """Check if a key exists in the cache and is not expired."""
+        with self._lock:
+            if key not in self._cache:
+                return False
+            entry = self._cache[key]
+            if entry.is_expired:
+                del self._cache[key]
+                return False
+            return True
+
+    def get(
+        self,
+        key: K,
+        default: Optional[V] = None,
+        ttl: Optional[float] = None,
+    ) -> Optional[V]:
+        """
+        Retrieve the value associated with a key.
+
+        If the entry has expired, it is removed and `default` is returned.
+        Accessing the entry marks it as recently used.
+
+        Args:
+            key: The cache key.
+            default: Value to return if the key is missing or expired.
+            ttl: Unused; present for API compatibility. TTL is set at insertion time.
+
+        Returns:
+            The cached value, or `default` if not found or expired.
+        """
+        with self._lock:
+            if key not in self._cache:
+                return default
+
+            entry = self._cache[key]
+
+            if entry.is_expired:
+                del self._cache[key]
+                return default
+
+            # Move to end to mark as recently used
+            self._cache.move_to_end(key)
+            return entry.value
+
+    def set(self, key: K, value: V, ttl: Optional

@@ -1,0 +1,11 @@
+```javascript
+async function loadDashboard(userId) {
+  const user = await getUser(userId);
+  const orders = await getOrders(user.id);
+  const invoices = await getInvoices(orders.map(o => o.id));
+  const shipping = await getShipping(orders);
+  return { user, orders, invoices, shipping };
+}
+```
+
+**What changed:** Each nested callback was replaced with a sequential `await` on the promise-returning version of every `get*` function, which naturally flattens the callback pyramid into readable top-to-bottom code. Because an `async` function always returns a promise, any rejection from an awaited call will propagate as an unhandled rejection in the caller's context, so errors bubble up the same way the original `done(err)` calls did—just through promise rejection instead of a callback's first argument.

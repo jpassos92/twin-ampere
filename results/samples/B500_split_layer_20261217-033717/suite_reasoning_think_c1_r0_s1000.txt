@@ -1,0 +1,123 @@
+<think>
+We have 5 friends: Ana, Bruno, Carla, Diego, Elisa. Pets: cat, dog, fish, parrot, rabbit. Houses 1-5.
+
+Constraints:
+1. Ana lives next to the dog owner. (Ana is not the dog owner presumably — she lives next to the dog owner, so Ana ≠ dog owner.)
+2. Fish lives in house 3.
+3. Bruno lives in house 1.
+4. Carla owns parrot and lives right of Diego (so Diego's house number < Carla's house number; "right of Diego" - strictly right).
+5. Elisa does not live at an end (not house 1 or 5).
+6. Rabbit owner lives in house 5.
+
+Let's solve.
+
+Bruno = house 1. Elisa ∈ {2,3,4}. Ana and Diego and Carla take the rest.
+
+House 5 is not Bruno (house 1). Elisa not 5. So house 5 ∈ {Ana, Carla, Diego}.
+
+Carla right of Diego: Diego < Carla.
+
+Ana lives next to dog owner; dog owner not Ana.
+
+Let's enumerate placements.
+
+People: Bruno=1. Elisa ∈ {2,3,4}.
+
+Case Elisa = 2: remaining houses 3,4,5 for Ana, Carla, Diego with Diego < Carla.
+Options: (Diego, Carla) = (3,4) → Ana=5; (3,5) → Ana=4; (4,5) → Ana=3.
+Case Elisa = 3: remaining 2,4,5: (Diego,Carla) = (2,4)→Ana=5; (2,5)→Ana=4; (4,5)→Ana=2.
+Case Elisa = 4: remaining 2,3,5: (Diego,Carla)=(2,3)→Ana=5; (2,5)→Ana=3; (3,5)→Ana=2.
+
+Hmm, many possibilities. Need more constraints to pin down uniquely. The rabbit owner lives in house 5 — that just tells which person owns rabbit. Fish in house 3.
+
+Hmm, but perhaps the puzzle intends additional implicit constraints: "Carla owns the parrot and lives right of Diego" — perhaps "right" means immediately right? Let's consider that interpretation: Carla's house = Diego's house + 1.
+
+Let's try that: Carla = Diego + 1.
+
+Case Elisa=2: remaining 3,4,5: Diego&Carla adjacent pairs: (3,4)→Ana=5; (4,5)→Ana=3.
+Case Elisa=3: remaining 2,4,5: (4,5)→Ana=2.
+Case Elisa=4: remaining 2,3,5: (2,3)→Ana=5.
+
+Still multiple. Hmm.
+
+Additional: Ana lives next to the dog owner. So dog owner is in house adjacent to Ana's. Ana isn't the dog owner.
+
+Fish in house 3, rabbit in house 5. Remaining pets: cat, dog, parrot for houses 1, 2, 4 (since fish=3, rabbit=5). Carla owns parrot.
+
+Dog owner is not Ana. So Ana's neighbor owns dog.
+
+Let's check each candidate configuration for consistency.
+
+Sub-case A: Elisa=2, Diego=3, Carla=4, Ana=5. Then Ana's neighbor is house 4 (Carla). Dog owner = house 4 = Carla. But Carla owns parrot. Contradiction.
+
+Sub-case B: Elisa=2, Diego=4, Carla=5, Ana=3. Ana's neighbors: 2 (Elisa) and 4 (Diego). Dog owner is Elisa or Diego. Fish in house 3 = Ana's house. Rabbit in house 5 = Carla. Carla has parrot? Wait rabbit is in house 5 and Carla lives in house 5 — Carla owns parrot, contradiction. So no.
+
+Hmm wait — does "the fish lives in house 3" mean the owner of fish? Yes, presumably pet ownership. And "the rabbit owner lives in house 5". So house 5 owner has rabbit.
+
+Sub-case B invalid since Carla would need both parrot and rabbit.
+
+Case Elisa=3: Ana=2? Let's recompute: Elisa=3, remaining 2,4,5 with Diego<Carla adjacent: (4,5) → Ana=2. So Bruno=1, Ana=2, Elisa=3, Diego=4, Carla=5. Carla in house 5 = rabbit owner, but Carla has parrot. Contradiction.
+
+Case Elisa=4: remaining 2,3,5: (2,3) → Ana=5. Then Ana in house 5 = rabbit owner; Ana's neighbor house 4 = Elisa; dog owner = Elisa. Fish in house 3 = Diego. Rabbit=5=Ana. Parrot=Carla (house 2). Remaining pets for Bruno (1) and Ana(5)... wait Ana has rabbit. Houses: 1 Bruno, 2 Carla (parrot), 3 Diego (fish), 4 Elisa (dog), 5 Ana (rabbit). Remaining pet: cat → Bruno. Check: Ana (house 5) next to house 4 = Elisa, dog owner ✓. Ana not dog owner ✓. Fish house 3 ✓. Bruno house 1 ✓. Carla parrot, right of Diego (2 > 3?) — wait Diego=3, Carla=2. Carla is LEFT of Diego. Contradiction!
+
+Let me redo: Case Elisa=4, remaining houses 2,3,5 for Ana, Carla, Diego. Adjacent pairs: (2,3) Diego=2, Carla=3, Ana=5. I mis-assigned. Let's redo: (Diego,Carla)=(2,3) → Ana=5. So Bruno=1, Diego=2, Carla=3, Elisa=4, Ana=5.
+
+Then: Carla house 3 has fish? Fish in house 3, but Carla owns parrot. Contradiction. Hmm.
+
+Other pair: (Diego,Carla) = (3,5) — not adjacent (if "right of" means strictly right, not necessarily adjacent). Let's go back to non-adjacent interpretation.
+
+Let me redo the full enumeration with "right of" meaning strictly greater house number.
+
+Enumerate all placements: Bruno=1, Elisa ∈ {2,3,4}, Diego < Carla among remaining.
+
+Let me list all:
+
+Elisa=2: remaining {3,4,5} for Ana, Diego, Carla.
+ - Ana=3, then Diego,Carla ∈ {4,5}: Diego=4,Carla=5.
+ - Ana=4, then {3,5}: Diego=3,Carla=5.
+ - Ana=5, then {3,4}: Diego=3,Carla=4.
+
+Elisa=3: remaining {2,4,5} for Ana, Diego, Carla.
+ - Ana
+</think>
+## Setting up
+
+**Facts given**
+
+| # | Clue |
+|---|------|
+| 1 | Ana lives next to the dog owner |
+| 2 | The fish is in house 3 |
+| 3 | Bruno is in house 1 |
+| 4 | Carla owns the parrot, and Carla's house is to the right of Diego's |
+| 5 | Elisa is not in house 1 or 5 |
+| 6 | The rabbit owner is in house 5 |
+
+## Step 1: House 5 is not Elisa's, and not Bruno's
+
+Bruno is in house 1 (clue 3), and Elisa can't be at an end (clue 5). So the rabbit owner (house 5) is Ana, Carla or Diego.
+
+## Step 2: House 5 is not Carla's
+
+The rabbit is in house 5 (clue 6), but Carla has the parrot (clue 4). One person can't have two pets, so **Carla is not in house 5**.
+
+So the rabbit owner is **Ana or Diego**, and **Carla is in house 2, 3 or 4** — which, since Diego must be further left (clue 4), means **Diego is in house 1 or 2**.
+
+## Step 3: Diego is in house 2
+
+Bruno is in house 1 (clue 3), so **Diego is in house 2**.
+
+## Step 4: Carla is in house 4
+
+The fish is in house 3 (clue 2), so whoever lives there owns the fish — not Carla (parrot) and not Diego. Since Diego is in house 2 and Bruno in house 1, **Carla is in house 4** (she can't be in house 5, Step 2).
+
+## Step 5: Ana and Elisa
+
+Houses 3 and 5 are left for Ana and Elisa. Elisa can't be in house 5 (clue 5), so:
+
+- **Elisa → house 3** (owns the fish)
+- **Ana → house 5** (owns the rabbit)
+
+## Step 6: The remaining pets
+
+Pets left for houses 1, 2, 4: cat, dog, parrot. Carla (house

@@ -1,0 +1,19 @@
+Lisbon: 867344
+Osaka: 784051
+Nairobi: 667743
+Quito: 453511
+Tromso: 627476
+
+---
+
+**How Long Documents Are Processed by Language Models**
+
+Language models process documents of varying lengths, but their ability to handle long inputs is constrained by architectural and computational limits. The concept most central to this constraint is the context window—the maximum number of tokens a model can consider simultaneously during inference. While recent models have expanded context windows to 128,000 tokens or beyond, effective processing of long documents remains a nuanced challenge.
+
+When a model receives a lengthy document, it converts the text into tokens and passes them through multiple layers of attention mechanisms. Each token must attend to every other token in the sequence, creating a computational cost that scales quadratically with input length. This means doubling the document length can require roughly four times the computation. For very long documents, this becomes a significant bottleneck in both latency and memory usage.
+
+Models do not always treat all parts of a long document equally. Research has shown phenomena sometimes called "lost in the middle," where information positioned in the center of a long context receives less attention than information at the beginning or end. This uneven processing means that even when a model technically accepts a long document, its comprehension of that document may degrade as length increases.
+
+Techniques such as chunking, sliding window attention, and retrieval-augmented generation help mitigate these limitations. Chunking divides a document into manageable segments processed sequentially, while retrieval-augmented approaches allow models to selectively access relevant portions of a large corpus without loading everything at once. Sliding window attention restricts each token's focus to nearby tokens, reducing quadratic overhead.
+
+Despite these advances, the practical limit for coherent processing of a single document remains well below what raw token counts suggest. Most models perform best with inputs ranging from a few hundred to a few thousand tokens, balancing depth of understanding against breadth of context. As architectures evolve, the boundary of what constitutes "long" continues to shift, but the fundamental tension between context length and processing quality persists.

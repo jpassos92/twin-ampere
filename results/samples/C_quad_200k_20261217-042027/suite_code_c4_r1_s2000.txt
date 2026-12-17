@@ -1,0 +1,118 @@
+```python
+"""
+thread_lru_cache.py — Thread-safe LRU cache with per-entry TTL expiration.
+
+Provides ``ThreadSafeLRUCache``, a generic, typed cache that combines
+least-recently-used eviction with configurable per-entry time-to-live.
+
+Usage::
+
+    cache: ThreadSafeLRUCache[str, int] = ThreadSafeLRUCache(maxsize=128, default_ttl=60.0)
+    cache.put("key", 42, ttl=30.0)
+    value = cache.get("key")  # returns 42 or None
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from typing import Generic, Hashable, Optional, TypeVar
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+@dataclass(frozen=True)
+class _CacheEntry(Generic[V]):
+    """Internal storage object for a single cache entry.
+
+    Attributes:
+        value: The cached value.
+        expires_at: Absolute POSIX timestamp (seconds) after which the entry
+            is considered expired.  ``math.inf`` means the entry never expires.
+    """
+
+    value: V
+    expires_at: float = field(default=float("inf"))
+
+
+class ThreadSafeLRUCache(Generic[K, V]):
+    """A thread-safe LRU cache with per-entry TTL (time-to-live) expiration.
+
+    Parameters:
+        maxsize: Maximum number of entries the cache may hold.  When the cache
+            is full and a new item is inserted, the least-recently-used
+            *non-expired* entry is evicted.  Must be a positive integer.
+        default_ttl: Default time-to-live in seconds applied to entries that
+            do not specify an explicit ``ttl``.  Pass ``None`` for entries that
+            should never expire (no TTL).
+
+    Notes:
+        * All public methods are safe to call from multiple threads.
+        * Expiration is checked lazily on access (``get``) and eagerly during
+          insertion (``put``) to bound memory usage.
+        * The internal clock is ``time.monotonic`` to avoid issues with system
+          clock adjustments.
+    """
+
+    __slots__ = ("_cache", "_lock", "_maxsize", "_default_ttl", "_hits", "_misses")
+
+    def __init__(self, maxsize: int, default_ttl: Optional[float] = 300.0) -> None:
+        if maxsize <= 0:
+            raise ValueError(f"maxsize must be a positive integer, got {maxsize}")
+        if default_ttl is not None and default_ttl <= 0:
+            raise ValueError(f"default_ttl must be positive or None, got {default_ttl}")
+
+        self._maxsize: int = maxsize
+        self._default_ttl: Optional[float] = default_ttl
+        self._cache: OrderedDict[K, _CacheEntry[V]] = OrderedDict()
+        self._lock: threading.Lock = threading.Lock()
+        self._hits: int = 0
+        self._misses: int = 0
+
+    # ------------------------------------------------------------------
+    # Public API
+    # ------------------------------------------------------------------
+
+    def get(self, key: K, default: Optional[V] = None) -> Optional[V]:
+        """Retrieve the value for *key*.
+
+        Moves the entry to the end (most-recently-used position) on a hit.
+        Returns *default* if the key is missing or expired.
+
+        Args:
+            key: The cache key.
+            default: Value returned when the key is not found or expired.
+
+        Returns:
+            The cached value, or *default*.
+        """
+        with self._lock:
+            entry = self._cache.get(key)
+            if entry is None:
+                self._misses += 1
+                return default
+
+            if self._is_expired(entry):
+                del self._cache[key]
+                self._misses += 1
+                return default
+
+            # Mark as recently used.
+            self._cache.move_to_end(key)
+            self._hits += 1
+            return entry.value
+
+    def put(self, key: K, value: V, ttl: Optional[float] = None) -> None:
+        """Insert or update a cache entry.
+
+        If the cache is at capacity after insertion, the least-recently-used
+        non-expired entry is evicted.
+
+        Args:
+            key: The cache key.
+            value: The value to store.
+            ttl: Per-entry TTL in seconds.  If ``None``, falls back to
+                ``default_ttl`` (or never expires if both are ``None

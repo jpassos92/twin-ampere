@@ -1,0 +1,86 @@
+# Solving the Tank Problem Step by Step
+
+## The Original Problem
+
+**Given:**
+- Pipe A fills the tank in 6 hours
+- Pipe B fills the tank in 4 hours
+- Pipe C drains the tank in 12 hours
+- All three open at 8:00
+- Pipe B closes at 9:30
+- Find: When is the tank full?
+
+## Step-by-Step Solution
+
+### Step 1: Define the rates
+
+| Pipe | Rate (tank per hour) | Direction |
+|------|---------------------|-----------|
+| A | +1/6 | Filling |
+| B | +1/4 | Filling |
+| C | −1/12 | Draining |
+
+### Step 2: Break the problem into time periods
+
+**Period 1 (8:00 → 9:30):** All three pipes open (1.5 hours)
+
+$$\text{Rate}_1 = \frac{1}{6} + \frac{1}{4} - \frac{1}{12}$$
+
+Finding common denominator (12):
+
+$$\text{Rate}_1 = \frac{2}{12} + \frac{3}{12} - \frac{1}{12} = \frac{4}{12} = \frac{1}{3} \text{ tank/hour}$$
+
+**Period 2 (9:30 → ?):** Pipes A and C only (B closed)
+
+$$\text{Rate}_2 = \frac{1}{6} - \frac{1}{12} = \frac{2}{12} - \frac{1}{12} = \frac{1}{12} \text{ tank/hour}$$
+
+### Step 3: Calculate fill during Period 1
+
+$$\text{Fill}_1 = \frac{1}{3} \times 1.5 = \frac{1}{3} \times \frac{3}{2} = \frac{1}{2} \text{ tank}$$
+
+### Step 4: Calculate time needed in Period 2
+
+Remaining tank to fill: $1 - \frac{1}{2} = \frac{1}{2}$
+
+$$t_2 = \frac{\text{Remaining}}{\text{Rate}_2} = \frac{1/2}{1/12} = \frac{1}{2} \times 12 = 6 \text{ hours}$$
+
+### Step 5: Determine when the tank is full
+
+Tank fills at: 9:30 + 6 hours = **15:30 (3:30 PM)**
+
+---
+
+## The Generalized Method
+
+For any problem with multiple pipes that open/close at different times:
+
+1. **Define rates** as ±1/time for each pipe
+2. **Identify time intervals** where the set of active pipes changes
+3. **Compute net rate** for each interval
+4. **Accumulate fill** interval by interval
+5. **Solve for the final interval** where the tank reaches capacity:
+   - If tank isn't full at the end of a given interval, carry the remaining amount forward
+   - In the final interval: $t = \frac{\text{remaining fill needed}}{\text{net rate of that interval}}$
+
+---
+
+## Variation 1
+
+> A tank is filled by pipe A in 5 hours, pipe B in 3 hours, and drained by pipe C in 10 hours. All three open at 6:00 AM. Pipe A closes at 8:00 AM. When is the tank full?
+
+### Solution
+
+**Step 1: Rates**
+- A: +1/5, B: +1/3, C: −1/10
+
+**Step 2: Time periods**
+
+**Period 1 (6:00 → 8:00):** All three open (2 hours)
+
+$$\text{Rate}_1 = \frac{1}{5} + \frac{1}{3} - \frac{1}{10} = \frac{6}{30} + \frac{10}{30} - \frac{3}{30} = \frac{13}{30} \text{ tank/hour}$$
+
+**Period 2 (8:00 → ?):** B and C only (A closed)
+
+$$\text{Rate}_2 = \frac{1}{3} - \frac{1}{10} = \frac{10}{30} - \frac{3}{30} = \frac{7}{30} \text{ tank/hour}$$
+
+**Step 3: Fill

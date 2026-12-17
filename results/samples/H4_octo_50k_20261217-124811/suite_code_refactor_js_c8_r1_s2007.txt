@@ -1,0 +1,12 @@
+```javascript
+async function loadDashboard(userId) {
+  const user = await getUser(userId);
+  const orders = await getOrders(user.id);
+  const invoices = await getInvoices(orders.map(o => o.id));
+  const shipping = await getShipping(orders);
+  return { user, orders, invoices, shipping };
+}
+```
+
+**What changed:**
+The callback-style `done` parameter and nested `if (err)` guards were replaced with `async/await`, so each promise-returning call is awaited sequentially and any rejection propagates naturally to the caller via the returned promise (or can be caught with a `try/catch`). The function now returns a promise instead of relying on a Node-style callback, flattening the pyramid of doom into a straightforward linear flow while preserving the same execution order and error-handling behaviour.

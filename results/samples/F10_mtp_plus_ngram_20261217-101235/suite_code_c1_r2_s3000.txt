@@ -1,0 +1,131 @@
+```python
+"""
+threadsafe_lru_ttl_cache.py — A production-quality, thread-safe LRU cache with per-entry TTL.
+
+Usage:
+    cache = ThreadSafeLRUTTLCache(maxsize=128, default_ttl=60.0)
+    cache.put("key", "value", ttl=30.0)
+    value = cache.get("key")
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from typing import Any, Generic, Hashable, Optional, TypeVar
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+@dataclass(frozen=True, slots=True)
+class _CacheEntry(Generic[K, V]):
+    """Immutable storage unit for a cache value with expiration metadata."""
+
+    key: K
+    value: V
+    expires_at: float  # absolute time (time.monotonic) at which this entry expires
+
+    @property
+    def is_expired(self) -> bool:
+        """Return True if the entry has passed its expiration time."""
+        return time.monotonic() >= self.expires_at
+
+
+class CacheHit:
+    """Sentinel indicating a cache hit."""
+
+    __slots__ = ("value",)
+
+    def __init__(self, value: Any) -> None:
+        self.value = value
+
+    def __repr__(self) -> str:
+        return f"CacheHit({self.value!r})"
+
+
+class CacheMiss:
+    """Sentinel indicating a cache miss."""
+
+    __slots__ = ()
+
+    def __repr__(self) -> str:
+        return "CacheMiss()"
+
+
+class ThreadSafeLRUTTLCache(Generic[K, V]):
+    """
+    A thread-safe Least-Recently-Used (LRU) cache with per-entry Time-To-Live (TTL).
+
+    This cache evicts the least-recently-used entry when capacity is exceeded and
+    automatically expires entries whose TTL has elapsed. Each entry may have its
+    own TTL, falling back to a configurable default.
+
+    Thread Safety:
+        All public methods are safe to call concurrently from multiple threads.
+        The cache uses a reentrant lock for internal consistency.
+
+    Parameters:
+        maxsize: Maximum number of entries the cache can hold. Must be > 0.
+        default_ttl: Default time-to-live in seconds for entries. Must be > 0.
+                     Use float('inf') for entries that never expire.
+
+    Raises:
+        ValueError: If maxsize <= 0 or default_ttl <= 0.
+
+    Example:
+        >>> cache = ThreadSafeLRUTTLCache[str, int](maxsize=3, default_ttl=5.0)
+        >>> cache.put("a", 1)
+        >>> cache.get("a")
+        1
+    """
+
+    def __init__(self, maxsize: int, default_ttl: float) -> None:
+        if maxsize <= 0:
+            raise ValueError(f"maxsize must be positive, got {maxsize}")
+        if default_ttl <= 0:
+            raise ValueError(f"default_ttl must be positive, got {default_ttl}")
+
+        self._maxsize: int = maxsize
+        self._default_ttl: float = default_ttl
+        self._store: OrderedDict[K, _CacheEntry[K, V]] = OrderedDict()
+        self._lock: threading.RLock = threading.RLock()
+        self._hits: int = 0
+        self._misses: int = 0
+        self._evictions: int = 0
+        self._expirations: int = 0
+
+    @property
+    def maxsize(self) -> int:
+        """Maximum cache capacity."""
+        return self._maxsize
+
+    @property
+    def default_ttl(self) -> float:
+        """Default TTL in seconds applied to new entries."""
+        return self._default_ttl
+
+    def get(self, key: K, default: Optional[V] = None) -> Optional[V]:
+        """
+        Retrieve a value from the cache.
+
+        Moves the entry to the end (most-recently-used position) on access.
+        Returns `default` if the key is not present or has expired.
+
+        Args:
+            key: The cache key to look up.
+            default: Value to return on cache miss. Defaults to None.
+
+        Returns:
+            The cached value, or `default` if not found or expired.
+        """
+        with self._lock:
+            entry = self._store.get(key)
+            if entry is None:
+                self._misses += 1
+                return default
+
+            if entry.is_expired:
+                del self._store[key

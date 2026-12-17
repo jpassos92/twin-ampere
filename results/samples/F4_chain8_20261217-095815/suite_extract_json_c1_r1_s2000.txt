@@ -1,0 +1,102 @@
+```json
+[
+  {
+    "flag": "--swa-full",
+    "aliases": [],
+    "default": "false",
+    "summary": "use full-size SWA cache"
+  },
+  {
+    "flag": "--kv-offload",
+    "aliases": ["-kvo", "--no-kv-offload", "-nkvo"],
+    "default": "enabled",
+    "summary": "whether to enable KV cache offloading"
+  },
+  {
+    "flag": "--kv-stream-arena-mib",
+    "aliases": ["--kv-stream-stage-mib"],
+    "default": "0",
+    "summary": "shared CUDA arena for block-streaming KV and phase compute buffers in MiB; 0 disables it"
+  },
+  {
+    "flag": "--cache-type-k",
+    "aliases": ["-ctk"],
+    "default": "f16",
+    "summary": "KV cache data type for K"
+  },
+  {
+    "flag": "--cache-type-v",
+    "aliases": ["-ctv"],
+    "default": "f16",
+    "summary": "KV cache data type for V"
+  },
+  {
+    "flag": "--cache-type-s",
+    "aliases": ["-cts"],
+    "default": "f32",
+    "summary": "recurrent state cache data type for gated delta-net layers"
+  },
+  {
+    "flag": "--sjkvarn-staging-type",
+    "aliases": [],
+    "default": "q8_0",
+    "summary": "SJ-KVaRN tail (and sink) storage"
+  },
+  {
+    "flag": "--sjkvarn-sink-type",
+    "aliases": [],
+    "default": "f16",
+    "summary": "SJ-KVaRN sink storage"
+  },
+  {
+    "flag": "--sjkvarn-body-type",
+    "aliases": [],
+    "default": "sjkvarn4",
+    "summary": "Sealed body codec for SJ-KVaRN tiered body"
+  },
+  {
+    "flag": "--tiered-tq",
+    "aliases": [],
+    "default": "disabled",
+    "summary": "Tiered TQ cache: FP16 sink 128, sealed Turbo4 body, TQ6 tail 8192"
+  },
+  {
+    "flag": "--sjkvarn-tail",
+    "aliases": [],
+    "default": "4096",
+    "summary": "SJ-KVaRN cache: number of most recent positions kept unsealed (multiple of 128)"
+  },
+  {
+    "flag": "--sjkvarn-tail-max",
+    "aliases": [],
+    "default": "4864",
+    "summary": "SJ-KVaRN adaptive tail: grow to N positions, then batch compression toward --sjkvarn-tail; 0 = fixed tail"
+  },
+  {
+    "flag": "--sjkvarn-edge-layers",
+    "aliases": [],
+    "default": "0",
+    "summary": "SJ-KVaRN tiered body: KV layers within the first N and last N model layers seal their body at --sjkvarn-edge-bits instead of the -ctk/-ctv bits"
+  },
+  {
+    "flag": "--sjkvarn-edge-bits",
+    "aliases": [],
+    "default": "4/4",
+    "summary": "SJ-KVaRN tiered body: body bits for the edge layers, e.g. 4/4"
+  },
+  {
+    "flag": "--sjkvarn-flush-chunk",
+    "aliases": [],
+    "default": "0",
+    "summary": "SJ-KVaRN adaptive tail: when the tail reaches --sjkvarn-tail-max, seal at most N groups per decode step instead of in one pause; 0 = one flush"
+  },
+  {
+    "flag": "--kv-gpu-tokens",
+    "aliases": [],
+    "default": "32768",
+    "summary": "QSA layers with SJ-KVaRN: number of KV cells kept in GPU memory; older cells are sealed into pinned RAM and fetched on demand; 0 = keep every cell on the GPU"
+  },
+  {
+    "flag": "--kv-tier",
+    "aliases": [],
+    "default": "auto",

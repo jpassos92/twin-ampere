@@ -1,0 +1,14 @@
+Here is a summary of the command-line options for `llama.cpp` grouped by function:
+
+- **General Info:** `-h` prints usage, `--version` shows build info, and `--completion-bash` generates a shell completion script.
+- **Threading:** `-t` sets CPU threads for generation, while `-tb` sets threads specifically for batch/prompt processing (defaulting to the value of `-t`).
+- **CPU Affinity & Priority:** `-C`/`-Cr` define CPU affinity masks or ranges, `--prio` sets process priority, and `--poll` adjusts the polling level for waiting on work (separate batch variants exist for each).
+- **Context & Token Limits:** `-c` sets the prompt context size, `-n` limits the number of tokens to predict, `-b`/`-ub` control logical and physical batch sizes, and `--keep` retains tokens from the initial prompt.
+- **KV Cache Types:** `-ctk` and `-ctv` set the data types for K and V caches (e.g., `f16`, `q8_0`), while `-cts` sets the type for recurrent state caches used by gated delta-net layers.
+- **RoPE Scaling:** `--rope-scaling` selects the scaling method (`linear`, `yarn`), `--rope-scale` expands context by a factor, and `--rope-freq-base`/`--rope-freq-scale` tune the base frequency and scaling.
+- **YaRN Parameters:** A set of `--yarn-*` flags (e.g., `--yarn-orig-ctx`, `--yarn-ext-factor`) control fine-grained YaRN interpolation and correction dimensions.
+- **KV Cache Offloading & Tiering:** `-kvo` enables/disables KV offloading, `--kv-gpu-tokens` controls how many KV cells stay in GPU memory, and `--kv-tier` manages dynamic VRAM/host-RAM spillover.
+- **SJ-KVaRN Options:** `--sjkvarn-tail` sets the number of unsealed recent positions, `--sjkvarn-sink` sets leading unsealed positions, `--sjkvarn-body-type` selects the codec (`sjkvarn4`, trellis), and `--sjkvarn-transform` applies a calibration file.
+- **Model Loading & Devices:** `-lm` chooses the load mode (`mmap`, `mlock`, `dio`), `-dev` selects offload devices, `--list-devices` prints available hardware, and `-ot` overrides individual tensor buffer placement.
+- **MoE (Mixture of Experts) Placement & Caching:** `-cmoe`/`-ncmoe` keep MoE weights on the CPU, `--moe-cache` adaptively caches hot CPU-resident experts in spare VRAM, `--moe-cache-mib` sets the cache size, and `--moe-prefetch` predicts future routes to stage experts ahead of demand.
+- **MoE Skipping (Lossy):** `--moe-skip` skips the lightest non-VRAM experts, `--moe-skip-budget` sets a cumulative weight threshold for skipping, and `--moe-keep-map` excludes non-res

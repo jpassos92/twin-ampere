@@ -1,0 +1,75 @@
+# Solving the Tank Filling Problem
+
+## Part 1: Original Problem
+
+### Setting Up Rates
+
+I'll work in **tanks per hour**:
+
+| Pipe | Action | Rate |
+|------|--------|------|
+| A | Fills | +1/6 tank/hr |
+| B | Fills | +1/4 tank/hr |
+| C | Drains | −1/12 tank/hr |
+
+### Phase 1: All Three Open (8:00 – 9:30 = 1.5 hours)
+
+$$\text{Combined rate} = \frac{1}{6} + \frac{1}{4} - \frac{1}{12}$$
+
+Finding common denominator (12):
+
+$$= \frac{2}{12} + \frac{3}{12} - \frac{1}{12} = \frac{4}{12} = \frac{1}{3} \text{ tank/hr}$$
+
+**Amount filled in Phase 1:**
+$$\frac{1}{3} \times \frac{3}{2} = \frac{1}{2} \text{ tank}$$
+
+### Phase 2: Pipe B Closes (A and C only)
+
+$$\text{Combined rate} = \frac{1}{6} - \frac{1}{12} = \frac{2}{12} - \frac{1}{12} = \frac{1}{12} \text{ tank/hr}$$
+
+**Remaining to fill:** $1 - \frac{1}{2} = \frac{1}{2}$ tank
+
+**Time needed:**
+$$t = \frac{1/2}{1/12} = \frac{1}{2} \times 12 = 6 \text{ hours}$$
+
+### ✅ Answer: The tank is full at **3:30 PM** (9:30 AM + 6 hours)
+
+---
+
+## Part 2: The Generalized Method
+
+**Strategy:**
+1. Assign each pipe a rate (±1/time-to-fill-or-drain).
+2. Identify all time intervals where the set of open pipes changes.
+3. For each interval, compute the *net rate* and multiply by *duration* to get partial fill.
+4. After each interval, check if the tank is already full. If not, carry the remainder into the next interval.
+5. For the final interval, solve: $\text{time} = \dfrac{\text{remaining}}{\text{rate}}$.
+
+---
+
+## Part 3: Variation 1
+
+> **A tank is filled by pipe A in 5 hours, pipe B in 8 hours, and drained by pipe C in 10 hours. All three open at 6:00 AM. Pipe A closes at 9:00 AM, and pipe C closes at 11:00 AM. When is the tank full?**
+
+### Rates:
+- A: +1/5, B: +1/8, C: −1/10
+
+### Phase 1: All three open (6:00–9:00 = 3 hours)
+
+$$\frac{1}{5} + \frac{1}{8} - \frac{1}{10} = \frac{8}{40} + \frac{5}{40} - \frac{4}{40} = \frac{9}{40} \text{ tank/hr}$$
+
+Fill: $\frac{9}{40} \times 3 = \frac{27}{40}$ tank
+
+### Phase 2: A closes, B and C open (9:00–11:00 = 2 hours)
+
+$$\frac{1}{8} - \frac{1}{10} = \frac{5}{40} - \frac{4}{40} = \frac{1}{40} \text{ tank/hr}$$
+
+Fill: $\frac{1}{40} \times 2 = \frac{2}{40} = \frac{1}{20}$ tank
+
+**Total after Phase 2:** $\frac{27}{40} + \frac{2}{40} = \frac{29}{40}$ tank
+
+### Phase 3: Only B open (after 11:00)
+
+Remaining: $1 - \frac{29}{40} = \frac{11}{40}$
+
+$$t = \frac{11/40}{1/8} = \frac{11}{40} \times 8 = \frac{11}{5} = 2.

@@ -1,0 +1,139 @@
+```python
+"""
+ttl_lru_cache.py
+
+A production-quality, thread-safe LRU cache with per-entry TTL support.
+
+Features:
+    - LRU eviction when the cache exceeds its maximum size.
+    - Per-entry time-to-live (TTL) expiration.
+    - Thread-safe via reentrant locking.
+    - Optional decorator for convenient function-level caching.
+    - Full type-hint annotations and docstrings.
+"""
+
+from __future__ import annotations
+
+import functools
+import threading
+import time
+from collections import OrderedDict
+from types import TracebackType
+from typing import (
+    Any,
+    Callable,
+    Hashable,
+    Optional,
+    TypeVar,
+    Generic,
+)
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+# Sentinel to distinguish "no default" from None.
+_MISSING: Any = object()
+
+
+class TTLLRUCache(Generic[K, V]):
+    """A thread-safe Least-Recently-Used cache with per-entry TTL.
+
+    Parameters
+    ----------
+    maxsize : int
+        Maximum number of entries the cache may hold.  Must be positive.
+        When the cache is full, the least-recently-used entry is evicted.
+    default_ttl : float | None
+        Default time-to-live (in seconds) applied to entries that do not
+        specify an explicit ``ttl`` at insertion time.  ``None`` means
+        entries never expire on their own (subject to LRU eviction).
+
+    Raises
+    ------
+    ValueError
+        If *maxsize* is not a positive integer.
+
+    Notes
+    -----
+    * All public methods are thread-safe.
+    * Expired entries are lazily removed when they are accessed or when
+      the cache is near capacity.  There is no background reaper thread.
+    """
+
+    __slots__ = ("_maxsize", "_default_ttl", "_cache", "_lock", "_hits", "_misses")
+
+    def __init__(self, maxsize: int, default_ttl: float | None = None) -> None:
+        if not isinstance(maxsize, int) or maxsize <= 0:
+            raise ValueError(f"maxsize must be a positive integer, got {maxsize!r}")
+        if default_ttl is not None and default_ttl <= 0:
+            raise ValueError(f"default_ttl must be a positive number or None, got {default_ttl!r}")
+
+        self._maxsize: int = maxsize
+        self._default_ttl: float | None = default_ttl
+        # OrderedDict maps key -> (value, expiry_timestamp_or_None)
+        self._cache: OrderedDict[K, tuple[V, float | None]] = OrderedDict()
+        self._lock = threading.RLock()
+        self._hits: int = 0
+        self._misses: int = 0
+
+    # ------------------------------------------------------------------
+    # Context manager support (optional; useful in tests / ``with`` blocks)
+    # ------------------------------------------------------------------
+
+    def __enter__(self) -> "TTLLRUCache[K, V]":
+        return self
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        exc_tb: TracebackType | None,
+    ) -> None:
+        self.clear()
+
+    # ------------------------------------------------------------------
+    # Public API
+    # ------------------------------------------------------------------
+
+    def get(self, key: K, default: Any = None) -> Any:
+        """Return the value for *key* if it exists and has not expired.
+
+        Parameters
+        ----------
+        key : K
+            The cache key.
+        default :
+            Value returned when the key is missing or expired.
+
+        Returns
+        -------
+        The cached value, or *default*.
+        """
+        with self._lock:
+            if key not in self._cache:
+                self._misses += 1
+                return default
+
+            value, expiry = self._cache[key]
+
+            if expiry is not None and time.monotonic() >= expiry:
+                # Entry has expired — remove it.
+                del self._cache[key]
+                self._misses += 1
+                return default
+
+            # Move to end (most-recently-used).
+            self._cache.move_to_end(key)
+            self._hits += 1
+            return value
+
+    def put(self, key: K, value: V, ttl: float | None = _MISSING) -> None:
+        """Insert or update *key* in the cache.
+
+        Parameters
+        ----------
+        key : K
+            The cache key.
+        value : V
+            The value to store.
+        ttl :

@@ -1,0 +1,255 @@
+```python
+"""
+Thread-safe LRU cache with per-entry TTL expiration.
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from typing import Any, Generic, Hashable, Optional, TypeVar
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+class TTLCache(Generic[K, V]):
+    """A thread-safe LRU cache where each entry expires after a configurable TTL.
+
+    Parameters
+    ----------
+    capacity : int
+        Maximum number of entries the cache can hold. Must be > 0.
+    default_ttl : float
+        Default time-to-live in seconds for cache entries. Must be > 0.
+
+    Raises
+    ------
+    ValueError
+        If capacity or default_ttl is not positive.
+    """
+
+    def __init__(self, capacity: int, default_ttl: float) -> None:
+        if capacity <= 0:
+            raise ValueError("capacity must be a positive integer")
+        if default_ttl <= 0:
+            raise ValueError("default_ttl must be a positive number")
+
+        self._capacity = capacity
+        self._default_ttl = default_ttl
+        self._lock = threading.Lock()
+        # OrderedDict maps key -> (value, expiry_timestamp)
+        self._store: OrderedDict[K, tuple[V, float]] = OrderedDict()
+
+    def get(self, key: K, default: Optional[V] = None) -> Optional[V]:
+        """Retrieve the value for *key*.
+
+        Returns the cached value if the entry exists and has not expired.
+        Expired entries are removed on access. Moves the entry to the
+        end (most-recently-used) on a successful hit.
+
+        Parameters
+        ----------
+        key : K
+            The cache key.
+        default : V or None
+            Value returned when the key is missing or expired.
+
+        Returns
+        -------
+        V or None
+            The cached value, or *default*.
+        """
+        with self._lock:
+            if key not in self._store:
+                return default
+
+            value, expiry = self._store[key]
+
+            if time.monotonic() >= expiry:
+                # Entry has expired — evict it.
+                del self._store[key]
+                return default
+
+            # Mark as recently used.
+            self._store.move_to_end(key)
+            return value
+
+    def put(self, key: K, value: V, ttl: Optional[float] = None) -> None:
+        """Insert or update a cache entry.
+
+        If the cache is at capacity and the key is new, the least-recently-used
+        entry is evicted.
+
+        Parameters
+        ----------
+        key : K
+            The cache key.
+        value : V
+            The value to store.
+        ttl : float or None
+            Per-entry TTL in seconds. Falls back to *default_ttl* if ``None``.
+
+        Raises
+        ------
+        ValueError
+            If *ttl* is provided and is not positive.
+        """
+        if ttl is not None and ttl <= 0:
+            raise ValueError("ttl must be a positive number")
+
+        effective_ttl = ttl if ttl is not None else self._default_ttl
+        expiry = time.monotonic() + effective_ttl
+
+        with self._lock:
+            if key in self._store:
+                # Update existing entry and mark as recently used.
+                self._store.move_to_end(key)
+                self._store[key] = (value, expiry)
+                return
+
+            # Evict LRU entries if at capacity.
+            while len(self._store) >= self._capacity:
+                self._store.popitem(last=False)
+
+            self._store[key] = (value, expiry)
+
+    def delete(self, key: K) -> bool:
+        """Remove *key* from the cache.
+
+        Parameters
+        ----------
+        key : K
+            The cache key to remove.
+
+        Returns
+        -------
+        bool
+            ``True`` if the key was present, ``False`` otherwise.
+        """
+        with self._lock:
+            if key in self._store:
+                del self._store[key]
+                return True
+            return False
+
+    def clear(self) -> None:
+        """Remove all entries from the cache."""
+        with self._lock:
+            self._store.clear()
+
+    def __len__(self) -> int:
+        """Return the number of entries currently in the cache (including possibly expired ones)."""
+        with self._lock:
+            return len(self._store)
+
+    def __contains__(self, key: K) -> bool:
+        """Return ``True`` if *key* exists and has not expired."""
+        with self._lock:
+            if key not in self._store:
+                return False
+            _, expiry = self._store[key]
+            if time.monotonic() >= expiry:
+                del self._store[key]
+                return False
+            return True
+
+    @property
+    def capacity(self) -> int:
+        """Maximum number of entries the cache can hold."""
+        return self._capacity
+
+    @property
+    def default_ttl(self) -> float:
+        """Default TTL in seconds applied to entries without explicit TTL."""
+        return self._default_ttl
+
+
+# ──────────────────────────────────────────────────────────────────────
+# Pytest test suite
+# ──────────────────────────────────────────────────────────────────────
+
+import pytest
+
+
+class TestTTLCacheInit:
+    """Tests for TTLCache initialization."""
+
+    def test_valid_params(self) -> None:
+        cache: TTLCache[str, int] = TTLCache(capacity=10, default_ttl=60.0)
+        assert cache.capacity == 10
+        assert cache.default_ttl == 60.0
+        assert len(cache) == 0
+
+    def test_invalid_capacity(self) -> None:
+        with pytest.raises(ValueError):
+            TTLCache(capacity=0, default_ttl=1.0)
+        with pytest.raises(ValueError):
+            TTLCache(capacity=-5, default_ttl=1.0)
+
+    def test_invalid_default_ttl(self) -> None:
+        with pytest.raises(ValueError):
+            TTLCache(capacity=5, default_ttl=0)
+        with pytest.raises(ValueError):
+            TTLCache(capacity=5, default_ttl=-1.0)
+
+
+class TestTTLCacheBasicOps:
+    """Tests for basic get/put/delete/clear operations."""
+
+    def test_put_and_get(self) -> None:
+        cache: TTLCache[str, int] = TTLCache(capacity=10, default_ttl=60.0)
+        cache.put("a", 1)
+        assert cache.get("a") == 1
+
+    def test_get_missing_key_returns_default(self) -> None:
+        cache: TTLCache[str, int] = TTLCache(capacity=10, default_ttl=60.0)
+        assert cache.get("missing") is None
+        assert cache.get("missing", 42) == 42
+
+    def test_put_overwrites_existing(self) -> None:
+        cache: TTLCache[str, str] = TTLCache(capacity=10, default_ttl=60.0)
+        cache.put("k", "v1")
+        cache.put("k", "v2")
+        assert cache.get("k") == "v2"
+        assert len(cache) == 1
+
+    def test_delete_existing(self) -> None:
+        cache: TTLCache[str, int] = TTLCache(capacity=10, default_ttl=60.0)
+        cache.put("x", 10)
+        assert cache.delete("x") is True
+        assert cache.get("x") is None
+
+    def test_delete_missing(self) -> None:
+        cache: TTLCache[str, int] = TTLCache(capacity=10, default_ttl=60.0)
+        assert cache.delete("nope") is False
+
+    def test_clear(self) -> None:
+        cache: TTLCache[int, int] = TTLCache(capacity=10, default_ttl=60.0)
+        for i in range(5):
+            cache.put(i, i * 10)
+        assert len(cache) == 5
+        cache.clear()
+        assert len(cache) == 0
+
+    def test_contains(self) -> None:
+        cache: TTLCache[str, int] = TTLCache(capacity=10, default_ttl=60.0)
+        cache.put("present", 1)
+        assert "present" in cache
+        assert "absent" not in cache
+
+
+class TestTTLCacheEviction:
+    """Tests for LRU eviction behaviour."""
+
+    def test_evicts_lru_on_capacity(self) -> None:
+        cache: TTLCache[int, int] = TTLCache(capacity=3, default_ttl=60.0)
+        cache.put(1, 100)
+        cache.put(2, 200)
+        cache.put(3, 300)
+        # Cache is full; adding 4 should evict key 1 (LRU).
+        cache.put(4, 400)
+        assert cache.get(1) is None
+        assert cache.get(2) == 200
+        assert cache.get(3) == 30

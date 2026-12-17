@@ -1,0 +1,17 @@
+## Refactored Code
+
+```javascript
+async function loadDashboard(userId) {
+  const user = await getUser(userId);
+  const orders = await getOrders(user.id);
+  const [invoices, shipping] = await Promise.all([
+    getInvoices(orders.map(o => o.id)),
+    getShipping(orders)
+  ]);
+  return { user, orders, invoices, shipping };
+}
+```
+
+## What Changed
+
+The nested callback pyramid was replaced with a flat `async/await` sequence, so any rejected promise from a `get*` call will throw and propagate as a rejection — the caller simply wraps the call in `.catch()` or a `try/catch`, preserving the original error-first behaviour. Additionally, since `getInvoices` and `getShipping` are independent of each other, they are run concurrently with `Promise.all`, which is a safe optimisation that does not alter the result or error semantics.

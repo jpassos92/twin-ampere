@@ -1,0 +1,21 @@
+Lisbon: 867344
+Osaka: 784051
+Nairobi: 667743
+Quito: 453511
+Tromso: 627476
+
+---
+
+**How Long Documents Are Processed by Language Models**
+
+Language models process documents by converting text into tokens, encoding those tokens into numerical representations, and running them through multiple layers of neural network computation. The time required for this process depends on several interrelated factors, including document length, model architecture, hardware capabilities, and the specific configuration of the inference pipeline.
+
+Token count is the primary bottleneck. A model's context window defines the maximum number of tokens it can attend to simultaneously, but even within that window, processing time scales nonlinearly with input length. The self-attention mechanism, which allows each token to interact with every other token, requires computational effort proportional to the square of the sequence length. This means doubling the document length can quadruple the attention computation cost. For very long documents, models employ techniques such as sparse attention, sliding window attention (SWA), or chunked processing to manage this overhead, each introducing trade-offs between completeness and speed.
+
+Model size further compounds the challenge. A model with billions of parameters must perform a matrix multiplication for each token at every layer, and the cumulative effect across a long document becomes substantial. Quantization methods—including Q4, Q8, and various formats—reduce the memory footprint and accelerate computation, but they do not eliminate the fundamental scaling relationship.
+
+Batching strategies also influence throughput. Processing multiple shorter documents in parallel can be more efficient than processing one very long document, as parallelism better utilizes GPU compute units. However, when documents exceed the batch capacity or memory limits, systems must resort to techniques like KV cache management, eviction policies, or offloading portions of the computation to CPU or slower storage.
+
+Prefill time—the initial phase where the model reads and encodes the entire input—tends to dominate for long documents, while generation time scales with the length of the output. Systems optimize this by using prefix caching, speculative decoding, and pipelined execution to overlap computation stages.
+
+In practice, modern inference frameworks can process thousands of tokens per second on high-end GPUs, but documents spanning tens of thousands of tokens still require careful orchestration of memory, batching, and attention mechanisms to achieve acceptable latency.

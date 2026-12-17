@@ -1,0 +1,45 @@
+## Bugs
+
+1. **Mutable default argument (`seen=[]`):** The list `seen` is shared across all calls to the function, so previously seen targets accumulate between calls, which is a well-known Python pitfall.
+2. **Binary search never advances `lo` past `mid`:** The line `lo = mid` should be `lo = mid + 1`; otherwise, when the midpoint element is less than the target, the search can enter an infinite loop (e.g., when `lo` and `mid` are the same).
+3. **`seen` is never returned or made accessible:** The function claims to remember every target looked up, but the `seen` list is never returned or exposed to the caller.
+
+## Corrected Function
+
+```python
+def find_index(sorted_items, target, seen=None):
+    """Return the index of target in sorted_items, or -1. Remember every target looked up."""
+    if seen is None:
+        seen = []
+    seen.append(target)
+    lo, hi = 0, len(sorted_items)
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if sorted_items[mid] == target:
+            return mid
+        if sorted_items[mid] < target:
+            lo = mid + 1
+        else:
+            hi = mid - 1
+    return -1, seen
+```
+
+Wait — returning a tuple only in the failure case is inconsistent. Let me provide a clean version that always returns the result and the `seen` list:
+
+```python
+def find_index(sorted_items, target, seen=None):
+    """Return the index of target in sorted_items, or -1. Remember every target looked up."""
+    if seen is None:
+        seen = []
+    seen.append(target)
+    lo, hi = 0, len(sorted_items)
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if sorted_items[mid] == target:
+            return mid, seen
+        if sorted_items[mid] < target:
+            lo = mid + 1
+        else:
+            hi = mid - 1
+    return -1, seen
+```

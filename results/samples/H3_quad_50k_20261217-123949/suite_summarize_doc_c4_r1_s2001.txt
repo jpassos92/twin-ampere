@@ -1,0 +1,29 @@
+Here is a summary of the command-line documentation for a new user, grouped by function:
+
+**General Information & Help**
+*   **Usage & Version:** Use `-h` (or `--help`) to see usage instructions and `--version` to check the build version.
+*   **Device List:** Use `--list-devices` to print a list of available hardware devices for offloading.
+
+**CPU & Thread Management**
+*   **Thread Count:** Use `-t` (or `--threads`) to set the number of CPU threads for generation, and `-tb` to specifically set threads for batch processing.
+*   **Affinity & Priority:** You can control which CPUs are used with `-C` (mask) or `-Cr` (range), and set process priority with `--prio`.
+
+**Model Context & Memory**
+*   **Context Size:** Use `-c` (or `--ctx-size`) to define the size of the prompt context window.
+*   **Load Mode:** Use `-lm` (or `--load-mode`) to choose how the model is loaded into memory (e.g., `mmap`, `mlock` to keep it in RAM).
+*   **RoPE Scaling:** Advanced users can adjust context expansion using `--rope-scaling` (linear, yarn) or `--rope-scale`.
+
+**Inference Parameters**
+*   **Token Prediction:** Use `-n` (or `--predict`) to limit the number of tokens the model generates (default is infinite).
+*   **Batch Size:** Use `-b` (or `--batch-size`) to set the logical maximum batch size and `-ub` for the physical batch size.
+*   **Flash Attention:** Use `-fa` (or `--flash-attn`) to toggle Flash Attention on, off, or set to auto.
+
+**GPU Offloading & KV Cache**
+*   **KV Cache Types:** Use `-ctk` and `-ctv` to set the data types for the Key and Value caches (e.g., `f16`, `q8_0`, `q4_0`).
+*   **KV Offloading:** Use `-nkvo` (or `--no-kv-offload`) to disable offloading the KV cache to the GPU.
+*   **Device Selection:** Use `-dev` to select specific devices for processing.
+*   **Tensor Override:** Use `-ot` to manually override the buffer type for specific tensors.
+
+**Mixture of Experts (MoE)**
+*   **CPU MoE:** Use `-cmoe` to keep all Mixture of Experts weights on the CPU instead of the GPU.
+*   **MoE Cache:** Use `--moe-cache` to adaptively cache the most "hot" experts in spare VRAM for better performance.

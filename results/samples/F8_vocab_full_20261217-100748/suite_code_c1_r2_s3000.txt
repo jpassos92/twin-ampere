@@ -1,0 +1,126 @@
+```python
+"""
+thread_safe_lru_cache.py — A thread-safe LRU cache with per-entry TTL expiration.
+
+Features:
+    - LRU eviction based on access order
+    - Per-entry time-to-live (TTL) expiration
+    - Thread-safe via reentrant locking
+    - Full type annotations and docstrings
+    - Configurable max size and default TTL
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from typing import Any, Generic, Hashable, Optional, TypeVar
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+@dataclass
+class _CacheEntry(Generic[K, V]):
+    """Internal representation of a cached value with metadata."""
+
+    key: K
+    value: V
+    expires_at: Optional[float] = field(default=None)
+    """Unix timestamp (time.time()) at which this entry expires, or None for no expiration."""
+
+    def is_expired(self, now: Optional[float] = None) -> bool:
+        """Return True if this entry has expired."""
+        if self.expires_at is None:
+            return False
+        return (now if now is not None else time.time()) >= self.expires_at
+
+
+class ThreadSafeLRUCache(Generic[K, V]):
+    """
+    A thread-safe Least-Recently-Used (LRU) cache with per-entry TTL expiration.
+
+    Entries are evicted when the cache exceeds ``max_size`` based on least-recent
+    access order. Each entry may have an individual TTL; expired entries are
+    treated as cache misses and removed on access.
+
+    Args:
+        max_size: Maximum number of entries the cache can hold. Must be >= 1.
+        default_ttl: Default time-to-live in seconds for entries. None means no expiration.
+        time_func: Callable returning current time (for testing). Defaults to time.time.
+
+    Raises:
+        ValueError: If max_size is less than 1.
+
+    Example:
+        >>> cache = ThreadSafeLRUCache[str, int](max_size=2, default_ttl=60)
+        >>> cache.put("a", 1)
+        >>> cache.put("b", 2)
+        >>> cache.get("a")
+        1
+        >>> cache.put("c", 3)  # Evicts "b" (LRU)
+        >>> cache.get("b") is None
+        True
+    """
+
+    def __init__(
+        self,
+        max_size: int,
+        default_ttl: Optional[float] = None,
+        time_func: Optional[Any] = None,
+    ) -> None:
+        if max_size < 1:
+            raise ValueError("max_size must be at least 1")
+        if default_ttl is not None and default_ttl <= 0:
+            raise ValueError("default_ttl must be positive or None")
+
+        self._max_size = max_size
+        self._default_ttl = default_ttl
+        self._time_func = time_func or time.time
+        self._store: OrderedDict[K, _CacheEntry[K, V]] = OrderedDict()
+        self._lock = threading.RLock()
+        self._hits = 0
+        self._misses = 0
+        self._evictions = 0
+
+    # ─────────────────────────── Public API ───────────────────────────
+
+    def get(self, key: K, default: Optional[V] = None) -> Optional[V]:
+        """
+        Retrieve the value associated with *key*.
+
+        Moves the entry to the end (most-recently-used position) on a hit.
+        Returns *default* if the key is missing or expired.
+
+        Args:
+            key: The cache key to look up.
+            default: Value to return if the key is not found or expired.
+
+        Returns:
+            The cached value, or *default*.
+        """
+        with self._lock:
+            entry = self._store.get(key)
+            if entry is None:
+                self._misses += 1
+                return default
+
+            if entry.is_expired(self._time_func()):
+                del self._store[key]
+                self._misses += 1
+                self._evictions += 1
+                return default
+
+            # Move to end (most recently used)
+            self._store.move_to_end(key)
+            self._hits += 1
+            return entry.value
+
+    def put(self, key: K, value: V, ttl: Optional[float] = None) -> None:
+        """
+        Insert or update a cache entry.
+
+        If the cache is at capacity after insertion, the least-recently-used
+        entry is evicted.

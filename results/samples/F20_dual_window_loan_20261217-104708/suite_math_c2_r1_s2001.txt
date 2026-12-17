@@ -1,0 +1,76 @@
+# Tank Filling Problem — Step-by-Step Solution
+
+## Part 1: The Original Problem
+
+### Setting Up the Rates
+
+Each pipe has a **rate** (fraction of the tank per hour):
+
+| Pipe | Action | Time | Rate |
+|------|--------|------|------|
+| A | Fills | 6 hrs | +1/6 |
+| B | Fills | 4 hrs | +1/4 |
+| C | Drains | 12 hrs | −1/12 |
+
+**Find a common denominator (12):**
+
+$$r_A = \frac{2}{12}, \quad r_B = \frac{3}{12}, \quad r_C = -\frac{1}{12}$$
+
+---
+
+### Phase 1: 8:00 → 9:30 (1.5 hours, all three pipes open)
+
+$$r_{\text{all}} = \frac{2}{12} + \frac{3}{12} - \frac{1}{12} = \frac{4}{12} = \frac{1}{3} \text{ tank/hr}$$
+
+$$\text{Filled in Phase 1} = \frac{1}{3} \times 1.5 = \frac{1}{2} \text{ tank}$$
+
+---
+
+### Phase 2: 9:30 onward (Pipe B closes, A and C remain)
+
+$$r_{\text{A+C}} = \frac{2}{12} - \frac{1}{12} = \frac{1}{12} \text{ tank/hr}$$
+
+$$\text{Remaining} = 1 - \frac{1}{2} = \frac{1}{2} \text{ tank}$$
+
+$$t_2 = \frac{1/2}{1/12} = \frac{1}{2} \times 12 = 6 \text{ hours}$$
+
+---
+
+### Final Answer
+
+$$\boxed{9\text{:}30 + 6\text{ hours} = 3\text{:}30 \text{ PM}}$$
+
+---
+
+## Part 2: The Generalized Method
+
+> **Given** *n* pipes with individual fill/drain times $t_1, t_2, \ldots, t_n$, where some open/close at specific times:
+>
+> 1. **Convert** each pipe to a rate: $r_i = \pm\frac{1}{t_i}$ (+ for fill, − for drain).
+> 2. **Identify phases** — each time a pipe opens or closes, start a new phase.
+> 3. **Per phase**, compute the net rate and accumulate: $\text{filled}_k = r_{\text{net},k} \times \Delta t_k$.
+> 4. **Track** the cumulative fraction filled.
+> 5. **Solve** for the final partial time when the cumulative sum reaches 1.
+> 6. **Convert** elapsed time to a clock time.
+
+---
+
+## Part 3: Two Variations
+
+### Variation 1: Pipe C Opens Late
+
+> *A tank is filled by pipe A in 8 hours and by pipe B in 12 hours, and drained by pipe C in 24 hours. All three pipes open at 8:00 AM, but pipe C closes after 2 hours. When is the tank full?*
+
+**Rates:**
+
+$$r_A = \frac{1}{8}, \quad r_B = \frac{1}{12}, \quad r_C = -\frac{1}{24}$$
+
+**Phase 1 (8:00–10:00, 2 hrs, all three open):**
+
+$$r_{\text{all}} = \frac{1}{8} + \frac{1}{12} - \frac{1}{24} = \frac{3}{24} + \frac{2}{24} - \frac{1}{24} = \frac{4}{24} = \frac{1}{6} \text{ tank/hr}$$
+
+$$\text{Filled} = \frac{1}{6} \times 2 = \frac{1}{3} \text{ tank}$$
+
+**Phase 2 (10:00 onward, A and B only):**
+
+$$r_{\text{A+B}} = \frac{1}{8} + \frac{1}{12} = \frac{3}{24} + \frac{2}{24} = \frac{5}{24} \text{ tank/hr}

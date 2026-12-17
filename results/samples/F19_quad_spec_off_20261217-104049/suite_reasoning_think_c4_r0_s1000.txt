@@ -1,0 +1,92 @@
+<think>
+We have 5 houses in a row, 5 people, 5 pets.
+
+Constraints:
+1. Ana lives next to the dog owner.
+2. Fish in house 3.
+3. Bruno house 1.
+4. Carla owns parrot, lives right of Diego (Carla's house number > Diego's).
+5. Elisa not at an end (so not house 1 or 5) → houses 2, 3, 4.
+6. Rabbit in house 5.
+
+Let's assign. Bruno = 1. Elisa ∈ {2,3,4}. Ana, Diego, Carla fill remaining.
+
+Carla right of Diego: so Diego < Carla.
+
+House 5 has rabbit. Ana lives next to dog owner — so Ana is not the dog owner (she lives next to the dog owner, implies different person).
+
+Let's enumerate. Remaining people Ana, Carla, Diego, Elisa for houses 2,3,4,5.
+
+Diego < Carla. Elisa ∈ {2,3,4}.
+
+Case A: Elisa = 2. Then Ana, Carla, Diego in {3,4,5}, with Diego < Carla.
+ - Diego=3, Carla=4, Ana=5. Rabbit in 5 → Ana rabbit. Fish house 3 = Diego. Ana next to dog owner: Ana in 5, neighbor house 4 = Carla. So Carla dog. But Carla owns parrot. Contradiction.
+ - Diego=3, Carla=5, Ana=4. Ana neighbor houses 3,5 → Diego or Carla. Dog owner must be Ana's neighbor. House 5 rabbit → Carla not rabbit but Carla has parrot. Diego house 3 fish. Ana house 4: rabbit? no, rabbit house 5. Ana could be dog? No—Ana lives next to dog owner, so Ana isn't dog owner. Ana must be cat or parrot? Carla has parrot. So Ana cat. Then dog = Bruno (house1) or Diego or Elisa. Ana neighbors: house 3 (Diego) and house 5 (Carla). Dog owner is one of them. Diego has fish, Carla has parrot. Contradiction.
+ - Diego=4, Carla=5, Ana=3. Ana neighbors: 2 (Elisa), 4 (Diego). Diego has? House 4. House 5 rabbit (Carla), house 3 fish (Ana). Dog owner next to Ana: Elisa or Diego. Ana not dog. Ana: parrot taken by Carla, rabbit house5 not Ana, fish house 3 is Ana — wait fish in house 3 and Ana lives in house 3, so Ana owns fish. Then Ana not dog owner. Good. Dog owner is Elisa or Diego. Remaining pets: dog, parrot (Carla), rabbit (house5=Carla?). Wait house 5 is Carla and rabbit owner lives in house 5 → Carla owns rabbit. But Carla owns parrot. Contradiction!
+
+Hmm, house 5 rabbit owner. So whoever lives in house 5 owns rabbit. Carla owns parrot, so Carla ≠ house 5. Thus Carla ∈ {2,3,4}, Diego < Carla, Diego ≠ 1 (Bruno). So Diego ∈ {2,3}, Carla ∈ {3,4}.
+
+Also Elisa ∈ {2,3,4}, Ana ∈ anywhere except... Ana not dog owner; house 5 person owns rabbit.
+
+Carla ∈ {3,4}, Diego < Carla.
+
+Case Carla = 3: Diego = 2. Then Ana, Elisa in {4,5}. Elisa ∈{2,3,4} → Elisa = 4, Ana = 5. Ana in house 5 owns rabbit. Fish house 3 = Carla (parrot)? Contradiction: house 3 has fish, Carla owns parrot, Carla in house 3 → contradiction. So Carla = 3 invalid.
+
+Case Carla = 4: Diego ∈ {2,3}. Then Ana, Elisa in {3,5} minus... houses remaining: {2,3,5} for Ana, Elisa, and Diego (Diego in 2 or 3).
+Sub-case Diego=2: Ana, Elisa in {3,5}. Elisa ∈{2,3,4} → Elisa=3, Ana=5. Ana house 5 = rabbit. House 3 fish = Elisa. Carla house 4 parrot. Ana neighbors house 4 = Carla (parrot) — dog owner must be Ana's neighbor: only Carla. Contradiction. So invalid.
+Sub-case Diego=3: Ana, Elisa in {2,5}. Elisa → Elisa=2, Ana=5. Ana house 5: rabbit. House 3 fish = Diego. Carla house 4 parrot. Ana neighbors: house 4 = Carla (parrot). Dog owner next to Ana must be Carla → contradiction.
+
+Hmm. Wait — Ana in house 5, neighbors only house 4. So problem. Let's re-check: Ana could be in house 5? Let's re-examine: Ana ∈ {2,3,5}? Since Elisa ∈ {2,3,4}, Bruno=1, Diego∈{2,3}, Carla∈{3,4}.
+
+Actually Ana could be house 2 or 3 too if Elisa takes another. Let's redo carefully.
+
+Houses: 1 Bruno. House 5: rabbit owner. Carla ≠ 5 (parrot). Diego < Carla, Diego ≥ 2. So Diego ∈ {2,3,4}, Carla ∈ {3,4,5} but Carla ≠5 → Carla ∈{3,4}. So Diego ∈{2,3}.
+
+Elisa ∈ {2,3,4}. Ana takes remaining.
+
+House 5 is Ana, Diego? Diego ∈{2,3} so not 5. Carla not 5. So house 5 ∈ {Bruno? no, Bruno=1, Elisa? no, so Ana}. So Ana = house 5, owns rabbit.
+
+Then Elisa ∈ {2,3,4}, Diego ∈{2,3}, Carla ∈{3,4}, filling houses 2,3,4.
+
+Carla ≠ 3 (house 3 fish, Carla parrot) → Carla = 4. Diego ∈ {2,3}. Elisa takes the rest.
+
+If Diego=2, Elisa=3: Elisa owns fish. Ana house 5 neighbor house 4 = Carla with parrot → dog owner must be neighbor; contradiction.
+If Diego=3, Elisa=2: Diego fish. Ana neighbor house 4 Carla parrot → contradiction.
+
+So the puzzle as stated is inconsistent... Hmm. Let me re-read the problem.
+
+"Ana lives next to the dog owner." Hmm, maybe interpretation: Ana lives next to the dog owner — meaning Ana's neighbor owns the dog. Yes that's what I did.
+
+Maybe "Carla owns the parrot and lives right of Diego" — right of Diego means Carla's house number is greater. Yes.
+
+Hmm, maybe "Elisa does not live at an end" means not at either end → houses 2,3,4. Yes.
+
+Hmm, so the puzzle appears uns
+</think>
+## Short answer: the clues as given are contradictory — there is no valid arrangement.
+
+Here's the proof (it's short, and each step is forced).
+
+**Step 1. The house‑5 owner is the rabbit owner.**
+So the house‑5 resident cannot be Carla (she has the parrot), cannot be Bruno (house 1), and cannot be Elisa (she isn't at an end).
+→ **Ana lives in house 5 and owns the rabbit.**
+
+**Step 2. Carla is in house 4.**
+Diego is left of Carla, and Diego can't be in house 1 (Bruno) or house 5 (Ana), so Diego ∈ {2, 3, 4} and Carla ∈ {3, 4} (not 5, since she has the parrot).
+House 3 holds the fish, so the house‑3 resident can't be Carla (parrot).
+→ **Carla lives in house 4**, and Diego is in house 2 or 3.
+
+**Step 3. Ana's dog‑owner neighbour is Carla.**
+Ana is in house 5, a corner house, so her only neighbour is house 4 = Carla.
+Since Ana owns the rabbit, she isn't the dog owner — so the dog owner must be her neighbour.
+→ **Carla owns the dog.**
+
+But Carla owns the parrot (given). Contradiction.
+
+### Where the clash comes from
+Steps 1–3 are forced by only four clues: *Bruno = 1*, *Elisa not at an end*, *Carla ≠ house 5 (parrot)*, *Carla right of Diego*. Those alone already pin Ana to house 5, and then the "next to the dog owner" clue collides with "Carla owns the parrot." The fish and rabbit clues aren't even needed for the contradiction.
+
+### The likely intended puzzle (one clue fixed)
+If "Ana lives next to the dog owner" is meant as **"the dog owner lives next to Ana"** read as *Ana herself is next door to the dog's house* — i.e. if Ana is *not* in a corner, everything works. For example, relaxing "Elisa is not at an end" (say to "Elisa is not in house 1") gives a unique solution:
+
+| House | 1 | 2 | 3 | 4

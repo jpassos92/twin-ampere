@@ -1,0 +1,67 @@
+```python
+import csv
+import datetime
+import statistics
+from typing import Dict, Iterator, List, Optional
+
+
+DATE_FORMATS = ["%Y-%m-%d", "%d/%m/%Y", "%m-%d-%Y"]
+
+
+def parse_date(text: str) -> Optional[datetime.date]:
+    for fmt in DATE_FORMATS:
+        try:
+            return datetime.datetime.strptime(text.strip(), fmt).date()
+        except ValueError:
+            continue
+    return None
+
+
+def clean_amount(text: str) -> float:
+    text = text.replace("$", "").replace(",", "").strip()
+    if not text:
+        return 0.0
+    return round(float(text), 2)
+
+
+def normalize_records(rows: Iterator[Dict[str, str]]) -> List[Dict[str, object]]:
+    """Turn raw CSV rows into clean dicts, skipping rows without a valid date."""
+    out = []
+    for row in rows:
+        day = parse_date(row.get("date", ""))
+        if day is None:
+            continue
+        out.append({
+            "date": day,
+            "store": row.get("store", "").strip().title(),
+            "amount": clean_amount(row.get("amount", "")),
+            "items": int(row.get("items", "0") or 0),
+        })
+    return out
+
+
+def summarize(records: List[Dict[str, object]]) -> Dict[str, Dict[str, object]]:
+    by_store = {}
+    for r in records:
+        by_store.setdefault(r["store"], []).append(r["amount"])
+    return {
+        store: {
+            "total": round(sum(v), 2),
+            "mean": round(statistics.mean(v), 2),
+            "count": len(v),
+        }
+        for store, v in by_store.items()
+    }
+
+
+def load(path: str) -> List[Dict[str, object]]:
+    with open(path, newline="", encoding="utf-8") as f:
+        return normalize_records(csv.DictReader(f))
+
+
+if __name__ == "__main__":
+    import sys
+    data = load(sys.argv[1])
+    for store, stats in sorted(summarize(data).items()):
+        print(f"{store:20} {stats['count']:5} {stats['total']:12.2f} {stats['mean']:10.2f}")
+```

@@ -1,0 +1,19 @@
+## Secret Codes
+
+Lisbon: 867344
+Osaka: 784051
+Nairobi: 667743
+Quito: 453511
+Tromso: 627476
+
+---
+
+## How Long Documents Are Processed by Language Models
+
+The processing of long documents by language models represents one of the most significant engineering and theoretical challenges in modern natural language processing. At the core of the issue lies the transformer architecture's attention mechanism, which scales quadratically with sequence length. A document containing 10,000 tokens requires the model to compute attention scores across roughly 100 million pairwise interactions, whereas a 1,000-token document demands only one million. This quadratic growth means that doubling the document length quadruples the computational cost, making very long documents extraordinarily expensive to process.
+
+Context windows have expanded dramatically over recent years. Early models were limited to 512 or 2,048 tokens, barely enough for a page of text. Current models routinely handle 32,000 to 128,000 tokens, and some claim support for over one million tokens. Yet raw context length does not guarantee effective comprehension. Research consistently shows that models suffer from "lost in the middle" problems, where information positioned in the center of a long document is attended to less than information at the beginning or end. This means that even when a model technically accepts a long document, its effective processing depth may be shallower than its advertised window suggests.
+
+Several techniques mitigate these limitations. Retrieval-augmented generation splits documents into chunks and retrieves only the most relevant segments, trading completeness for efficiency. Sliding window attention processes documents sequentially, carrying forward compressed representations of earlier sections. Sparse attention patterns reduce computational overhead by restricting which tokens can attend to which others. Techniques like rotary position embeddings and their various extensions help models generalize positional understanding beyond training lengths.
+
+Despite these advances, practical constraints remain. Memory consumption grows with document length, GPU memory becomes the bottleneck, and inference latency increases significantly. The field continues to push toward architectures that can process entire books or codebases with the same fluency applied to short passages, but fundamental tradeoffs between speed, memory, and comprehension quality persist.

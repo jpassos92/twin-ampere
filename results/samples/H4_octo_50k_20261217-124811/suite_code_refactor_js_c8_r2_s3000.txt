@@ -1,0 +1,11 @@
+```javascript
+async function loadDashboard(userId) {
+  const user = await getUser(userId);
+  const orders = await getOrders(user.id);
+  const invoices = await getInvoices(orders.map(o => o.id));
+  const shipping = await getShipping(orders);
+  return { user, orders, invoices, shipping };
+}
+```
+
+**What changed:** The deeply nested callback pyramid was replaced with a flat sequence of `await` calls, making the control flow linear and easier to read. Each `if (err) return done(err)` check is no longer needed because `await` will throw on a rejected promise, letting callers handle errors with a standard `try/catch` around `loadDashboard`.

@@ -1,0 +1,139 @@
+```python
+"""
+threadsafe_lru_cache.py
+=======================
+A production-quality, thread-safe LRU cache with per-entry TTL expiration.
+
+Features
+--------
+- O(1) get / put / remove operations via OrderedDict.
+- Per-entry time-to-live (TTL) with lazy eviction on access.
+- Optional maximum capacity with LRU eviction.
+- Fully thread-safe using ``threading.Lock``.
+- Generic type support (Python 3.9+).
+
+Usage
+-----
+    cache: TTLCache[str, int] = TTLCache(maxsize=128)
+    cache.put("answer", 42, ttl=60.0)
+    value = cache.get("answer")  # returns 42 or None if expired
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from typing import (
+    Generic,
+    Hashable,
+    Optional,
+    TypeVar,
+)
+
+__all__ = ["TTLCache", "CacheEntry"]
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+@dataclass(frozen=True)
+class CacheEntry(Generic[V]):
+    """Internal representation of a single cache entry.
+
+    Attributes
+    ----------
+    value : V
+        The cached value.
+    expires_at : float | None
+        Absolute POSIX timestamp after which the entry is considered
+        expired.  ``None`` means the entry never expires.
+    """
+
+    value: V
+    expires_at: Optional[float] = field(default=None)
+
+    def is_expired(self, now: Optional[float] = None) -> bool:
+        """Return ``True`` if this entry has expired.
+
+        Parameters
+        ----------
+        now : float, optional
+            Current time (injected for testing).  Defaults to
+            ``time.monotonic()``.
+        """
+        if self.expires_at is None:
+            return False
+        reference = now if now is not None else time.monotonic()
+        return reference >= self.expires_at
+
+
+class TTLCache(Generic[K, V]):
+    """Thread-safe LRU cache with per-entry TTL.
+
+    Parameters
+    ----------
+    maxsize : int
+        Maximum number of entries the cache may hold.  When exceeded the
+        least-recently-used entry is evicted.  Must be >= 1.
+    default_ttl : float | None
+        Default time-to-live (in seconds) applied when :pymethod:`put`
+        is called without an explicit *ttl*.  ``None`` means entries
+        never expire by default.
+
+    Raises
+    ------
+    ValueError
+        If *maxsize* < 1 or *default_ttl* is negative.
+
+    Notes
+    -----
+    * All public methods acquire an internal lock, making them safe to
+      call from multiple threads simultaneously.
+    * Expired entries are lazily removed on :pymethod:`get` and
+      :pymethod:`__contains__` calls and eagerly removed on :pymethod:`put`
+      when eviction is required.
+    * :pymethod:`purge_expired` is provided for bulk cleanup.
+    """
+
+    def __init__(
+        self,
+        maxsize: int = 128,
+        default_ttl: Optional[float] = None,
+    ) -> None:
+        if maxsize < 1:
+            raise ValueError(f"maxsize must be >= 1, got {maxsize}")
+        if default_ttl is not None and default_ttl < 0:
+            raise ValueError(
+                f"default_ttl must be >= 0 or None, got {default_ttl}"
+            )
+
+        self._maxsize: int = maxsize
+        self._default_ttl: Optional[float] = default_ttl
+        self._store: OrderedDict[K, CacheEntry[V]] = OrderedDict()
+        self._lock: threading.Lock = threading.Lock()
+
+        # Public counters (read-only snapshots for observability)
+        self._hits: int = 0
+        self._misses: int = 0
+        self._evictions: int = 0
+        self._expirations: int = 0
+
+    # ------------------------------------------------------------------ #
+    # Public API
+    # ------------------------------------------------------------------ #
+
+    def get(self, key: K, default: Optional[V] = None) -> Optional[V]:
+        """Retrieve the value for *key*, returning *default* on miss/expiry.
+
+        Parameters
+        ----------
+        key : K
+            Cache key.
+        default : V, optional
+            Value to return if the key is missing or expired.
+
+        Returns
+        -------
+        V | None

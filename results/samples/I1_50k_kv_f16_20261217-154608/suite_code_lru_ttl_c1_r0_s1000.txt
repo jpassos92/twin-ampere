@@ -1,0 +1,255 @@
+```python
+"""
+thread_lru_cache.py
+
+A thread-safe LRU cache with per-entry TTL (time-to-live) support.
+
+Usage:
+    cache = ThreadSafeLRUCache(maxsize=128, default_ttl=60.0)
+    cache.set("key", "value", ttl=30.0)
+    val = cache.get("key")
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from typing import Any, Generic, Hashable, Optional, TypeVar
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+class _CacheEntry(Generic[K, V]):
+    """Internal representation of a single cache entry."""
+
+    __slots__ = ("key", "value", "expires_at")
+
+    def __init__(self, key: K, value: V, expires_at: float) -> None:
+        self.key = key
+        self.value = value
+        self.expires_at = expires_at
+
+    def is_expired(self, now: float) -> bool:
+        """Return True if this entry has expired relative to *now*."""
+        return now >= self.expires_at
+
+
+class ThreadSafeLRUCache(Generic[K, V]):
+    """
+    A thread-safe LRU cache where each entry carries its own TTL.
+
+    Parameters
+    ----------
+    maxsize : int
+        Maximum number of entries the cache can hold. Must be >= 1.
+        When the cache is full the least-recently-used (and not-yet-expired)
+        entry is evicted on insertion.
+    default_ttl : float | None
+        Default time-to-live in seconds for entries inserted without an
+        explicit *ttl* argument.  ``None`` means entries never expire.
+
+    Notes
+    -----
+    * All public methods are safe to call from multiple threads.
+    * Expiration is checked lazily on access (no background thread).
+    * ``get`` and ``set`` together have O(1) amortised complexity.
+    """
+
+    def __init__(self, maxsize: int = 128, default_ttl: Optional[float] = None) -> None:
+        if maxsize < 1:
+            raise ValueError("maxsize must be >= 1")
+        if default_ttl is not None and default_ttl <= 0:
+            raise ValueError("default_ttl must be positive or None")
+
+        self._maxsize = maxsize
+        self._default_ttl = default_ttl
+        self._cache: OrderedDict[K, _CacheEntry[K, V]] = OrderedDict()
+        self._lock = threading.Lock()
+
+    # ------------------------------------------------------------------
+    # Public API
+    # ------------------------------------------------------------------
+
+    def get(self, key: K, default: Optional[V] = None) -> Optional[V]:
+        """
+        Retrieve the value associated with *key*.
+
+        Moves the entry to the end (most-recently-used position) on a hit.
+        Returns *default* if the key is missing or has expired.
+        """
+        now = time.monotonic()
+        with self._lock:
+            entry = self._cache.get(key)
+            if entry is None:
+                return default
+
+            if entry.is_expired(now):
+                del self._cache[key]
+                return default
+
+            # Mark as recently used.
+            self._cache.move_to_end(key)
+            return entry.value
+
+    def set(self, key: K, value: V, ttl: Optional[float] = None) -> None:
+        """
+        Insert or update the entry for *key*.
+
+        Parameters
+        ----------
+        key : K
+            Cache key.
+        value : V
+            Value to store.
+        ttl : float | None
+            Time-to-live in seconds for this entry.  If ``None``, the
+            cache-level *default_ttl* is used.  If both are ``None`` the
+            entry never expires.
+        """
+        effective_ttl = ttl if ttl is not None else self._default_ttl
+        now = time.monotonic()
+        expires_at = (now + effective_ttl) if effective_ttl is not None else float("inf")
+
+        with self._lock:
+            if key in self._cache:
+                self._cache.move_to_end(key)
+                self._cache[key] = _CacheEntry(key, value, expires_at)
+                return
+
+            # Evict expired entries from the front until we have room.
+            while len(self._cache) >= self._maxsize:
+                self._evict_oldest(now)
+
+            self._cache[key] = _CacheEntry(key, value, expires_at)
+
+    def delete(self, key: K) -> bool:
+        """
+        Remove *key* from the cache.
+
+        Returns ``True`` if the key was present (even if expired), else ``False``.
+        """
+        with self._lock:
+            if key in self._cache:
+                del self._cache[key]
+                return True
+            return False
+
+    def clear(self) -> None:
+        """Remove **all** entries from the cache."""
+        with self._lock:
+            self._cache.clear()
+
+    def __contains__(self, key: K) -> bool:
+        """Return True if *key* is present and not expired."""
+        now = time.monotonic()
+        with self._lock:
+            entry = self._cache.get(key)
+            if entry is None:
+                return False
+            if entry.is_expired(now):
+                del self._cache[key]
+                return False
+            return True
+
+    def __len__(self) -> int:
+        """
+        Return the number of non-expired entries currently in the cache.
+
+        This acquires the lock and may purge expired entries, so it is
+        slightly heavier than a simple counter.
+        """
+        now = time.monotonic()
+        with self._lock:
+            self._purge_expired(now)
+            return len(self._cache)
+
+    def __repr__(self) -> str:
+        with self._lock:
+            size = len(self._cache)
+        return f"<ThreadSafeLRUCache size={size} maxsize={self._maxsize}>"
+
+    # ------------------------------------------------------------------
+    # Internal helpers (must be called while holding the lock)
+    # ------------------------------------------------------------------
+
+    def _evict_oldest(self, now: float) -> None:
+        """
+        Evict the least-recently-used entry.
+
+        Skips entries that are already expired (they are simply discarded).
+        If *all* entries are expired, evicts the first one anyway.
+        """
+        if not self._cache:
+            return
+
+        # Try to find the oldest *non-expired* entry.
+        for key in self._cache:
+            entry = self._cache[key]
+            if not entry.is_expired(now):
+                del self._cache[key]
+                return
+            # Expired — remove it and keep looking.
+            del self._cache[key]
+            if self._cache:
+                continue
+            break
+
+        # If we deleted expired entries, there might be room now.
+        # If the cache is still full (shouldn't happen normally), just
+        # pop the first item.
+        if self._cache and len(self._cache) >= self._maxsize:
+            oldest_key = next(iter(self._cache))
+            del self._cache[oldest_key]
+
+    def _purge_expired(self, now: float) -> None:
+        """Remove all expired entries (must hold lock)."""
+        expired_keys = [
+            key for key, entry in self._cache.items() if entry.is_expired(now)
+        ]
+        for key in expired_keys:
+            del self._cache[key]
+
+
+# ======================================================================
+# pytest test suite
+# ======================================================================
+
+import pytest
+import threading
+import time
+
+
+class TestBasicOperations:
+    """Basic get / set / delete / clear behaviour."""
+
+    def test_set_and_get(self) -> None:
+        cache: ThreadSafeLRUCache[str, int] = ThreadSafeLRUCache(maxsize=10)
+        cache.set("a", 1)
+        assert cache.get("a") == 1
+
+    def test_get_missing_key_returns_default(self) -> None:
+        cache = ThreadSafeLRUCache[str, int](maxsize=10)
+        assert cache.get("nope") is None
+        assert cache.get("nope", -1) == -1
+
+    def test_set_overwrites_existing_key(self) -> None:
+        cache = ThreadSafeLRUCache[str, int](maxsize=10)
+        cache.set("a", 1)
+        cache.set("a", 2)
+        assert cache.get("a") == 2
+        assert len(cache) == 1
+
+    def test_delete_existing_key(self) -> None:
+        cache = ThreadSafeLRUCache[str, int](maxsize=10)
+        cache.set("a", 1)
+        assert cache.delete("a") is True
+        assert cache.get("a") is None
+
+    def test_delete_missing_key(self) -> None:
+        cache = ThreadSafeLRUCache[str, int](maxsize=10)
+        assert cache.delete("a") is False
+
+    def test_clear(self) -> None:
+        cache = ThreadSafe

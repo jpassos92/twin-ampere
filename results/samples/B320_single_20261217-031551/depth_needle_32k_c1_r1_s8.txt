@@ -1,0 +1,19 @@
+Lisbon: 867344
+Osaka: 784051
+Nairobi: 667743
+Quito: 453511
+Tromso: 627476
+
+---
+
+**How Long Documents Are Processed by Language Models**
+
+Language models process documents of varying length, and the mechanisms governing this processing have evolved significantly. At the core of modern transformer architectures lies the context window, a fixed-size buffer measured in tokens that determines how much text the model can consider simultaneously. Early models were limited to a few hundred tokens, barely enough for a paragraph. Today's frontier models routinely handle windows of 128,000 tokens or more, enabling the ingestion of entire books, legal contracts, or sprawling technical documentation in a single pass.
+
+The processing of long documents involves several interrelated challenges. Attention mechanisms, which allow the model to weigh the relevance of each token relative to others, scale quadratically with sequence length under standard formulations. This means that doubling the document length can quadruple the computational cost. Techniques such as sparse attention, sliding window attention, and grouped-query attention have been developed to mitigate this burden, trading some degree of precision for tractable computation.
+
+Another critical factor is positional encoding. Models must represent the relative or absolute position of each token within the document. As documents grow longer, the encodings must remain meaningful, and naive approaches degrade in quality. Methods like rotary positional embeddings (RoPE) and their variants help extend the effective range, though they are not without limitations at extreme lengths.
+
+Retrieval-augmented generation (RAG) offers a complementary strategy for handling documents that exceed even the largest context windows. Rather than processing the entire document at once, relevant passages are retrieved from an external index and injected into the prompt. This approach allows models to reason over vast corpora without requiring monolithic context lengths.
+
+Practically, the speed of processing also depends on hardware, batching strategies, and whether the model uses techniques like speculative decoding or KV-cache optimization. In real-world deployment, latency and throughput are constantly balanced against the desire to feed models as much context as possible. The ongoing research trajectory suggests that document processing will continue to scale, but efficiency innovations will remain essential to keeping these systems practical and responsive.

@@ -1,0 +1,15 @@
+```javascript
+async function loadDashboard(userId, done) {
+  try {
+    const user = await getUser(userId);
+    const orders = await getOrders(user.id);
+    const invoices = await getInvoices(orders.map(o => o.id));
+    const shipping = await getShipping(orders);
+    done(null, { user, orders, invoices, shipping });
+  } catch (err) {
+    done(err);
+  }
+}
+```
+
+**What changed:** The four nested callbacks were flattened into sequential `await` calls inside a single `try` block, eliminating the "callback pyramid" while preserving the same execution order and data flow. The `done` callback is retained for the caller—`done(null, result)` on success and `done(err)` on any thrown error—so the function's external interface and error-handling semantics are identical.

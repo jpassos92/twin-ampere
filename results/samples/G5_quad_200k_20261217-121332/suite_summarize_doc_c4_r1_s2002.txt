@@ -1,0 +1,14 @@
+Here is a summary of the documentation grouped by category:
+
+*   **General & Diagnostics**: Use `-h` for help, `--version` for build info, `--list-devices` to see available hardware, and `--cache-list` to view cached models.
+*   **CPU Management**: Configure execution using `--threads` (and `--threads-batch`) for concurrency, and `--cpu-mask`, `--cpu-range`, or `--numa` to control CPU affinity and topology.
+*   **Generation Parameters**: Set context limits with `-c` (context size) and `-n` (tokens to predict), adjust processing speed with `-b` (batch size), and toggle optimizations like `-fa` (Flash Attention).
+*   **Model Loading**: Control how the model enters memory using `-lm` (e.g., `mmap` for memory mapping, `mlock` to prevent swapping) and `-dev` to specify which devices (GPU/CPU) to offload to.
+*   **KV Cache Precision**: Manage memory usage by quantizing the Key/Value cache via `-ctk` and `-ctv` (e.g., `f16`, `q8_0`) and the recurrent state with `-cts`.
+*   **Advanced Caching (SJ-KVaRN)**: Use `--sjkvarn-*` flags to configure a tiered cache system that mixes GPU and system RAM (staging, sinks, and bodies) to support massive contexts.
+*   **RoPE Scaling**: Extend context windows using `--rope-scaling` (methods like `yarn` or `linear`) alongside frequency adjustments like `--rope-freq-base` or `--rope-scale`.
+*   **MoE (Mixture of Experts) Placement**: Decide how to distribute experts using `-cmoe` (all on CPU) or `-ncmoe` (auto-partial offload).
+*   **MoE Caching**: Optimize speed by caching "hot" experts in spare VRAM using `--moe-cache` and `--moe-cache-mib`.
+*   **MoE Performance Tuning**: Fine-tune expert handling with `--moe-prefetch` (predict routes) and `--moe-cpu-split` (calculate misses on CPU vs GPU).
+*   **MoE Optimization (Lossy)**: Use `--moe-skip` to intentionally skip light experts to save resources; note that this alters the model's output accuracy.
+*   **RPC & Networking**: Use `--rpc` to offload computation to remote servers specified by a host:port list.

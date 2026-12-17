@@ -1,0 +1,14 @@
+Here is a summary of the documentation grouped by category:
+
+*   **General Utilities:** Use `-h` for usage help, `--version` for build info, `--completion-bash` for shell auto-complete, and `--list-devices` to view available hardware.
+*   **CPU & Thread Control:** Manage processing power using `-t` (threads), `-tb` (batch threads), `--prio` (priority), and specific CPU affinity masks like `-C` (mask) or `-Cr` (range).
+*   **Generation Parameters:** Control output length and structure with `-c` (context size), `-n` (tokens to predict), `-b` (batch size), and `--keep` (retain initial prompt tokens).
+*   **Memory & Cache Management:** specific data types for Key/Value/State caches using `-ctk`, `-ctv`, and `-cts`, while `--kv-offload` determines if the cache is moved to the GPU.
+*   **SJ-KVaRN Cache System:** A specialized caching tier controlled by flags like `--sjkvarn-tail`, `--sjkvarn-body-type`, and `--kv-tier` to manage long-context spillover between VRAM and system RAM.
+*   **RoPE & Position Scaling:** Adjust how the model handles context windows using `--rope-scaling` (methods like linear/yarn) and `--rope-scale` (frequency scaling factor).
+*   **Model Loading Strategy:** Choose how weights are read into memory with `-lm` (modes like mmap, mlock, or DirectIO) and `-lzm` for on-demand tensor reading.
+*   **Device Offloading:** Assign specific hardware to the model using `--device` for general offloading or `--override-tensor` to force specific layers onto specific buffers.
+*   **Mixture of Experts (MoE) Placement:** Keep MoE weights in system memory using `-cmoe` or `-ncmoe` to save VRAM, while using `--cpu-moe` to offload specific expert calculations to the CPU.
+*   **MoE Caching & Optimization:** Improve MoE performance with `--moe-prefetch` (predict routes), `--moe-cache` (keep hot experts in spare VRAM), and `--moe-cpu-split` (compute misses on host).
+*   **MoE Lossy Skipping:** Reduce resource usage by "skipping" non-resident experts via `--moe-skip` or `--moe-skip-budget`, which may alter output accuracy.
+*   **NUMA & RPC:** Optimize for multi-node systems with `--numa` (distribute/isolate) and connect to remote compute nodes using `--rpc`.

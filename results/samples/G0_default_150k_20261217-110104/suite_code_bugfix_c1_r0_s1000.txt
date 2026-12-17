@@ -1,0 +1,26 @@
+## Bugs Identified
+
+1. **Mutable default argument (`seen=[]`):** The default list `seen` is created once at function definition time and shared across all calls, so previously looked-up targets persist and accumulate incorrectly.
+2. **`lo = mid` instead of `lo = mid + 1`:** When `sorted_items[mid] < target`, setting `lo = mid` (without incrementing) means the same `mid` index can be re-evaluated in the next iteration, causing an infinite loop when `hi = lo + 1`.
+
+## Corrected Function
+
+```python
+def find_index(sorted_items, target, seen=None):
+    """Return the index of target in sorted_items, or -1. Remember every target looked up."""
+    if seen is None:
+        seen = []
+    seen.append(target)
+    lo, hi = 0, len(sorted_items)
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if sorted_items[mid] == target:
+            return mid
+        if sorted_items[mid] < target:
+            lo = mid + 1
+        else:
+            hi = mid
+    return -1
+```
+
+**Note:** I also changed `hi = mid - 1` to `hi = mid`. Since `hi` starts at `len(sorted_items)` (already one past the end), the correct upper-bound update when the target is smaller than `sorted_items[mid]` is simply `hi = mid`—the element at `mid` is still a valid candidate, just not the target. The original `hi = mid - 1` would skip it, but since it's already known not to equal the target, it works by coincidence; however, `hi = mid` is the standard and safer formulation that pairs correctly with `lo = mid + 1`.

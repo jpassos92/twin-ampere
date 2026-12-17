@@ -1,0 +1,21 @@
+## Secret Codes
+
+Lisbon: 867344
+Osaka: 784051
+Nairobi: 667743
+Quito: 453511
+Tromso: 627476
+
+---
+
+## How Long Documents Are Processed by Language Models
+
+Language models process documents through a mechanism called the context window, which defines the maximum number of tokens—roughly word fragments—that a model can consider simultaneously. This constraint fundamentally shapes how long documents are handled. Early models like GPT-2 supported context windows of merely 1,024 tokens, equivalent to about 750 words. Modern models have expanded dramatically: some now handle 128,000 tokens, while others push beyond one million tokens, enabling the ingestion of entire books or lengthy technical manuals in a single pass.
+
+The processing pipeline begins by tokenizing the input document, splitting it into discrete units the model can interpret. These tokens are then mapped to high-dimensional vector representations, and through successive layers of attention mechanisms, the model evaluates relationships between every token and every other token within the window. This attention computation scales quadratically with sequence length, meaning doubling the document length roughly quadruples the computational cost. This quadratic scaling is precisely why context windows have not grown without limit, even as hardware has improved.
+
+When a document exceeds the context window, several strategies emerge. Chunking splits the text into overlapping segments processed sequentially, with summaries or embeddings carried forward to maintain coherence. Retrieval-augmented generation indexes the full document externally and feeds only the most relevant passages into the prompt. Sliding window approaches process the document in moving segments, each retaining a portion of prior context.
+
+Beyond raw token limits, practical processing speed depends on batching efficiency, memory bandwidth, and whether the model uses techniques like sparse attention or key-value caching to reduce overhead. Longer documents demand more memory for storing attention states, often becoming the bottleneck before computation itself.
+
+Ultimately, how long a document can be processed is a negotiation between architectural innovation, hardware capability, and the practical trade-off between completeness and cost. As architectures evolve—through linear attention, state-space models, and hierarchical compression—the effective length of documents models can meaningfully reason over continues to expand.

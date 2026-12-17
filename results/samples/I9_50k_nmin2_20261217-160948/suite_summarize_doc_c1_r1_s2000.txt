@@ -1,0 +1,23 @@
+Here is a summary of the command-line documentation grouped by category:
+
+**General Usage & Hardware Setup**
+*   **Basics & Info:** Use `-h` for usage help, `--version` for build info, and `-cl` to list cached models.
+*   **CPU Management:** Control processing power using `--threads` (`-t`) for generation and `--threads-batch` (`-tb`) for prompt processing.
+*   **CPU Affinity:** Refine execution using `--cpu-mask` (`-C`) or `--cpu-range` (`-Cr`) to assign specific CPU cores, and `--prio` to adjust process priority.
+*   **Device Selection:** Use `--device` (`-dev`) to specify offloading devices (e.g., GPUs) and `--list-devices` to view available hardware.
+
+**Generation & Context Control**
+*   **Context & Prediction:** Set the prompt context window with `--ctx-size` (`-c`) and limit output length using `--predict` (`-n`).
+*   **Batch Processing:** Adjust `--batch-size` (`-b`) and `--ubatch-size` (`-ub`) to manage logical and physical batch sizes for prompt processing.
+*   **Flash Attention:** Enable or configure Flash Attention using `-fa` to potentially optimize performance.
+
+**Memory & Cache Configuration**
+*   **KV Cache Types:** Customize the data type for K and V cache (e.g., `f16`, `q8_0`) using `-ctk` and `-ctv` to balance memory usage vs. quality.
+*   **SJ-KVaRN Advanced:** Use specific flags (like `--sjkvarn-tail`, `--sjkvarn-body-type`) to configure advanced "SJ-KVaRN" caching strategies for specific model architectures.
+*   **State Cache:** specific recurrent state cache types (for models like Qwen3.5) can be set using `-cts`.
+*   **Loading Modes:** Control how the model is loaded into memory (mmap, mlock, etc.) using `--load-mode` (`-lm`).
+
+**Mixture of Experts (MoE) Optimization**
+*   **CPU/GPU Split:** Manage MoE weight placement using `--cpu-moe` (`-cmoe`) to keep weights on CPU or `--n-cpu-moe` (`-ncmoe`) to keep specific layers on CPU.
+*   **GPU Caching:** Utilize `--moe-cache` to adaptively cache "hot" CPU-resident experts in spare VRAM for faster retrieval.
+*   **Expert Skipping:** Use `--moe-skip` or `--moe-skip-budget` to lossy-skip lightest experts that are not resident in VRAM, prioritizing speed over minor accuracy changes.

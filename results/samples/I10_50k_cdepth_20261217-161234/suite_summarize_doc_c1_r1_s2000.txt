@@ -1,0 +1,30 @@
+Here is a summary of the command-line documentation, grouped by category:
+
+**General Usage & Threads**
+*   **Info & Help:** Use `--help` for usage and `--version` to see build info.
+*   **Thread Control:** Define generation threads with `-t` and prompt processing threads with `-tb`.
+*   **CPU Affinity:** precise control over CPU usage using `--cpu-mask` (`-C`), `--cpu-range` (`-Cr`), and priority settings (`--prio`).
+*   **NUMA Support:** Optimize performance on multi-node systems using `--numa` (distribute, isolate, or numactl).
+
+**Model & Generation Parameters**
+*   **Context & Length:** Set prompt context size with `-c` and the number of tokens to predict with `-n`.
+*   **Batching:** Control logical batch size with `-b` and physical batch size with `-ub`.
+*   **RoPE Scaling:** Manage position embeddings using `--rope-scaling` (none, linear, yarn) and `--rope-scale`.
+*   **YaRN:** Adjust specific parameters for "Yet another RoPE extensioN" via various `--yarn-*` flags (ext-factor, attn-factor, beta-slow, etc.).
+
+**KV Cache Management**
+*   **Data Types:** specificy precision for Key (`-ctk`) and Value (`-ctv`) caches (e.g., f16, q8_0).
+*   **State Cache:** distinct setting for recurrent state cache types (`-cts`).
+*   **SJ-KVaRN:** Advanced caching options including tail management (`--sjkvarn-tail`), sink positions, and transform files.
+*   **Offloading & Tiering:** Enable KV offloading (`-kvo`) and manage dynamic tiered KV cache between VRAM and RAM (`--kv-tier`).
+
+**MoE (Mixture of Experts) Configuration**
+*   **Placement:** Keep MoE weights on the CPU using `--cpu-moe` or limit them to specific layers with `--n-cpu-moe`.
+*   **GPU Caching:** Adaptively cache hot experts in spare VRAM using `--moe-cache` and define budgets with `--moe-cache-mib`.
+*   **Performance:** utilize `--moe-prefetch` to predict routes and `--moe-cpu-split` to compute uncached experts on the host CPU.
+
+**Hardware, Loading & System**
+*   **Device Selection:** List hardware with `--list-devices` and select offloading targets with `--device`.
+*   **Load Modes:** Choose how the model enters memory using `-lm` (mmap, mlock, dio).
+*   **Flash Attention:** Toggle optimizations with `-fa` (on, off, auto).
+*   **RPC:** Connect to distributed servers using `--rpc`.

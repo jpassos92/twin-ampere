@@ -1,0 +1,28 @@
+Here is a summary of the command-line documentation, grouped by function:
+
+**General & System Information**
+*   **Help & Version:** Use `-h` for usage instructions and `--version` to see build details.
+*   **Device Management:** Use `--list-devices` to view available hardware and `--device` to specify which devices to offload work to.
+
+**Performance & CPU Threading**
+*   **Thread Control:** Use `-t` for general generation threads and `-tb` for batch processing threads.
+*   **CPU Affinity:** Fine-tune performance using `-C` (mask), `-Cr` (range), and `--cpu-strict` to pin processes to specific cores.
+*   **NUMA & Priority:** Use `--numa` to optimize for Non-Uniform Memory Access systems and `--prio` to set thread priority.
+
+**Generation Context & Batching**
+*   **Context & Tokens:** Set the prompt context size with `-c` and the number of tokens to predict with `-n` (`-1` for infinite).
+*   **Batching:** Control logical and physical batch sizes using `-b` and `-ub`.
+
+**KV Cache Configuration**
+*   **Cache Types:** Define data precision for Key and Value caches using `-ctk` and `-ctv` (e.g., `f16`, `q8_0`).
+*   **SJ-KVaRN (Advanced):** A complex caching system for long contexts. Use flags like `--sjkvarn-tail`, `--kv-gpu-tokens`, and `--kv-tier` to manage "sealed" cache states and tiered storage between GPU and RAM.
+*   **Offloading:** Use `-kvo` to toggle offloading the KV cache and `--kv-stream-arena-mib` to manage streaming buffers.
+
+**Model Architecture (RoPE & Scaling)**
+*   **RoPE Scaling:** Extend context windows using `--rope-scaling` (e.g., yarn) and `--rope-scale`.
+*   **YaRN:** Fine-tune scaling factors using specific YaRN flags like `--yarn-orig-ctx` and `--yarn-ext-factor`.
+
+**Mixture of Experts (MoE) Optimization**
+*   **CPU/GPU Split:** Use `-cmoe` to keep all weights on CPU or `--ncmoe` to split specific layers between CPU and GPU.
+*   **Expert Caching:** Manage "hot" experts in spare VRAM using `--moe-cache` to reduce latency for CPU-resident models.
+*   **Skipping Experts:** Use `--moe-skip` to intentionally skip less important experts to save memory (Note: this creates lossy/changed outputs).

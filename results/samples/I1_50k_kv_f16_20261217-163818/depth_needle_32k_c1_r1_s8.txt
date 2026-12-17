@@ -1,0 +1,19 @@
+Lisbon: 867344
+Osaka: 784051
+Nairobi: 667743
+Quito: 453511
+Tromso: 627476
+
+---
+
+**How Long Documents Are Processed by Language Models**
+
+The processing of long documents by language models has become one of the most significant challenges in natural language processing. As models grow in capability, users increasingly expect them to handle entire books, legal contracts, codebases, and multi-hour conversations within a single context window. Understanding how this works—and where the limitations lie—requires examining the interplay between architecture, memory, and computational cost.
+
+At the core of the challenge is the attention mechanism, which scales quadratically with sequence length. A document of ten thousand tokens demands a hundred million pairwise comparisons; one hundred thousand tokens demands ten billion. This explosive growth means that doubling the context length roughly quadruples the computational burden. Hardware memory becomes the binding constraint long before theoretical limits are reached, since the key-value cache that stores intermediate attention states must reside in fast memory for inference to remain practical.
+
+To address this, researchers have developed a variety of strategies. Sparse attention patterns restrict each token to attending only a subset of positions, reducing cost from quadratic to linear or near-linear. Sliding window attention processes only a fixed neighborhood around each token, periodically shifting forward through the document. Techniques such as ring attention distribute the key-value cache across multiple devices, allowing clusters of GPUs to collectively handle sequences far longer than any single device could manage. Quantization of the cache—storing keys and values in reduced precision—further compresses memory footprints.
+
+Despite these advances, practical limitations persist. Models often experience "lost in the middle" degradation, where information positioned in the center of a long context is recalled less accurately than information at the beginning or end. Positional encoding schemes must generalize beyond training lengths, requiring techniques like rotary embeddings with scaling or interpolation. Additionally, the quality of retrieval within long documents depends heavily on the model's ability to maintain coherent representations across thousands of tokens.
+
+The field continues to push forward, with context windows expanding from a few thousand tokens to hundreds of thousands and beyond, but the fundamental tension between length, quality, and cost remains an active area of research and engineering.

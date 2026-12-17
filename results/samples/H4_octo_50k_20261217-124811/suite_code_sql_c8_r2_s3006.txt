@@ -1,0 +1,56 @@
+Here are the four PostgreSQL queries, each with a one-line explanation:
+
+```sql
+-- (1) Revenue per author in 2025, highest first
+SELECT a.id,
+       a.name,
+       SUM(oi.quantity * b.price) AS total_revenue
+FROM authors a
+JOIN books b        ON b.author_id = a.id
+JOIN order_items oi ON oi.book_id = b.id
+JOIN orders o       ON o.id = oi.order_id
+WHERE o.created_at >= '2025-01-01'
+  AND o.created_at <  '2026-01-01'
+GROUP BY a.id, a.name
+ORDER BY total_revenue DESC;
+```
+
+```sql
+-- (2) The 5 best-selling books by total quantity ordered
+SELECT b.id,
+       b.title,
+       SUM(oi.quantity) AS total_quantity
+FROM books b
+JOIN order_items oi ON oi.book_id = b.id
+GROUP BY b.id, b.title
+ORDER BY total_quantity DESC
+LIMIT 5;
+```
+
+```sql
+-- (3) Customers with more than 3 orders
+SELECT customer_email,
+       COUNT(*) AS order_count
+FROM orders
+GROUP BY customer_email
+HAVING COUNT(*) > 3;
+```
+
+```sql
+-- (4) Books that have never been ordered
+SELECT b.id,
+       b.title
+FROM books b
+LEFT JOIN order_items oi ON oi.book_id = b.id
+WHERE oi.order_id IS NULL;
+```
+
+**Key design decisions explained:**
+
+- **Query 1:** Uses `>= '2025-01-01' AND < '2026-01-01'` (not `YEAR()` or `BETWEEN`) so the index on `created_at` can be used effectively. The join chain connects `authors → books → order_items → orders` to multiply each line item's quantity by the book's price.
+
+- **Query 2:** A straightforward aggregation on `order_items` grouped by book, with `LIMIT 5` to pick the top sellers. Ties beyond the 5th rank are simply dropped.
+
+- **Query 3:** Groups `orders` by `customer_email` and uses `HAVING` (not `WHERE`) to filter on the aggregate count, since the condition applies *after* grouping.
+
+- **Query 4:** Uses a `LEFT JOIN` from `books` to `order_items` and keeps only rows where the join found no match (`oi.order_id IS NULL`), which is the standard anti-join pattern.

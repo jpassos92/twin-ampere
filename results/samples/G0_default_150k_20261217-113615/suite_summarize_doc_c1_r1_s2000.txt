@@ -1,0 +1,29 @@
+Here is a summary of the documentation, grouped by function:
+
+**General & CPU Management**
+*   **Info & Help:** Use `--help`, `--usage`, `--version`, or `--cache-list` to view program info or cached models.
+*   **Thread Control:** specific thread counts for generation (`-t`) and batch processing (`-tb`) can be defined.
+*   **Processor Affinity:** Use `--cpu-mask` (`-C`) or `--cpu-range` (`-Cr`) to pin the process to specific CPU cores.
+*   **System Tuning:** Adjust process priority (`--prio`), polling levels (`--poll`), and NUMA optimization (`--numa`) to control how the computer allocates resources.
+
+**Model Generation & Context**
+*   **Context & Length:** Set the prompt context size (`-c`) and the number of tokens to predict (`-n`).
+*   **Batching:** specific logical (`-b`) and physical (`-ub`) batch sizes to manage memory and processing speed.
+*   **RoPE Scaling:** Use `--rope-scaling` (or `--yarn` variants) to expand context windows using methods like linear or YaRN.
+*   **Flash Attention:** toggle via `-fa` (on/off/auto) to optimize attention mechanisms.
+
+**Hardware & Model Loading**
+*   **Device Selection:** Use `--device` (`-dev`) to specify offloading targets (e.g., GPUs) or `--list-devices` to see available hardware.
+*   **Loading Modes:** Control how the model enters memory via `--load-mode` (`-lm`), choosing between `mmap`, `mlock` (RAM), or `dio`.
+*   **RPC Support:** Use `--rpc` to distribute computation across a network of servers.
+
+**KV Cache Optimization**
+*   **Data Types:** Change precision for Key/Value/State caches using `-ctk`, `-ctv`, and `-cts` (e.g., `f16`, `q8_0`) to save space.
+*   **Offloading:** Toggle KV cache offloading (`-kvo`) and configure GPU token limits (`--kv-gpu-tokens`).
+*   **SJ-KVaRN System:** A complex caching feature with options to manage "sealed" vs. "unsealed" cache tails (`--sjkvarn-tail`), specific storage types (`--sjkvarn-body-type`), and tiered spillover between VRAM and RAM (`--kv-tier`).
+
+**Mixture of Experts (MoE) Management**
+*   **CPU/GPU Split:** Use `-cmoe` or `-ncmoe` to keep specific expert layers in CPU RAM rather than VRAM.
+*   **Performance Prediction:** enable `--moe-prefetch` to predict future routes and stage uncached experts proactively.
+*   **Caching Strategy:** heavily configurable via `--moe-cache` (and variants like `--moe-cache-mib`), allowing the system to cache "hot" experts in spare VRAM.
+*   **Aggressive Skipping:** Use `--moe-skip` options to intentionally skip lightweight experts not currently in VRAM to save computation (noted as "LOSSY" behavior).

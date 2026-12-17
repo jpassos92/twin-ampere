@@ -1,0 +1,96 @@
+```json
+[
+  {
+    "flag": "--swa-full",
+    "aliases": [],
+    "default": "false",
+    "summary": "use full-size SWA cache"
+  },
+  {
+    "flag": "-kvo, --kv-offload, -nkvo, --no-kv-offload",
+    "aliases": ["-kvo", "--kv-offload", "-nkvo", "--no-kv-offload"],
+    "default": "enabled",
+    "summary": "whether to enable KV cache offloading"
+  },
+  {
+    "flag": "--kv-stream-arena-mib, --kv-stream-stage-mib N",
+    "aliases": ["--kv-stream-arena-mib", "--kv-stream-stage-mib"],
+    "default": "0",
+    "summary": "shared CUDA arena for block-streaming KV and phase compute buffers in MiB; 0 disables it"
+  },
+  {
+    "flag": "-ctk, --cache-type-k TYPE",
+    "aliases": ["-ctk", "--cache-type-k"],
+    "default": "f16",
+    "summary": "KV cache data type for K"
+  },
+  {
+    "flag": "-ctv, --cache-type-v TYPE",
+    "aliases": ["-ctv", "--cache-type-v"],
+    "default": "f16",
+    "summary": "KV cache data type for V"
+  },
+  {
+    "flag": "-cts, --cache-type-s TYPE",
+    "aliases": ["-cts", "--cache-type-s"],
+    "default": "f32",
+    "summary": "recurrent state cache data type for gated delta-net layers"
+  },
+  {
+    "flag": "--sjkvarn-staging-type TYPE",
+    "aliases": [],
+    "default": "q8_0 with sink inheriting q8_0 and tail-max 4864",
+    "summary": "SJ-KVaRN tail (and sink) storage"
+  },
+  {
+    "flag": "--sjkvarn-sink-type TYPE",
+    "aliases": [],
+    "default": "f16 with tq6_0 staging, staging otherwise",
+    "summary": "SJ-KVaRN sink storage: staging or f16"
+  },
+  {
+    "flag": "--sjkvarn-body-type TYPE",
+    "aliases": [],
+    "default": "sjkvarn4",
+    "summary": "Sealed body codec for SJ-KVaRN tiered body"
+  },
+  {
+    "flag": "--tiered-tq",
+    "aliases": [],
+    "default": "not set",
+    "summary": "Tiered TQ cache: FP16 sink 128, sealed Turbo4 body, TQ6 tail 8192"
+  },
+  {
+    "flag": "--sjkvarn-tail N",
+    "aliases": [],
+    "default": "4096",
+    "summary": "SJ-KVaRN cache: number of most recent positions kept unsealed (multiple of 128)"
+  },
+  {
+    "flag": "--sjkvarn-tail-max N",
+    "aliases": [],
+    "default": "4864",
+    "summary": "SJ-KVaRN adaptive tail: grow to N positions, then batch compression toward --sjkvarn-tail; 0 = fixed tail"
+  },
+  {
+    "flag": "--sjkvarn-edge-layers N",
+    "aliases": [],
+    "default": "0 (uniform)",
+    "summary": "SJ-KVaRN tiered body: KV layers within the first N and last N model layers seal their body at --sjkvarn-edge-bits"
+  },
+  {
+    "flag": "--sjkvarn-edge-bits K/V",
+    "aliases": [],
+    "default": "4/4",
+    "summary": "SJ-KVaRN tiered body: body bits for the edge layers"
+  },
+  {
+    "flag": "--sjkvarn-flush-chunk N",
+    "aliases": [],
+    "default": "0 (one flush)",
+    "summary": "SJ-KVaRN adaptive tail: seal at most N groups per decode step when tail reaches --sjkvarn-tail-max"
+  },
+  {
+    "flag": "--kv-gpu-tokens N",
+    "aliases": [],
+    "default": "3

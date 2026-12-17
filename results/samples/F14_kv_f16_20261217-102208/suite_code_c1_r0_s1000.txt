@@ -1,0 +1,132 @@
+```python
+"""
+threadsafe_lru_cache.py
+
+A production-quality, thread-safe LRU cache with per-entry TTL (time-to-live) support.
+
+Features:
+- Thread-safe operations via reentrant locking
+- LRU eviction when capacity is exceeded
+- Per-entry TTL with automatic expiration
+- Type hints and full docstrings
+- Context manager support
+- Statistics tracking (hits, misses, evictions)
+
+Usage:
+    cache = ThreadSafeLRUCache(maxsize=128, default_ttl=60.0)
+    cache.set("key", "value", ttl=30.0)
+    value = cache.get("key")
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from typing import Any, Generic, Hashable, Optional, TypeVar
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+@dataclass(frozen=True)
+class CacheStats:
+    """Snapshot of cache performance statistics."""
+
+    hits: int = 0
+    misses: int = 0
+    evictions: int = 0
+    expirations: int = 0
+    sets: int = 0
+
+    @property
+    def total_requests(self) -> int:
+        """Total number of get requests."""
+        return self.hits + self.misses
+
+    @property
+    def hit_ratio(self) -> float:
+        """Ratio of hits to total get requests. Returns 0.0 if no requests."""
+        total = self.total_requests
+        return self.hits / total if total > 0 else 0.0
+
+
+@dataclass
+class _CacheEntry(Generic[V]):
+    """Internal representation of a cache entry."""
+
+    value: V
+    expires_at: Optional[float] = None  # None means no expiration
+
+    def is_expired(self, now: Optional[float] = None) -> bool:
+        """Check whether this entry has expired."""
+        if self.expires_at is None:
+            return False
+        current_time = now if now is not None else time.monotonic()
+        return current_time >= self.expires_at
+
+    def remaining_ttl(self) -> Optional[float]:
+        """Return remaining TTL in seconds, or None if no expiration."""
+        if self.expires_at is None:
+            return None
+        remaining = self.expires_at - time.monotonic()
+        return max(0.0, remaining)
+
+
+class ThreadSafeLRUCache(Generic[K, V]):
+    """
+    A thread-safe LRU (Least Recently Used) cache with per-entry TTL support.
+
+    This cache evicts the least recently used entries when the maximum size
+    is exceeded. Each entry can optionally have a TTL (time-to-live) after
+    which it is considered expired and will not be returned.
+
+    The implementation uses an OrderedDict for O(1) LRU operations and
+    a reentrant lock for thread safety.
+
+    Attributes:
+        maxsize: Maximum number of entries the cache can hold.
+        default_ttl: Default TTL in seconds for entries without explicit TTL.
+
+    Example:
+        >>> cache = ThreadSafeLRUCache[str, int](maxsize=3, default_ttl=60.0)
+        >>> cache.set("a", 1)
+        >>> cache.set("b", 2)
+        >>> cache.get("a")
+        1
+        >>> cache.get("missing") is None
+        True
+    """
+
+    def __init__(
+        self,
+        maxsize: int = 128,
+        default_ttl: Optional[float] = None,
+    ) -> None:
+        """
+        Initialize a ThreadSafeLRUCache.
+
+        Args:
+            maxsize: Maximum number of entries. Must be positive.
+            default_ttl: Default TTL in seconds for entries. If None, entries
+                         do not expire unless explicitly given a TTL.
+
+        Raises:
+            ValueError: If maxsize is not positive.
+            ValueError: If default_ttl is negative.
+        """
+        if maxsize <= 0:
+            raise ValueError(f"maxsize must be positive, got {maxsize}")
+        if default_ttl is not None and default_ttl < 0:
+            raise ValueError(f"default_ttl must be non-negative, got {default_ttl}")
+
+        self._maxsize = maxsize
+        self._default_ttl = default_ttl
+        self._store: OrderedDict[K, _CacheEntry[V]] = OrderedDict()
+        self._lock = threading.RLock()
+        self._hits = 0
+        self._misses = 0
+        self._evictions = 0
+        self._expirations = 0
+        self._sets =

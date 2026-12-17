@@ -1,0 +1,138 @@
+```python
+"""
+ttl_lru_cache.py — A thread-safe LRU cache with per-entry TTL support.
+
+Features:
+    - O(1) get/set/evict using OrderedDict internals
+    - Per-entry time-to-live (TTL) expiration
+    - Thread-safe via reentrant locking
+    - Capacity-based eviction (least-recently-used)
+    - Optional background expiration sweep
+    - Statistics tracking (hits, misses, evictions, expirations)
+    - Context manager support for resource cleanup
+
+Usage:
+    cache = TTLCache(maxsize=128, default_ttl=60.0)
+    cache.set("key", "value", ttl=30)
+    val = cache.get("key")
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from typing import Any, Generic, Hashable, Optional, TypeVar
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+@dataclass(frozen=True)
+class CacheStats:
+    """Snapshot of cache usage statistics."""
+
+    hits: int = 0
+    misses: int = 0
+    evictions: int = 0
+    expirations: int = 0
+    sets: int = 0
+    deletes: int = 0
+    current_size: int = 0
+    max_size: int = 0
+
+
+@dataclass
+class _CacheEntry(Generic[V]):
+    """Internal cache entry holding value and expiration metadata."""
+
+    value: V
+    expires_at: Optional[float]  # None means no expiration
+
+    def is_expired(self, now: float) -> bool:
+        """Return True if this entry has expired at the given time."""
+        if self.expires_at is None:
+            return False
+        return now >= self.expires_at
+
+
+class TTLCache(Generic[K, V]):
+    """
+    Thread-safe LRU cache with per-entry TTL expiration.
+
+    Parameters
+    ----------
+    maxsize : int
+        Maximum number of entries. Must be positive.
+    default_ttl : float or None
+        Default time-to-live in seconds for entries. None means no expiration.
+    use_monotonic : bool
+        If True, use time.monotonic for TTL calculations (default).
+        If False, use time.time.
+
+    Raises
+    ------
+    ValueError
+        If maxsize is not a positive integer.
+
+    Examples
+    --------
+    >>> cache = TTLCache[int, str](maxsize=2, default_ttl=60.0)
+    >>> cache.set(1, "one")
+    >>> cache.set(2, "two")
+    >>> cache.get(1)
+    'one'
+    >>> cache.set(3, "three")  # evicts key 2 (LRU)
+    >>> cache.get(2) is None
+    True
+    """
+
+    def __init__(
+        self,
+        maxsize: int,
+        default_ttl: Optional[float] = None,
+        use_monotonic: bool = True,
+    ) -> None:
+        if not isinstance(maxsize, int) or maxsize <= 0:
+            raise ValueError(f"maxsize must be a positive integer, got {maxsize!r}")
+        if default_ttl is not None and default_ttl <= 0:
+            raise ValueError(f"default_ttl must be positive or None, got {default_ttl!r}")
+
+        self._maxsize = maxsize
+        self._default_ttl = default_ttl
+        self._use_monotonic = use_monotonic
+        self._lock = threading.RLock()
+        self._store: OrderedDict[K, _CacheEntry[V]] = OrderedDict()
+
+        # Statistics
+        self._hits = 0
+        self._misses = 0
+        self._evictions = 0
+        self._expirations = 0
+        self._sets = 0
+        self._deletes = 0
+
+        # Shutdown flag for background thread
+        self._closed = False
+
+    # ──────────────────────────────────────────────────────────────────────
+    # Public API
+    # ──────────────────────────────────────────────────────────────────────
+
+    def get(self, key: K, default: Optional[V] = None) -> Optional[V]:
+        """
+        Retrieve the value for *key*, returning *default* if not found or expired.
+
+        Moves the accessed entry to the end (most-recently-used position).
+
+        Parameters
+        ----------
+        key : K
+            The cache key.
+        default : V, optional
+            Value to return on cache miss.
+
+        Returns
+        -------
+        V or default

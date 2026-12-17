@@ -1,0 +1,136 @@
+```python
+"""
+threadsafe_lru_ttl_cache.py
+
+A production-quality, thread-safe LRU cache with per-entry TTL support.
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from typing import Any, Callable, Generic, Hashable, Optional, TypeVar
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+@dataclass(frozen=True)
+class CacheStats:
+    """Statistics about cache usage."""
+
+    hits: int = 0
+    misses: int = 0
+    evictions: int = 0
+    expirations: int = 0
+    sets: int = 0
+    deletes: int = 0
+
+    @property
+    def total_requests(self) -> int:
+        return self.hits + self.misses
+
+    @property
+    def hit_rate(self) -> float:
+        if self.total_requests == 0:
+            return 0.0
+        return self.hits / self.total_requests
+
+
+@dataclass
+class _CacheEntry(Generic[K, V]):
+    """Internal cache entry storing value and expiration time."""
+
+    key: K
+    value: V
+    expires_at: Optional[float]  # None means no expiration
+
+    def is_expired(self, now: float) -> bool:
+        if self.expires_at is None:
+            return False
+        return now >= self.expires_at
+
+
+class ThreadSafeLRUTTLCache(Generic[K, V]):
+    """
+    A thread-safe Least Recently Used (LRU) cache with per-entry TTL (Time To Live).
+
+    This cache combines LRU eviction (when capacity is exceeded) with per-entry
+    expiration (TTL). All public methods are thread-safe and can be called
+    concurrently from multiple threads.
+
+    Features:
+        - Thread-safe operations using reentrant locks
+        - LRU eviction policy with configurable max capacity
+        - Per-entry TTL with configurable default and per-call overrides
+        - Cache statistics tracking
+        - Context manager support for cleanup
+        - Optional callback on eviction
+
+    Example:
+        >>> cache = ThreadSafeLRUTTLCache[str, int](max_size=128, default_ttl=60.0)
+        >>> cache.put("answer", 42, ttl=120.0)
+        >>> cache.get("answer")
+        42
+        >>> cache.get("missing")
+        None
+    """
+
+    def __init__(
+        self,
+        max_size: int,
+        default_ttl: Optional[float] = None,
+        on_evict: Optional[Callable[[K, V], Any]] = None,
+        time_func: Callable[[], float] = None,
+    ) -> None:
+        """
+        Initialize the LRU TTL Cache.
+
+        Args:
+            max_size: Maximum number of entries the cache can hold. Must be > 0.
+            default_ttl: Default time-to-live in seconds for cache entries.
+                         If None, entries do not expire unless a TTL is specified
+                         in put().
+            on_evict: Optional callback invoked with (key, value) when an entry
+                      is evicted (due to LRU or expiration).
+            time_func: Optional callable returning current time (for testing).
+                       Defaults to time.monotonic.
+
+        Raises:
+            ValueError: If max_size is not positive.
+            ValueError: If default_ttl is negative.
+        """
+        if max_size <= 0:
+            raise ValueError(f"max_size must be positive, got {max_size}")
+        if default_ttl is not None and default_ttl < 0:
+            raise ValueError(f"default_ttl must be non-negative or None, got {default_ttl}")
+
+        self._max_size = max_size
+        self._default_ttl = default_ttl
+        self._on_evict = on_evict
+        self._time_func = time_func if time_func is not None else time.monotonic
+
+        self._cache: OrderedDict[K, _CacheEntry[K, V]] = OrderedDict()
+        self._lock = threading.RLock()
+        self._stats = CacheStats()
+        self._closed = False
+
+    @property
+    def max_size(self) -> int:
+        """Return the maximum cache capacity."""
+        return self._max_size
+
+    @property
+    def default_ttl(self) -> Optional[float]:
+        """Return the default TTL in seconds, or None."""
+        return self._default_ttl
+
+    @property
+    def current_size(self) -> int:
+        """Return the current number of entries in the cache (including expired)."""
+        with self._lock:
+            return len(self._cache)
+
+    @property

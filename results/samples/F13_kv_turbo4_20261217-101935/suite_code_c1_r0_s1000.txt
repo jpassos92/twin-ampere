@@ -1,0 +1,142 @@
+```python
+"""
+Thread-safe LRU cache with per-entry TTL expiration.
+
+Provides ``TTLCache``, a dictionary-like container that evicts the least
+recently used entry when full and expires entries after their individual
+time-to-live windows.  All public methods are safe for concurrent use.
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from types import TracebackType
+from typing import (
+    Any,
+    Callable,
+    Dict,
+    Hashable,
+    Iterator,
+    Optional,
+    Tuple,
+    Type,
+)
+
+__all__ = ["TTLCache"]
+
+_MISSING: Any = object()
+
+
+class TTLCache:
+    """A thread-safe LRU cache where every entry carries its own TTL.
+
+    Parameters
+    ----------
+    maxsize:
+        Maximum number of entries.  ``None`` means unlimited.
+    ttl:
+        Default time-to-live (in seconds) applied to entries that do not
+        supply their own.  ``None`` means entries never expire.
+    get_ttl:
+        Optional callable that receives the key and returns a per-call TTL
+        (seconds) or ``None`` to fall back to *ttl*.
+    clock:
+        A ``time.monotonic``-compatible callable used for time tracking.
+        Replaceable in tests for deterministic behaviour.
+
+    Notes
+    -----
+    Expiration is checked lazily on access and proactively on mutation.
+    A background sweeper is **not** started automatically.
+    """
+
+    # ------------------------------------------------------------------ #
+    # Construction                                                        #
+    # ------------------------------------------------------------------ #
+
+    def __init__(
+        self,
+        maxsize: Optional[int] = None,
+        ttl: Optional[float] = None,
+        *,
+        get_ttl: Optional[Callable[[Hashable], Optional[float]]] = None,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        if maxsize is not None and maxsize < 0:
+            raise ValueError("maxsize must be non-negative or None")
+        if ttl is not None and ttl <= 0:
+            raise ValueError("ttl must be positive or None")
+
+        self._maxsize = maxsize
+        self._default_ttl = ttl
+        self._get_ttl = get_ttl
+        self._clock = clock
+
+        self._data: OrderedDict[Hashable, Tuple[Any, float]] = OrderedDict()
+        self._lock = threading.RLock()
+        self._hits: int = 0
+        self._misses: int = 0
+        self._evictions: int = 0
+        self._expirations: int = 0
+
+    # ------------------------------------------------------------------ #
+    # Context manager                                                     #
+    # ------------------------------------------------------------------ #
+
+    def __enter__(self) -> "TTLCache":
+        return self
+
+    def __exit__(
+        self,
+        exc_type: Optional[Type[BaseException]],
+        exc_val: Optional[BaseException],
+        exc_tb: Optional[TracebackType],
+    ) -> None:
+        self.clear()
+
+    # ------------------------------------------------------------------ #
+    # Public helpers                                                      #
+    # ------------------------------------------------------------------ #
+
+    @property
+    def maxsize(self) -> Optional[int]:
+        """Maximum number of entries (``None`` for unlimited)."""
+        return self._maxsize
+
+    @property
+    def ttl(self) -> Optional[float]:
+        """Default TTL in seconds (``None`` for infinite)."""
+        return self._default_ttl
+
+    @property
+    def stats(self) -> Dict[str, int]:
+        """Return a snapshot of cache statistics."""
+        with self._lock:
+            return {
+                "hits": self._hits,
+                "misses": self._misses,
+                "evictions": self._evictions,
+                "expirations": self._expirations,
+                "size": len(self._data),
+            }
+
+    # ------------------------------------------------------------------ #
+    # Internal helpers (must be called under lock)                        #
+    # ------------------------------------------------------------------ #
+
+    def _resolve_ttl(self, key: Hashable) -> Optional[float]:
+        """Determine the TTL for *key*, returning ``None`` for infinite."""
+        if self._get_ttl is not None:
+            override = self._get_ttl(key)
+            if override is not None:
+                return override
+        return self._default_ttl
+
+    def _expiry(self, key: Hashable) -> Optional[float]:
+        """Return the absolute monotonic deadline for *key*, or ``None``."""
+        ttl = self._resolve_ttl(key)
+        if ttl is None:
+            return None
+        return self._clock() +

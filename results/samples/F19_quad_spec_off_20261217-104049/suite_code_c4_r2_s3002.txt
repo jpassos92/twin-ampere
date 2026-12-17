@@ -1,0 +1,131 @@
+```python
+"""
+threadsafe_lru_ttl_cache.py
+
+A thread-safe LRU cache with per-entry Time-To-Live (TTL) expiration.
+
+Features:
+- LRU eviction when capacity is exceeded
+- Per-entry TTL with lazy expiration
+- Thread-safe operations via reentrant locking
+- Optional cache stats (hits, misses, evictions)
+- Context manager support for cleanup
+
+Author: Production Module
+License: MIT
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from enum import Enum, auto
+from typing import Any, Generic, Hashable, Optional, TypeVar
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+class CacheStatus(Enum):
+    """Status codes returned by cache operations."""
+
+    HIT = auto()
+    MISS = auto()
+    EXPIRED = auto()
+    EVICTED = auto()
+
+
+@dataclass(frozen=True)
+class CacheEntry(Generic[K, V]):
+    """Immutable container for a cached value and its metadata.
+
+    Attributes:
+        key: The cache key.
+        value: The stored value.
+        expires_at: Unix timestamp (float) at which this entry expires.
+            ``None`` means the entry never expires.
+    """
+
+    key: K
+    value: V
+    expires_at: Optional[float]
+
+    def is_expired(self, now: Optional[float] = None) -> bool:
+        """Return ``True`` if the entry has expired.
+
+        Args:
+            now: Current time as a Unix timestamp. Defaults to ``time.time()``.
+        """
+        if self.expires_at is None:
+            return False
+        current = now if now is not None else time.time()
+        return current >= self.expires_at
+
+
+@dataclass
+class CacheStats:
+    """Mutable statistics tracked by :class:`LRUTTLCache`.
+
+    Attributes:
+        hits: Number of successful cache retrievals.
+        misses: Number of cache retrievals where the key was absent.
+        expired: Number of retrievals where the entry existed but was expired.
+        evictions: Number of entries evicted due to capacity constraints.
+        sets: Number of ``set``/``put`` operations performed.
+    """
+
+    hits: int = 0
+    misses: int = 0
+    expired: int = 0
+    evictions: int = 0
+    sets: int = 0
+
+    def reset(self) -> None:
+        """Reset all counters to zero."""
+        self.hits = 0
+        self.misses = 0
+        self.expired = 0
+        self.evictions = 0
+        self.sets = 0
+
+    def __str__(self) -> str:
+        total = self.hits + self.misses
+        hit_rate = (self.hits / total * 100) if total > 0 else 0.0
+        return (
+            f"CacheStats(hits={self.hits}, misses={self.misses}, "
+            f"expired={self.expired}, evictions={self.evictions}, "
+            f"sets={self.sets}, hit_rate={hit_rate:.1f}%)"
+        )
+
+
+class LRUTTLCache(Generic[K, V]):
+    """Thread-safe Least-Recently-Used (LRU) cache with per-entry TTL.
+
+    This cache combines two eviction policies:
+
+    1. **Capacity-based LRU eviction** – When the number of entries exceeds
+       ``max_size``, the least-recently-used entry is evicted.
+    2. **Per-entry TTL** – Each entry can carry an individual ``ttl`` (in seconds).
+       Expired entries are lazily removed upon access and lazily purged during
+       ``purge_expired()`` calls.
+
+    All public methods are thread-safe and may be called concurrently from
+    multiple threads.
+
+    Args:
+        max_size: Maximum number of entries the cache can hold. Must be >= 1.
+        default_ttl: Default TTL in seconds applied when a caller does not
+            specify a ``ttl``. ``None`` means entries never expire by default.
+        time_func: Callable returning the current time as a float (Unix
+            timestamp). Defaults to :func:`time.time`. Useful for testing.
+
+    Raises:
+        ValueError: If ``max_size`` < 1 or ``default_ttl`` is negative.
+
+    Example:
+        >>> cache = LRUTTLCache[str, int](max_size=2, default_ttl=60)
+        >>> cache.put("a", 1)
+        >>> cache.put("b", 2)
+        >>> cache.get

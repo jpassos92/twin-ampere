@@ -1,0 +1,93 @@
+# Solving the Tank-Filling Problem Step by Step
+
+## The Original Problem
+
+**Setup:**
+- Pipe A fills the tank in **6 hours**
+- Pipe B fills the tank in **4 hours**
+- Pipe C drains the tank in **12 hours**
+- All three open at **8:00**
+- Pipe B closes at **9:30**
+- **Question:** When is the tank full?
+
+---
+
+### Step 1: Assign Rates
+
+We define the full tank as 1 unit of work. Each pipe's rate is the fraction of the tank it handles per hour:
+
+| Pipe | Rate (tanks/hour) | Direction |
+|------|-------------------|-----------|
+| A | +1/6 | Fills |
+| B | +1/4 | Fills |
+| C | −1/12 | Drains |
+
+### Step 2: Break the Problem into Phases
+
+The key complication is that **Pipe B closes at 9:30**, so we have two phases:
+
+**Phase 1: 8:00 → 9:30 (1.5 hours)** — All three pipes open
+**Phase 2: 9:30 onward** — Pipes A and C only
+
+### Step 3: Compute the Net Rate for Each Phase
+
+**Phase 1 (all three open):**
+
+$$r_1 = \frac{1}{6} + \frac{1}{4} - \frac{1}{12}$$
+
+Common denominator = 12:
+
+$$r_1 = \frac{2}{12} + \frac{3}{12} - \frac{1}{12} = \frac{4}{12} = \frac{1}{3} \text{ tanks/hour}$$
+
+**Phase 2 (A and C only):**
+
+$$r_2 = \frac{1}{6} - \frac{1}{12} = \frac{2}{12} - \frac{1}{12} = \frac{1}{12} \text{ tanks/hour}$$
+
+### Step 4: Compute How Much the Tank Fills in Phase 1
+
+$$\text{Filled in Phase 1} = r_1 \times 1.5 = \frac{1}{3} \times \frac{3}{2} = \frac{1}{2}$$
+
+So after 9:30, exactly **half** the tank is full.
+
+### Step 5: Find Time Needed to Fill the Remaining Half
+
+Remaining tank: $1 - \frac{1}{2} = \frac{1}{2}$
+
+$$\text{Time in Phase 2} = \frac{1/2}{r_2} = \frac{1/2}{1/12} = \frac{1}{2} \times 12 = 6 \text{ hours}$$
+
+### Step 6: Determine When the Tank is Full
+
+Start of Phase 2 is 9:30. Adding 6 hours:
+
+$$9\text{:}30 + 6\text{:}00 = \boxed{15\text{:}30 \text{ (3:30 PM)}}$$
+
+---
+
+## The Generalized Method
+
+The pattern for any problem of this type is:
+
+1. **Define rates** as ±1/t (positive for filling, negative for draining).
+2. **Identify phases** — any moment a pipe opens or closes creates a phase boundary.
+3. **Compute net rate per phase** by summing active pipes' rates.
+4. **Accumulate progress** phase by phase: `progress += rate × duration`.
+5. **Solve for the unknown time** in the final (or current) phase when the accumulated work reaches 1.
+6. **Convert back to clock time.**
+
+---
+
+## Variation 1
+
+> **A tank is filled by pipe A in 5 hours and pipe B in 8 hours, and drained by pipe C in 10 hours.** All three open at 7:00 AM. Pipe C closes at 10:00 AM. Pipe A closes 2 hours after that. When is the tank full?
+
+### Rates:
+- A: +1/5
+- B: +1/8
+- C: −1/10
+
+### Phases:
+
+| Phase | Time | Pipes Active | Duration |
+|-------|------|-------------|----------|
+| 1 | 7:00–10:00 | A, B, C | 3 hrs |
+| 2 | 10:00–12:00 | A, B | 

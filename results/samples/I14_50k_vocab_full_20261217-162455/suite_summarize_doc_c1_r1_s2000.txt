@@ -1,0 +1,27 @@
+Here is a summary of the documentation for a new user, grouped by function:
+
+**General Info & Debugging**
+*   **Usage & Version:** Use `-h` for help, `--usage` for a summary, and `--version` to see build info.
+*   **Cache & Device List:** Use `--cache-list` to see cached models and `--list-devices` to see available offloading devices.
+*   **Performance & Escapes:** Use `--perf` to enable internal timings and `--escape` to process escape sequences like `\n`.
+
+**Threading & CPU Affinity**
+*   **Thread Count:** Use `-t` to set the number of CPU threads for generation and `-tb` for batch/prompt processing.
+*   **CPU Affinity:** Use `-C` (mask) or `-Cr` (range) to restrict execution to specific CPUs; separate batch options exist via `-Cb` and `-Crb`.
+*   **Priority & Polling:** Use `--prio` to set process priority (low to realtime) and `--poll` to define the polling level for work.
+
+**Model Context & Batch Settings**
+*   **Context & Prediction:** Use `-c` to set the prompt context size and `-n` to define the maximum number of tokens to predict.
+*   **Batch Size:** Use `-b` for the logical batch size and `-ub` for the physical maximum batch size.
+*   **Flash Attention:** Use `-fa` to toggle Flash Attention (`on`, `off`, or `auto`).
+
+**Memory & KV Cache Management**
+*   **Cache Types:** Use `-ctk` and `-ctv` to define the data types for K and V caches (e.g., `f16`, `q8_0`, `turbo4`) to save memory.
+*   **Recurrent State:** Use `-cts` to set the data type for recurrent state caches (e.g., for Qwen3/Kimi models).
+*   **Offloading:** Use `-kvo` to toggle KV cache offloading and `-ot` to override specific tensor buffer types.
+*   **Loading Mode:** Use `-lm` to choose how the model loads (e.g., `mmap` for memory mapping or `mlock` to prevent swapping).
+
+**Mixture of Experts (MoE) Optimizations**
+*   **CPU vs GPU:** Use `-cmoe` to keep all MoE weights on CPU or `-ncmoe` to keep the first N layers on CPU.
+*   **VRAM Caching:** Use `--moe-cache` to adaptively cache "hot" CPU-resident experts in spare VRAM to speed up access.
+*   **Prefetching:** Use `--moe-prefetch` to predict future routes and stage experts on the GPU before they are needed.

@@ -1,0 +1,26 @@
+## Bugs
+
+1. **Mutable default argument:** `seen=[]` is evaluated once at function definition time, so the list persists across calls and grows unexpectedly on every invocation.
+2. **Infinite loop when `lo = mid`:** The line `lo = mid` should be `lo = mid + 1`; without the `+ 1`, if `mid` equals the current `lo`, the search space never shrinks and the loop runs forever.
+
+## Corrected Function
+
+```python
+def find_index(sorted_items, target, seen=None):
+    """Return the index of target in sorted_items, or -1. Remember every target looked up."""
+    if seen is None:
+        seen = []
+    seen.append(target)
+    lo, hi = 0, len(sorted_items)
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if sorted_items[mid] == target:
+            return mid
+        if sorted_items[mid] < target:
+            lo = mid + 1
+        else:
+            hi = mid
+    return -1
+```
+
+**Note:** I also changed `hi = mid - 1` to `hi = mid` on the last branch for consistency. Since the loop condition is `lo < hi` (not `lo <= hi`), `hi` already points *past* the last valid index, so subtracting 1 would unnecessarily shrink the search space and potentially miss the target.

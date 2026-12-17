@@ -1,0 +1,55 @@
+<think>
+We need n ≡ 2 mod 3, n ≡ 3 mod 5, n ≡ 2 mod 7.
+
+Since n ≡ 2 mod 3 and n ≡ 2 mod 7, n ≡ 2 mod 21. So n = 21k + 2. Need 21k + 2 ≡ 3 mod 5 → 21k ≡ 1 mod 5 → k ≡ 1 mod 5 (since 21 ≡ 1 mod 5). So k = 1 gives n = 23. Check: 23/3 = 7 r 2 ✓, 23/5 = 4 r 3 ✓, 23/7 = 3 r 2 ✓. Smallest positive is 23.
+
+Also show CRT full method. Modulus 105, solutions n ≡ 23 mod 105.
+
+Let me present the standard CRT construction as well: M = 105, M1 = 35, M2 = 21, M3 = 15. Inverses: 35 mod 3 = 2, inverse of 2 mod 3 is 2 (2*2=4≡1). 21 mod 5 = 1, inverse is 1. 15 mod 7 = 1, inverse is 1. n = a1*M1*y1 + a2*M2*y2 + a3*M3*y3 = 2*35*2 + 3*21*1 + 2*15*1 = 140 + 63 + 30 = 233. 233 mod 105 = 233 - 210 = 23. Good.
+
+Answer: 23.
+</think>
+## Setting Up the Problem
+
+We want the smallest positive $n$ with
+
+$$n \equiv 2 \pmod 3,\qquad n \equiv 3 \pmod 5,\qquad n \equiv 2 \pmod 7.$$
+
+The moduli $3, 5, 7$ are pairwise coprime, so by the Chinese Remainder Theorem there is a unique solution modulo $3\cdot 5\cdot 7 = 105$.
+
+## Method 1: Quick Trick (matching remainders)
+
+Notice that $n \equiv 2 \pmod 3$ **and** $n \equiv 2 \pmod 7$. Since $\gcd(3,7)=1$, these combine into
+
+$$n \equiv 2 \pmod{21}.$$
+
+So write $n = 21k + 2$. Now impose the middle condition:
+
+$$21k + 2 \equiv 3 \pmod 5 \;\Longrightarrow\; 21k \equiv 1 \pmod 5 \;\Longrightarrow\; k \equiv 1 \pmod 5$$
+
+(using $21 \equiv 1 \pmod 5$). The smallest such $k$ is $k = 1$, giving
+
+$$n = 21(1) + 2 = \boxed{23}.$$
+
+## Method 2: Full CRT Construction
+
+Let $M = 105$ and $M_i = M/m_i$:
+
+| $i$ | $m_i$ | $a_i$ | $M_i = 105/m_i$ | $M_i \bmod m_i$ | inverse $y_i$ |
+|---|---|---|---|---|---|
+| 1 | 3 | 2 | 35 | 2 | 2 (since $2\cdot2=4\equiv1$) |
+| 2 | 5 | 3 | 21 | 1 | 1 |
+| 3 | 7 | 2 | 15 | 1 | 1 |
+
+Then
+$$n \equiv \sum a_i M_i y_i = 2(35)(2) + 3(21)(1) + 2(15)(1) = 140 + 63 + 30 = 233 \pmod{105}$$
+
+$$233 - 105 = 23.$$
+
+## Verification
+
+- $23 = 3(7) + 2$ ✓ remainder 2
+- $23 = 5(4) + 3$ ✓ remainder 3
+- $23 = 7(3) + 2$ ✓ remainder 2
+
+**Answer: $n = 23$**, and the complete solution set is $n = 23 + 105t$ for $t = 0, 1, 2, \dots$

@@ -1,0 +1,87 @@
+# Solving the Tank Problem Step by Step
+
+## Setting Up the Problem
+
+Let me define the rates of each pipe (tank per hour):
+
+| Pipe | Action | Rate (tanks/hour) |
+|------|--------|-------------------|
+| A | Fills | +1/6 |
+| B | Fills | +1/4 |
+| C | Drains | −1/12 |
+
+**Timeline:**
+- **8:00–9:30** (1.5 hours): All three pipes open
+- **9:30 onward**: Pipes A and C remain open (B closes)
+
+---
+
+## Phase 1: 8:00 to 9:30 (all three open)
+
+**Combined rate:**
+$$r_1 = \frac{1}{6} + \frac{1}{4} - \frac{1}{12} = \frac{2}{12} + \frac{3}{12} - \frac{1}{12} = \frac{4}{12} = \frac{1}{3} \text{ tanks/hour}$$
+
+**Amount filled in 1.5 hours:**
+$$\text{Filled} = \frac{1}{3} \times 1.5 = \frac{1}{3} \times \frac{3}{2} = \frac{1}{2}$$
+
+So at 9:30, the tank is **half full**.
+
+---
+
+## Phase 2: After 9:30 (only A and C open)
+
+**Combined rate:**
+$$r_2 = \frac{1}{6} - \frac{1}{12} = \frac{2}{12} - \frac{1}{12} = \frac{1}{12} \text{ tanks/hour}$$
+
+**Remaining to fill:**
+$$1 - \frac{1}{2} = \frac{1}{2}$$
+
+**Time needed:**
+$$t = \frac{1/2}{1/12} = \frac{1}{2} \times 12 = 6 \text{ hours}$$
+
+---
+
+## Answer
+
+The tank fills at **9:30 + 6 hours = 3:30 PM**.
+
+---
+
+## Generalized Method
+
+**The general approach for multi-pipe, multi-phase problems:**
+
+1. **Define rates** for each pipe (filling = positive, draining = negative).
+2. **Identify phases** — time intervals where different combinations of pipes are active.
+3. **For each phase**, compute the net rate and the amount filled.
+4. **Accumulate** the filled amount across phases until it reaches 1 (full tank).
+5. **Solve for the unknown time** in the final phase.
+
+---
+
+## Variation 1
+
+> **Pipe A fills a tank in 5 hours, pipe B fills it in 10 hours, and pipe C drains it in 20 hours. All three are opened at 6:00 AM. Pipe C closes at 8:00 AM. When is the tank full?**
+
+**Rates:**
+- A: +1/5, B: +1/10, C: −1/20
+
+**Phase 1 (6:00–8:00, 2 hours, all three open):**
+$$r_1 = \frac{1}{5} + \frac{1}{10} - \frac{1}{20} = \frac{4}{20} + \frac{2}{20} - \frac{1}{20} = \frac{5}{20} = \frac{1}{4}$$
+
+Amount filled: $\frac{1}{4} \times 2 = \frac{1}{2}$
+
+**Phase 2 (after 8:00, A and B only):**
+$$r_2 = \frac{1}{5} + \frac{1}{10} = \frac{3}{10}$$
+
+Remaining: $\frac{1}{2}$
+
+Time: $\frac{1/2}{3/10} = \frac{1}{2} \times \frac{10}{3} = \frac{5}{3}$ hours = 1 hour 40 minutes
+
+**Tank fills at 8:00 + 1h40m = 9:40 AM.** ✅
+
+---
+
+## Variation 2
+
+> **Pipe A fills a tank in 8 hours, pipe B fills it in 6 hours, and pipe C drains it in 16 hours. All three open at 12:00 PM. Pipe

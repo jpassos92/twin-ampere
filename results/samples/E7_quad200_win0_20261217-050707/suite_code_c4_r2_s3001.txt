@@ -1,0 +1,136 @@
+```python
+"""
+thread_lru_cache.py — Thread-safe LRU cache with per-entry TTL support.
+
+Provides LRUCache, a production-quality, thread-safe Least-Recently-Used
+cache where every entry carries an individual time-to-live (TTL). Expired
+entries are lazily evicted on access and proactively swept by a background
+daemon thread.
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from typing import (
+    Any,
+    Callable,
+    Generic,
+    Hashable,
+    Optional,
+    TypeVar,
+)
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+@dataclass(frozen=True)
+class CacheStats:
+    """Snapshot of cache operational statistics."""
+
+    hits: int = 0
+    misses: int = 0
+    evictions: int = 0
+    expirations: int = 0
+    current_size: int = 0
+    max_size: int = 0
+
+
+@dataclass
+class _CacheEntry(Generic[K, V]):
+    """Internal cache entry with value and expiration metadata."""
+
+    key: K
+    value: V
+    expires_at: Optional[float]  # absolute time.monotonic() timestamp; None = never
+    created_at: float = field(default_factory=time.monotonic)
+
+    def is_expired(self, now: Optional[float] = None) -> bool:
+        """Return True if this entry has expired."""
+        if self.expires_at is None:
+            return False
+        return (now if now is not None else time.monotonic()) >= self.expires_at
+
+
+class LRUCache(Generic[K, V]):
+    """
+    Thread-safe LRU cache with per-entry TTL.
+
+    Parameters
+    ----------
+    max_size : int
+        Maximum number of entries the cache will hold. Must be >= 1.
+    default_ttl : float | None
+        Default time-to-live in **seconds** for entries that do not specify
+        their own TTL at insertion time. ``None`` means entries never expire.
+    sweep_interval : float
+        Background sweeper interval in seconds. The sweeper proactively
+        removes expired entries so memory is reclaimed even without access.
+
+    Raises
+    ------
+    ValueError
+        If *max_size* < 1 or *sweep_interval* <= 0 or *default_ttl* < 0.
+
+    Examples
+    --------
+    >>> cache: LRUCache[str, int] = LRUCache(max_size=128, default_ttl=60.0)
+    >>> cache.put("answer", 42)
+    >>> cache.get("answer")
+    42
+    >>> cache.put("temp", 7, ttl=2.0)
+    >>> import time; time.sleep(2.1)
+    >>> cache.get("temp") is None
+    True
+    """
+
+    def __init__(
+        self,
+        max_size: int,
+        default_ttl: Optional[float] = None,
+        sweep_interval: float = 30.0,
+    ) -> None:
+        if max_size < 1:
+            raise ValueError("max_size must be >= 1")
+        if default_ttl is not None and default_ttl < 0:
+            raise ValueError("default_ttl must be >= 0 or None")
+        if sweep_interval <= 0:
+            raise ValueError("sweep_interval must be > 0")
+
+        self._max_size = max_size
+        self._default_ttl = default_ttl
+        self._sweep_interval = sweep_interval
+
+        self._store: OrderedDict[K, _CacheEntry[K, V]] = OrderedDict()
+        self._lock = threading.RLock()
+
+        # Statistics
+        self._hits = 0
+        self._misses = 0
+        self._evictions = 0
+        self._expirations = 0
+
+        # Background sweeper
+        self._sweep_event = threading.Event()
+        self._sweeper_running = False
+        self._sweeper_thread: Optional[threading.Thread] = None
+
+        self._start_sweeper()
+
+    # ------------------------------------------------------------------ #
+    # Public API
+    # ------------------------------------------------------------------ #
+
+    def get(self, key: K, default: Optional[V] = None) -> Optional[V]:
+        """
+        Retrieve the value for *key*, moving it to the most-recently-used end.
+
+        Returns *default* if the key is missing or has expired.
+        """
+        with self._lock:
+            entry = self._store.get(key)
+            if entry is None:
+                self._misses

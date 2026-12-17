@@ -1,0 +1,128 @@
+```python
+"""
+ttl_lru_cache.py — A thread-safe LRU cache with per-entry TTL expiration.
+
+Provides LRUCache, a dict-like container that evicts the least-recently-used
+entry when full and expires entries whose time-to-live (TTL) has elapsed.
+
+Usage:
+    cache = LRUCache(maxsize=128, default_ttl=60.0)
+    cache.set("key", "value", ttl=30.0)
+    value = cache.get("key")
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from types import TracebackType
+from typing import (
+    Any,
+    Generic,
+    Iterator,
+    MutableMapping,
+    Optional,
+    Tuple,
+    Type,
+    TypeVar,
+)
+
+K = TypeVar("K")
+V = TypeVar("V")
+
+
+class _TTLNode(Generic[K, V]):
+    """Internal storage node holding a value and its expiration time."""
+
+    __slots__ = ("key", "value", "expires_at")
+
+    def __init__(self, key: K, value: V, expires_at: float) -> None:
+        self.key = key
+        self.value = value
+        self.expires_at = expires_at
+
+    @property
+    def is_expired(self) -> bool:
+        """Return True if this node's TTL has elapsed."""
+        return time.monotonic() >= self.expires_at
+
+
+class CacheFullError(Exception):
+    """Raised when a set operation is attempted on a bounded cache with no eviction policy."""
+    pass
+
+
+class LRUCache(MutableMapping[K, V]):
+    """
+    Thread-safe LRU cache with per-entry TTL expiration.
+
+    This cache combines two eviction policies:
+    - **LRU eviction**: When the cache exceeds *maxsize*, the least-recently-used
+      entry is evicted to make room.
+    - **TTL expiration**: Each entry carries an absolute expiration time. Expired
+      entries are lazily removed upon access and proactively during iteration or
+      when ``cleanup()`` is called.
+
+    Parameters
+    ----------
+    maxsize : int or None
+        Maximum number of entries to store. ``None`` means unbounded (not recommended).
+        Must be a positive integer if provided.
+    default_ttl : float
+        Default time-to-live in seconds applied to entries that do not specify
+        an explicit TTL. Must be positive.
+    monotonic : callable, optional
+        Time source (defaults to ``time.monotonic``). Useful for testing.
+
+    Notes
+    -----
+    - All public methods are thread-safe; a single reentrant lock guards state.
+    - ``get`` counts as a usage event for LRU ordering.
+    - ``set`` / ``__setitem__`` also counts as a usage event.
+    """
+
+    def __init__(
+        self,
+        maxsize: Optional[int] = 128,
+        default_ttl: float = 300.0,
+        *,
+        monotonic: Optional[Any] = None,
+    ) -> None:
+        if maxsize is not None and maxsize <= 0:
+            raise ValueError(f"maxsize must be a positive integer or None, got {maxsize!r}")
+        if default_ttl <= 0:
+            raise ValueError(f"default_ttl must be positive, got {default_ttl!r}")
+
+        self._maxsize = maxsize
+        self._default_ttl = float(default_ttl)
+        self._clock = monotonic if monotonic is not None else time.monotonic
+        self._data: OrderedDict[K, _TTLNode[K, V]] = OrderedDict()
+        self._lock = threading.RLock()
+        self._hits: int = 0
+        self._misses: int = 0
+        self._evictions: int = 0
+        self._expired_count: int = 0
+
+    # ──────────────────────────────────────────────────────────────
+    # Properties
+    # ──────────────────────────────────────────────────────────────
+
+    @property
+    def maxsize(self) -> Optional[int]:
+        """Maximum number of entries the cache can hold."""
+        return self._maxsize
+
+    @property
+    def default_ttl(self) -> float:
+        """Default TTL in seconds for new entries."""
+        return self._default_ttl
+
+    @property
+    def stats(self) -> dict[str, int]:
+        """Return cache statistics (hits, misses, evictions, expired)."""
+        with self._lock:
+            return {
+                "hits": self._hits,
+                "misses": self._misses,
+                "

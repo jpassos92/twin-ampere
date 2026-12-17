@@ -1,0 +1,284 @@
+```python
+"""
+ttl_lru_cache.py
+
+A thread-safe LRU cache with per-entry TTL support.
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from typing import Generic, Hashable, Optional, Tuple, TypeVar
+
+K = TypeVar("K")
+V = TypeVar("V")
+
+
+class TTLLRUCache(Generic[K, V]):
+    """Thread-safe LRU cache where every entry has an individual TTL (time-to-live).
+
+    Entries that have exceeded their TTL are treated as missing and are evicted lazily.
+    When the cache exceeds *maxsize*, the least-recently-used (non-expired) entry is removed.
+
+    Parameters
+    ----------
+    maxsize : int
+        Maximum number of entries to store. Must be > 0.
+    default_ttl : float
+        Default time-to-live in **seconds** for each entry. Can be overridden per key.
+    time_func : callable, optional
+        A function returning the current time (defaults to ``time.monotonic``).
+        Useful for testing with a controllable clock.
+    """
+
+    def __init__(
+        self,
+        maxsize: int,
+        default_ttl: float = 60.0,
+        time_func=time.monotonic,
+    ) -> None:
+        if maxsize <= 0:
+            raise ValueError("maxsize must be a positive integer")
+        if default_ttl <= 0:
+            raise ValueError("default_ttl must be a positive number")
+
+        self._maxsize: int = maxsize
+        self._default_ttl: float = default_ttl
+        self._time: callable = time_func
+        self._lock: threading.Lock = threading.Lock()
+        self._cache: OrderedDict[K, Tuple[V, float]] = OrderedDict()  # key -> (value, expiry)
+        self._hits: int = 0
+        self._misses: int = 0
+
+    # ------------------------------------------------------------------ #
+    # Public API
+    # ------------------------------------------------------------------ #
+
+    def get(self, key: K, ttl: Optional[float] = None) -> Optional[V]:
+        """Retrieve the value for *key*.
+
+        Parameters
+        ----------
+        key : K
+            The cache key.
+        ttl : float, optional
+            If provided and the key is *not* present, this is the TTL used when
+            the value is later set via ``__setitem__``. This parameter is accepted
+            for API symmetry but does not alter existing entries.
+
+        Returns
+        -------
+        V or None
+            The cached value, or ``None`` if the key is missing or expired.
+        """
+        with self._lock:
+            return self._get_internal(key)
+
+    def set(self, key: K, value: V, ttl: Optional[float] = None) -> None:
+        """Store *value* under *key* with a TTL.
+
+        Parameters
+        ----------
+        key : K
+            The cache key.
+        value : V
+            The value to cache.
+        ttl : float, optional
+            Time-to-live in seconds for this entry. Defaults to *default_ttl*.
+        """
+        effective_ttl = ttl if ttl is not None else self._default_ttl
+        if effective_ttl <= 0:
+            raise ValueError("ttl must be a positive number")
+
+        expiry = self._time() + effective_ttl
+
+        with self._lock:
+            if key in self._cache:
+                self._cache.move_to_end(key)
+            self._cache[key] = (value, expiry)
+            while len(self._cache) > self._maxsize:
+                self._cache.popitem(last=False)
+
+    def __getitem__(self, key: K) -> V:
+        """Syntactic sugar for ``get``; raises ``KeyError`` on miss."""
+        value = self.get(key)
+        if value is None:
+            raise KeyError(key)
+        return value  # type: ignore[return-value]
+
+    def __setitem__(self, key: K, value: V) -> None:
+        """Syntactic sugar for ``set`` with default TTL."""
+        self.set(key, value)
+
+    def __contains__(self, key: K) -> bool:
+        """Return True if *key* exists and has not expired."""
+        with self._lock:
+            if key not in self._cache:
+                return False
+            _, expiry = self._cache[key]
+            if self._time() >= expiry:
+                del self._cache[key]
+                return False
+            return True
+
+    def __len__(self) -> int:
+        """Return the number of non-expired entries in the cache."""
+        with self._lock:
+            self._purge_expired()
+            return len(self._cache)
+
+    def delete(self, key: K) -> bool:
+        """Remove *key* from the cache.
+
+        Returns
+        -------
+        bool
+            True if the key was present (and removed), False otherwise.
+        """
+        with self._lock:
+            if key in self._cache:
+                del self._cache[key]
+                return True
+            return False
+
+    def clear(self) -> None:
+        """Remove all entries from the cache."""
+        with self._lock:
+            self._cache.clear()
+
+    def purge_expired(self) -> int:
+        """Eagerly remove all expired entries.
+
+        Returns
+        -------
+        int
+            Number of entries purged.
+        """
+        with self._lock:
+            return self._purge_expired()
+
+    @property
+    def maxsize(self) -> int:
+        """Maximum capacity of the cache."""
+        return self._maxsize
+
+    @property
+    def default_ttl(self) -> float:
+        """Default TTL in seconds applied to new entries."""
+        return self._default_ttl
+
+    @property
+    def hits(self) -> int:
+        """Number of cache hits since creation or last reset."""
+        return self._hits
+
+    @property
+    def misses(self) -> int:
+        """Number of cache misses since creation or last reset."""
+        return self._misses
+
+    @property
+    def stats(self) -> dict:
+        """Return a dictionary with cache statistics."""
+        with self._lock:
+            total = self._hits + self._misses
+            return {
+                "hits": self._hits,
+                "misses": self._misses,
+                "hit_rate": self._hits / total if total > 0 else 0.0,
+                "size": len(self._cache),
+                "maxsize": self._maxsize,
+            }
+
+    def reset_stats(self) -> None:
+        """Reset hit/miss counters to zero."""
+        with self._lock:
+            self._hits = 0
+            self._misses = 0
+
+    # ------------------------------------------------------------------ #
+    # Internal helpers (caller must hold the lock)
+    # ------------------------------------------------------------------ #
+
+    def _get_internal(self, key: K) -> Optional[V]:
+        """Core get logic; must be called while holding the lock."""
+        if key not in self._cache:
+            self._misses += 1
+            return None
+
+        value, expiry = self._cache[key]
+
+        if self._time() >= expiry:
+            del self._cache[key]
+            self._misses += 1
+            return None
+
+        self._cache.move_to_end(key)
+        self._hits += 1
+        return value
+
+    def _purge_expired(self) -> int:
+        """Remove all expired entries. Must be called while holding the lock."""
+        now = self._time()
+        expired_keys = [k for k, (_, exp) in self._cache.items() if now >= exp]
+        for k in expired_keys:
+            del self._cache[k]
+        return len(expired_keys)
+
+    def __repr__(self) -> str:
+        return (
+            f"TTLLRUCache(maxsize={self._maxsize}, "
+            f"default_ttl={self._default_ttl}, "
+            f"size={len(self._cache)})"
+        )
+
+
+# ====================================================================== #
+# pytest test suite — save as test_ttl_lru_cache.py or keep in same file
+# ======================================================================
+
+import pytest
+import threading
+
+
+# ---------------------------------------------------------------------------
+# Fixtures
+# ---------------------------------------------------------------------------
+
+
+class FakeClock:
+    """Controllable clock for deterministic TTL tests."""
+
+    def __init__(self, start: float = 0.0) -> None:
+        self._now = start
+
+    def __call__(self) -> float:
+        return self._now
+
+    def advance(self, seconds: float) -> None:
+        self._now += seconds
+
+
+@pytest.fixture
+def clock() -> FakeClock:
+    return FakeClock()
+
+
+@pytest.fixture
+def cache(clock: FakeClock) -> TTLLRUCache[str, int]:
+    return TTLLRUCache(maxsize=3, default_ttl=10.0, time_func=clock)
+
+
+# ---------------------------------------------------------------------------
+# Basic functionality
+# ---------------------------------------------------------------------------
+
+
+class TestBasicOperations:
+    def test_set_and_get(self, cache: TTLLRUCache[str, int]) -> None:
+        cache.set("a", 1)
+        assert cache.get("a") == 1
+
+   

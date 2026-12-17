@@ -1,0 +1,116 @@
+```python
+"""
+threadsafe_lru_cache — A thread-safe, typed LRU cache with per-entry TTL.
+
+Provides ``ThreadSafeLRUCache``, an in-memory cache that evicts the least-
+recently-used entry when capacity is exceeded, and expires individual entries
+after their own time-to-live (TTL) elapses.
+
+Example::
+
+    cache: ThreadSafeLRUCache[str, int] = ThreadSafeLRUCache(maxsize=128)
+    cache.set("answer", 42, ttl=60.0)
+    value = cache.get("answer")  # 42
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from typing import Generic, Hashable, Optional, TypeVar
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+class CacheEntry(Generic[V]):
+    """A single cache entry storing the value, its TTL deadline, and metadata.
+
+    Attributes:
+        value: The cached value.
+        expires_at: A ``time.monotonic`` timestamp after which the entry is
+            considered expired.  ``math.inf`` means the entry never expires.
+        hits: Number of successful cache hits for this entry since insertion.
+    """
+
+    __slots__ = ("value", "expires_at", "hits")
+
+    def __init__(self, value: V, expires_at: float) -> None:
+        self.value = value
+        self.expires_at = expires_at
+        self.hits: int = 0
+
+    def is_expired(self, now: float) -> bool:
+        """Return ``True`` if this entry has expired at *now*."""
+        return now >= self.expires_at
+
+    @property
+    def remaining_ttl(self) -> float:
+        """Seconds remaining before expiry (0.0 if already expired, inf if no TTL)."""
+        remaining = self.expires_at - time.monotonic()
+        return max(0.0, remaining) if remaining != float("inf") else float("inf")
+
+
+class ThreadSafeLRUCache(Generic[K, V]):
+    """Thread-safe LRU cache with per-entry TTL.
+
+    Parameters:
+        maxsize: Maximum number of entries.  ``None`` means unbounded (not
+            recommended).  Must be a positive integer when provided.
+        default_ttl: Default time-to-live in seconds applied when a caller does
+            not supply an explicit *ttl* to :meth:`set`.  ``None`` means entries
+            never expire by default.
+        monotonic: Whether to use :func:`time.monotonic` (default) or
+            :func:`time.time` for expiry bookkeeping.  Monotonic is preferred
+            because it is immune to system clock adjustments.
+
+    Raises:
+        ValueError: If *maxsize* is not ``None`` and is not a positive integer.
+
+    Notes:
+        * All public methods are safe to call from multiple threads.
+        * The cache uses an :class:`collections.OrderedDict` for O(1) LRU
+          eviction and a :class:`threading.Lock` for mutual exclusion.
+    """
+
+    def __init__(
+        self,
+        maxsize: Optional[int] = 128,
+        default_ttl: Optional[float] = None,
+        monotonic: bool = True,
+    ) -> None:
+        if maxsize is not None and (not isinstance(maxsize, int) or maxsize <= 0):
+            raise ValueError(f"maxsize must be a positive integer or None, got {maxsize!r}")
+
+        self._maxsize = maxsize
+        self._default_ttl = default_ttl
+        self._monotonic = monotonic
+        self._lock = threading.Lock()
+        self._cache: OrderedDict[K, CacheEntry[V]] = OrderedDict()
+
+        # Statistics
+        self._stat_hits: int = 0
+        self._stat_misses: int = 0
+        self._stat_evictions: int = 0
+        self._stat_expirations: int = 0
+
+    # ------------------------------------------------------------------
+    # Public helpers
+    # ------------------------------------------------------------------
+
+    def _now(self) -> float:
+        """Return the current clock value used for TTL bookkeeping."""
+        return time.monotonic() if self._monotonic else time.time()
+
+    def _expiry_from_ttl(self, ttl: Optional[float]) -> float:
+        """Convert a *ttl* in seconds to an absolute expiry timestamp."""
+        if ttl is None:
+            return float("inf")
+        return self._now() + ttl
+
+    # ------------------------------------------------------------------
+    # Core API
+    # ------------------------------------------------------------------
+
+    def get(self, key: K

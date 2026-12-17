@@ -1,0 +1,27 @@
+## Bugs
+
+1. **Mutable default argument `seen=[]`** — the list persists across all calls to the function, which is almost never the intended behavior; it should use `None` as the default and create a new list inside the function.
+
+2. **`lo = mid` instead of `lo = mid + 1`** — when the target is greater than the middle element, the search range isn't properly narrowed, causing an infinite loop (or incorrect results) because `mid` can equal `lo`.
+
+## Corrected Function
+
+```python
+def find_index(sorted_items, target, seen=None):
+    """Return the index of target in sorted_items, or -1. Remember every target looked up."""
+    if seen is None:
+        seen = []
+    seen.append(target)
+    lo, hi = 0, len(sorted_items)
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if sorted_items[mid] == target:
+            return mid
+        if sorted_items[mid] < target:
+            lo = mid + 1
+        else:
+            hi = mid
+    return -1
+```
+
+**Note:** I also changed `hi = mid - 1` to `hi = mid`, since with the half-open interval `[lo, hi)` convention (matching `len(sorted_items)` as the initial `hi`), the else-branch should simply shrink the range to `hi = mid` (the target could be at `mid - 1` or lower, and `mid` itself has already been ruled out as not equal, but keeping `hi = mid` maintains the correct invariant).

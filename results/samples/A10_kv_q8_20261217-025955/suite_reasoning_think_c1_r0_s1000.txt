@@ -1,0 +1,109 @@
+<think>
+We have 5 friends: Ana, Bruno, Carla, Diego, Elisa. Pets: cat, dog, fish, parrot, rabbit. Houses 1-5.
+
+Constraints:
+1. Ana lives next to the dog owner.
+2. Fish in house 3.
+3. Bruno in house 1.
+4. Carla owns parrot and lives right of Diego (Carla's house number > Diego's).
+5. Elisa not at an end (not 1, not 5).
+6. Rabbit owner in house 5.
+
+Houses: Bruno=1. Elisa ∈ {2,3,4}. Ana, Diego, Carla take remaining.
+
+From "Carla lives right of Diego": Diego < Carla.
+
+Remaining houses for Ana, Diego, Carla: {2,3,4,5} minus Elisa's house.
+
+Case A: Elisa = 2. Then Ana, Diego, Carla in {3,4,5} with Diego < Carla. Options: (D,C) = (3,4) Ana=5; (3,5) Ana=4; (4,5) Ana=3.
+Case B: Elisa = 3. Then Ana, Diego, Carla in {2,4,5}: Diego<Carla. Options: D=2,C=4,A=5; D=2,C=5,A=4; D=4,C=5,A=2.
+Case C: Elisa = 4. Then Ana, Diego, Carla in {2,3,5}: D=2,C=3,A=5; D=2,C=5,A=3; D=3,C=5,A=2.
+
+Now rabbit owner is in house 5. Ana lives next to dog owner. Ana can't be... hmm, need more constraints. Let's think: Ana lives next to the dog owner — this implies Ana isn't the dog owner (she lives next to the dog owner, so someone else owns the dog).
+
+Let's think about the puzzle intending unique solution. Let's apply additional implicit reasoning.
+
+Rabbit in house 5. Fish in house 3.
+
+Case A options:
+A1: Ana=5, Diego=3, Carla=4, Elisa=2, Bruno=1. Ana=5 owns rabbit. Fish=3 (Diego). Ana next to house 4 (Carla) and house 6 (none). So dog owner must be Carla (house 4). Carla owns parrot — contradiction. So A1 fails.
+
+A2: Ana=4, Diego=3, Carla=5, Elisa=2, Bruno=1. Carla house 5 owns parrot, but rabbit owner in house 5 — contradiction (Carla owns parrot, so house 5's owner owns parrot not rabbit). Fails.
+
+A3: Ana=3, Diego=4, Carla=5, Elisa=2. Carla=5 owns parrot but house 5 = rabbit. Fails.
+
+Case B:
+B1: Elisa=3, Ana=5, Diego=2, Carla=4. Ana=5 owns rabbit. Fish=3 = Elisa. Ana next to house 4 = Carla. Carla owns parrot, contradiction with dog. Fails.
+
+B2: Elisa=3, Ana=4, Diego=2, Carla=5. Carla=5 parrot vs rabbit house5. Fails.
+
+B3: Elisa=3, Ana=2, Diego=4, Carla=5. Carla=5 parrot vs rabbit. Fails.
+
+Case C: Elisa=4, Ana ∈ {2,3,5}.
+C1: Ana=5, Diego=2, Carla=3. Ana=5 rabbit. Fish=3=Carla, but Carla owns parrot. Contradiction. Fails.
+C2: Ana=3, Diego=2, Carla=5. Carla=5 parrot vs rabbit. Fails.
+C3: Ana=2, Diego=3, Carla=5. Carla=5 parrot vs rabbit. Fails.
+
+Hmm, everything fails. So there's an inconsistency. Wait — in Case C, Carla=5 always? Let's check: Case C: Elisa=4, so remaining {2,3,5} for Ana, Diego, Carla with Diego<Carla. Carla must be > Diego, so Carla ∈ {3,5}. Carla=3 → Diego=2, Ana=5. Carla=5 → (Diego, Ana) = (2,3) or (3,2). Yes.
+
+So the puzzle as stated is contradictory? Let's re-check "Carla owns the parrot and lives right of Diego" — maybe "right of Diego" means immediately right? Either way Carla's number > Diego's.
+
+Hmm, maybe "the rabbit owner lives in house 5" and "Carla lives right of Diego" — hmm. Let's re-read: maybe I mis-assumed Ana can't own dog. "Ana lives next to the dog owner" — Ana is next to the dog's owner, so Ana isn't the dog owner. Correct.
+
+Hmm, but also maybe Ana lives next to the dog owner means the dog owner is Ana's neighbor. Yes.
+
+So the puzzle is inconsistent. Let me double check each case more carefully — perhaps I missed a possibility where Ana is in house 5 but the dog is owned by... In case A1: Ana=5, neighbors: house 4 only (Carla). Carla owns parrot. So dog must be at 4 → contradiction. Unless Ana could be neighbor at house 6 — doesn't exist. Right.
+
+Wait, what about the case where Ana is house 5 and Diego=3, Carla=4 — but wait, is Elisa=2 and Ana=5, Diego=3, Carla=4 the only option? Yes for A1.
+
+Hmm, so we need to check: is there any assignment where Ana is adjacent to dog owner, fish in 3, rabbit in 5, Bruno in 1, Carla parrot right of Diego, Elisa middle.
+
+Key: Carla owns parrot. Rabbit is house 5. So Carla ≠ house 5. So Diego < Carla ≤ 4, so Diego ≤ 3, Carla ≤ 4.
+
+Houses: Bruno=1, Elisa ∈{2,3,4}, Carla ∈ {3,4} (since Carla > Diego ≥ 2, Carla ≥ 3), Diego ∈ {2,3}, Ana remaining.
+
+Carla = 3 or 4.
+
+If Carla=3: Diego=2, then Ana, Elisa from {4,5}. Elisa ∈{2,3,4} → Elisa=4, Ana=5. Ana=5 rabbit. Fish=3 → Carla owns parrot, contradiction (fish in house 3 means the owner of house 3 owns fish). Contradiction.
+
+If Carla=4: Diego ∈ {2,3}. Ana, Elisa fill remaining of {2,3,5}.
+- Diego=2: Ana, Elisa from {3,5}. Elisa must be 3 (not end). Ana=5 → rabbit. Fish=3=Elisa. Ana=5 neighbor house 4=Carla (
+</think>
+## Setting Up
+
+**Clues:**
+1. Ana is a neighbour of the dog owner (so Ana ≠ dog owner)
+2. Fish → house 3
+3. Bruno → house 1
+4. Carla owns the parrot; house(Carla) > house(Diego)
+5. Elisa is not in house 1 or 5
+6. Rabbit → house 5
+
+## Step 1: Where can Carla live?
+
+The rabbit is in house 5, and Carla owns the **parrot** — so Carla cannot be in house 5.
+
+Since Carla is right of Diego, and Diego can't be in house 1 (Bruno is), we need:
+
+**Carla ∈ {3, 4}, Diego ∈ {2, 3}, Diego < Carla**
+
+Also, Elisa ∈ {2, 3, 4}, and Ana takes whatever is left.
+
+## Step 2: Test the possibilities
+
+**If Carla = 3:** then Diego = 2. Ana and Elisa must fill houses 4 and 5, but Elisa can't be in 5, so Elisa = 4 and **Ana = 5**.
+Then house 5 is Ana's, so Ana owns the rabbit (clue 6). Ana's only neighbour is house 4 (Elisa), so the **dog must be Elisa's**. But house 3 is Carla's, and Carla owns the parrot — while clue 2 says the fish is in house 3. ❌ **Contradiction.**
+
+**If Carla = 4:** Ana and Elisa take houses from {2, 3, 5} minus Diego's.
+- Elisa can't be in 5, so Ana = 5 (rabbit).
+- Ana's only neighbour is house 4 = **Carla**, so the dog would be Carla's — but Carla owns the parrot. ❌ **Contradiction.**
+
+## Step 3: Conclusion
+
+**The puzzle as stated has no solution — the clues are contradictory.**
+
+The heart of the problem: clue 1 ("Ana lives next to the dog owner") forces Ana to have a neighbour, and every arrangement that satisfies clues 2–6 puts Ana in house 5 next to Carla, the parrot owner. Meanwhile the fish must be in house 3, which then belongs to someone who already has a pet.
+
+## The Likely Intended Puzzle
+
+The usual version of this riddle

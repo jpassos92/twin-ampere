@@ -1,0 +1,11 @@
+```javascript
+async function loadDashboard(userId) {
+  const user = await getUser(userId);
+  const orders = await getOrders(user.id);
+  const invoices = await getInvoices(orders.map(o => o.id));
+  const shipping = await getShipping(orders);
+  return { user, orders, invoices, shipping };
+}
+```
+
+**What changed:** Each nested callback was replaced with a sequential `await` on the corresponding promise-returning function, turning the pyramid into a flat, readable sequence. Error handling is preserved because any rejected promise thrown at an `await` will propagate as an exception, which the caller can catch with a `try/catch` or `.catch()` — mirroring the original behaviour where each `err` short-circuited back through `done`.

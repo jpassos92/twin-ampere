@@ -1,0 +1,15 @@
+```javascript
+async function loadDashboard(userId) {
+  try {
+    const user = await getUser(userId);
+    const orders = await getOrders(user.id);
+    const invoices = await getInvoices(orders.map(o => o.id));
+    const shipping = await getShipping(orders);
+    return { user, orders, invoices, shipping };
+  } catch (err) {
+    throw err;
+  }
+}
+```
+
+**Note:** The callback-style nested functions (commonly called "callback hell") were replaced with sequential `await` calls inside an `async` function, making the control flow linear and easier to read. The explicit `done` callback and per-step error checks were replaced by a single `try/catch` block that re-throws any error, preserving the original behaviour where the first failure short-circuits the remaining calls and propagates the error to the caller.

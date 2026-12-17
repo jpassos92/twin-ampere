@@ -1,0 +1,59 @@
+### (1) Revenue per author in 2025, highest first
+
+```sql
+SELECT a.name,
+       SUM(oi.quantity * b.price) AS revenue
+FROM order_items oi
+JOIN books b       ON b.id = oi.book_id
+JOIN authors a     ON a.id = b.author_id
+JOIN orders o      ON o.id = oi.order_id
+WHERE o.created_at >= '2025-01-01'
+  AND o.created_at <  '2026-01-01'
+GROUP BY a.id, a.name
+ORDER BY revenue DESC;
+```
+
+Joins all tables to compute each author's total revenue from orders placed in 2025, sorted by highest revenue.
+
+---
+
+### (2) The 5 best-selling books by quantity
+
+```sql
+SELECT b.title,
+       SUM(oi.quantity) AS total_quantity
+FROM order_items oi
+JOIN books b ON b.id = oi.book_id
+GROUP BY b.id, b.title
+ORDER BY total_quantity DESC
+LIMIT 5;
+```
+
+Aggregates total units sold per book and returns only the top 5.
+
+---
+
+### (3) Customers with more than 3 orders
+
+```sql
+SELECT customer_email,
+       COUNT(*) AS order_count
+FROM orders
+GROUP BY customer_email
+HAVING COUNT(*) > 3;
+```
+
+Groups orders by customer email and filters to those exceeding 3 orders.
+
+---
+
+### (4) Books never ordered
+
+```sql
+SELECT b.id, b.title
+FROM books b
+LEFT JOIN order_items oi ON oi.book_id = b.id
+WHERE oi.order_id IS NULL;
+```
+
+Uses a left join to find books that have no matching row in order_items, meaning they have never been ordered.

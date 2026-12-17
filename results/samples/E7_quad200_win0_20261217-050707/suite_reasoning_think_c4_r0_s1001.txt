@@ -1,0 +1,88 @@
+<think>
+We have 5 friends: Ana, Bruno, Carla, Diego, Elisa. Houses 1-5 in a row. Pets: cat, dog, fish, parrot, rabbit.
+
+Constraints:
+1. Ana lives next to the dog owner. (So Ana is not the dog owner — "next to" implies a different house; also Ana must have a neighbor, so Ana isn't in house 1 or 5... actually house 1's neighbor is house 2, so Ana could be in house 1. Ana is not the dog owner.)
+2. The fish lives in house 3. (The pet in house 3 is fish — meaning the person in house 3 owns the fish.)
+3. Bruno lives in house 1.
+4. Carla owns the parrot and lives right of Diego. (right of Diego: house number greater than Diego's; presumably immediately right? "lives right of Diego" — ambiguous; let's consider "to the right of" not necessarily adjacent. Let's solve and see.)
+5. Elisa does not live at an end (so Elisa in house 2, 3, or 4).
+6. The rabbit owner lives in house 5.
+
+Let's solve.
+
+Bruno = house 1. Elisa ∈ {2,3,4}. Ana ≠ 3? Ana could be 3 but house 3 has fish, so Ana owns fish, so Ana isn't dog owner anyway; that's fine. But constraint 1: Ana lives next to dog owner — Ana can't be in house 1 (Bruno) so fine.
+
+Ana and Carla: Carla right of Diego, so Diego isn't in house 5.
+
+Remaining people for houses 2,3,4,5: Ana, Carla, Diego, Elisa.
+
+Case analysis: Ana ∈ {2,3,4,5}.
+
+Constraint 1: Ana next to dog owner. Dog owner is someone in a neighboring house.
+
+House 3 = fish. House 5 = rabbit. So dog is in house 1, 2, or 4. Bruno in house 1 could own the dog.
+
+Let's enumerate positions.
+
+Ana's position options:
+
+Option A: Ana = 2.
+Then remaining: Carla, Diego, Elisa in 3,4,5. Elisa ∈ {3,4}. Carla right of Diego.
+- Elisa=3: then Carla,Diego in 4,5. Diego=4, Carla=5 (Carla right of Diego ✓). Ana(2) neighbors: house 1 (Bruno) and house 3 (Elisa, fish). Dog owner must be Bruno or Elisa; Elisa owns fish, so dog = Bruno (house 1). Then remaining pets: Ana, Carla, Diego have cat, dog, parrot; Carla has parrot, Bruno dog. So Ana and Diego have cat — conflict (different pets). Ana and Diego: one has cat, other... only cat remains? Pets: cat, dog, fish, parrot, rabbit. Bruno=dog, Elisa=fish, Carla=parrot, Diego=rabbit(house5). Then Ana=cat. Check: Ana house 2, neighbors house 1 (Bruno, dog) ✓. All good! Check Carla right of Diego: Diego=4, Carla=5 ✓. Elisa not at end: house 3 ✓. Rabbit in house 5 = Diego ✓. Fish house 3 = Elisa ✓.
+
+Hmm, that gives a solution. Let's check for other solutions to see uniqueness.
+
+- Elisa=4: then Carla, Diego in 3,5. Diego=3, Carla=5 (Carla right of Diego ✓). Ana=2 neighbors: Bruno(1) and Elisa(4)? No — Ana in house 2, neighbors are 1 and 3. House 3 = Diego owns fish. So dog owner must be Bruno (house 1). Then Bruno=dog, Diego=fish, Elisa house 4 = ? , Carla house 5 = rabbit. Remaining pets: cat, parrot for Ana and Elisa. Carla=parrot. So Ana and Elisa: one has cat, the other... parrot taken by Carla. So remaining pets are cat only for two people — impossible. Wait: pets assigned: Bruno dog, Diego fish, Carla parrot, Elisa rabbit (house 5). Remaining: cat for Ana. But Elisa=4 and house 5 is rabbit — Elisa is in house 4, so Elisa doesn't have rabbit. Let me redo: house 5 = rabbit, house 5 is Carla. So Carla owns both parrot and rabbit? Contradiction. So Carla can't be in house 5.
+
+Right — Carla owns parrot, so Carla ≠ house 5 (rabbit) and ≠ house 3 (fish). So Carla ∈ {1,2,4}, but house 1 is Bruno, so Carla ∈ {2,4}.
+
+Redo Option A: Ana=2, Elisa=3 or 4.
+- Elisa=4: Carla must be in {3,5} but Carla ∈{2,4} — impossible.
+- Elisa=3: Carla,Diego in 4,5. Carla ∈ {4} (since Carla can't be 5). So Carla=4, Diego=5. But Diego=5 → rabbit, and Carla right of Diego requires Carla's house > 5. Impossible. So Option A: only Elisa=3 case: earlier I had Carla=5, Diego=4 which is invalid since Carla can't be in house 5. Let me recheck: Elisa=3, remaining houses 4,5 for Carla and Diego. Carla must be in 2 or 4 → Carla=4, Diego=5. Then Carla right of Diego fails (4 < 5). So Option A fails entirely.
+
+Hmm, I made an error earlier. Good, redo.
+
+Option B: Ana = 3 (fish). Then remaining: Carla, Diego, Elisa in 2,4,5. Elisa ∈ {2,4}. Carla ∈ {2,4}. Diego gets the rest.
+Carla right of Diego: Diego < Carla.
+Sub-case: Carla=2 → Diego would be... Diego < 2 means Diego=1, but Bruno=1. Impossible.
+Sub-case: Carla=4 → Diego ∈ {2,5} with Diego<4 → Diego=2. Then Elisa=5. But Elisa can't be at an end (house 5). Impossible.
+So Option B fails.
+
+Option C: Ana = 4. Remaining: Carla, Diego, Elisa in 2,3,5. Elisa ∈ {2,3}. Carla ∈ {2,4} → Carla=2 (since 4 taken by Ana). Then Diego right? Diego < Carla=2 → Diego=1, but Bruno. Impossible.
+Hmm, unless "right of Diego" means immediately right. Either way fails.
+
+Option D: Ana = 5 (rabbit). Remaining: Carla, Diego, Elisa in 2,3,4. Elisa ∈ {2,3,4}. Carla ∈ {2,4}. Diego < Carla.
+- Carla=2 → Diego=1 impossible.
+- Carla=4 → Diego ∈ {2,3}, Elisa
+</think>
+## Setting Up
+
+Let me label the houses 1–5 and work through the clues.
+
+**Key deductions from single clues:**
+
+- **Clue 3:** Bruno → house 1.
+- **Clue 2:** house 3's owner has the fish.
+- **Clue 6:** house 5's owner has the rabbit.
+- **Clue 4:** Carla has the parrot, so she is *not* in house 3 (fish) or house 5 (rabbit) → **Carla is in house 2 or 4** (house 1 is Bruno).
+- **Clue 5:** Elisa is in house 2, 3, or 4 — **not** house 1 (Bruno) and **not** house 5.
+
+So Ana must take the remaining slot: house 2, 3, 4, or 5.
+
+## Testing Ana's Possible House
+
+| Ana's house | Who's left for the rest | Result |
+|---|---|---|
+| **2** | Elisa must be 3 (she can't be 4, since Carla needs 2 or 4) → Carla = 4, Diego = 5 | ✗ Carla (4) is *left* of Diego (5) |
+| **3** | Elisa and Carla fill 2 and 4; if Carla = 2, Diego would need house 1 (taken); if Carla = 4, Diego = 2 and Elisa = 5 | ✗ Elisa at an end |
+| **4** | Carla must be 2 → Diego would need house 1 (taken) | ✗ |
+| **5** | Carla = 2 forces Diego = 1 (taken); so **Carla = 4**, leaving houses 2 and 3 for Diego and Elisa, with Diego < 4 ✓ | ✓ works |
+
+## The Only Workable Arrangement
+
+**Ana = 5, Bruno = 1, Carla = 4**, and Diego/Elisa split houses 2 and 3.
+
+Now use **Clue 1**: Ana (house 5) must be next to the dog owner → her only neighbor is house 4, so **Carla owns the dog**. But Carla owns the parrot — contradiction, *unless* Ana is not the person in house 5.
+
+Re-check: if Ana = 

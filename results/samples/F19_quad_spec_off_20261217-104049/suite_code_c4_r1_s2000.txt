@@ -1,0 +1,141 @@
+```python
+"""
+threadsafe_lru_cache.py
+=======================
+A thread-safe, per-entry-TTL LRU cache backed by an OrderedDict.
+
+Usage::
+
+    from threadsafe_lru_cache import TTLCache
+
+    cache: TTLCache[str, int] = TTLCache(maxsize=128, default_ttl=60.0)
+    cache.put("answer", 42, ttl=30)
+    value = cache.get("answer")
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from typing import (
+    Generic,
+    Hashable,
+    Optional,
+    Tuple,
+    TypeVar,
+    Any,
+    Dict,
+    Iterator,
+    List,
+    Mapping,
+)
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+class CacheEntry(Generic[V]):
+    """A single cache entry holding a value and its expiration timestamp."""
+
+    __slots__ = ("value", "expires_at")
+
+    def __init__(self, value: V, expires_at: float) -> None:
+        self.value = value
+        self.expires_at = expires_at
+
+    @property
+    def is_expired(self) -> bool:
+        """Return *True* if this entry has passed its TTL."""
+        return time.monotonic() >= self.expires_at
+
+    def __repr__(self) -> str:
+        remaining = max(0.0, self.expires_at - time.monotonic())
+        return f"CacheEntry(value={self.value!r}, remaining_ttl={remaining:.2f}s)"
+
+
+class TTLCacheError(Exception):
+    """Base exception for cache errors."""
+
+
+class CacheMiss(TTLCacheError):
+    """Raised when a key is not found or has expired."""
+
+
+class TTLCache(Generic[K, V]):
+    """
+    A thread-safe Least-Recently-Used cache with per-entry TTL.
+
+    Parameters
+    ----------
+    maxsize : int
+        Maximum number of entries.  Must be > 0.
+    default_ttl : float
+        Default time-to-live (in seconds) applied when *put* is called
+        without an explicit ``ttl``.  Must be > 0.
+
+    Notes
+    -----
+    * All public methods are safe to call from multiple threads.
+    * Expired entries are lazily evicted on access **and** eagerly on
+      every write (oldest-first).
+    * ``time.monotonic()`` is used for all TTL accounting so that
+      wall-clock adjustments do not affect expiry.
+    """
+
+    def __init__(self, maxsize: int, default_ttl: float) -> None:
+        if maxsize <= 0:
+            raise ValueError(f"maxsize must be positive, got {maxsize}")
+        if default_ttl <= 0:
+            raise ValueError(f"default_ttl must be positive, got {default_ttl}")
+
+        self._maxsize = maxsize
+        self._default_ttl = default_ttl
+        self._store: OrderedDict[K, CacheEntry[V]] = OrderedDict()
+        self._lock = threading.Lock()
+        self._hits = 0
+        self._misses = 0
+        self._evictions = 0
+
+    # ------------------------------------------------------------------ #
+    #  Public API                                                         #
+    # ------------------------------------------------------------------ #
+
+    def get(self, key: K, default: Optional[V] = None) -> Optional[V]:
+        """
+        Retrieve the value for *key*.
+
+        Moves the entry to the end (most-recently used) on a hit.
+        Returns *default* (or ``None``) on a miss or expiry.
+        """
+        with self._lock:
+            entry = self._store.get(key)
+            if entry is None:
+                self._misses += 1
+                return default
+
+            if entry.is_expired:
+                del self._store[key]
+                self._misses += 1
+                return default
+
+            self._store.move_to_end(key)
+            self._hits += 1
+            return entry.value
+
+    def get_or_raise(self, key: K) -> V:
+        """
+        Retrieve the value for *key*.
+
+        Raises
+        ------
+        CacheMiss
+            If the key is absent or expired.
+        """
+        sentinel = _SENTINEL
+        value = self.get(key, default=sentinel)  # type: ignore[arg-type]
+        if value is sentinel:
+            raise CacheMiss(f"Key {key!r} not found or expired")
+        return value  # type: ignore[return-value]
+
+    def put(self, key: K, value: V, ttl: Optional[float] = None

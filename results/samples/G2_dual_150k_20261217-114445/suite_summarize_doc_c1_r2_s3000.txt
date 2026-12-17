@@ -1,0 +1,28 @@
+Here is a summary of the documentation for a new user, grouped by function:
+
+**General & System Information**
+*   **Help & Info**: Use `-h`, `--usage`, or `--version` for help and build info; use `--list-devices` to view available hardware.
+*   **Thread Management**: Define CPU usage with `-t` (threads) and `-tb` (batch threads).
+*   **CPU Affinity**: Control which CPUs the process uses via `-C` (masks), `-Cr` (ranges), and `--prio` (priority).
+*   **Model Loading**: Manage how the model is loaded into memory using `-lm` (e.g., `mmap` or `mlock`) and `-lzm` (lazy loading).
+
+**Generation & Context Settings**
+*   **Context Size**: Set the prompt context window with `-c` and the number of tokens to generate using `-n`.
+*   **Batching**: Control processing speeds with `-b` (logical batch size) and `-ub` (physical batch size).
+*   **Prompt Handling**: Use `--keep` to retain tokens from the initial prompt and `-e` to process escape sequences like `\n`.
+*   **RoPE & YaRN**: specific advanced flags (`--rope-scaling`, `--yarn-orig-ctx`) exist to scale the context window beyond the model's standard training.
+
+**Memory & Performance Optimization**
+*   **KV Cache Types**: Compress the memory usage of the Key/Value cache using `-ctk` and `-ctv` (e.g., `f16`, `q8_0`).
+*   **Flash Attention**: Enable or disable this optimization with `-fa`.
+*   **Device Offloading**: Specify which devices (GPU/CPU) to use with `-dev` and override specific tensor buffers with `-ot`.
+*   **NUMA Support**: Optimize for Non-Uniform Memory Access systems using `--numa`.
+
+**Mixture of Experts (MoE) Configuration**
+*   **Placement**: Decide where MoE weights are stored using `-cmoe` (keep all in CPU) or `-ncmoe` (keep specific layers in CPU).
+*   **GPU Caching**: Cache frequently used "hot" experts in spare VRAM to speed up inference using `--moe-cache`.
+*   **Skipping Experts**: Reduce VRAM usage by skipping "lightest" experts via `--moe-skip` (Note: this is lossy and changes model output).
+
+**Advanced Cache Management (SJ-KVaRN)**
+*   **Tiered Cache**: Manage complex caching behaviors (tail, sink, body) with flags like `--sjkvarn-tail`, `--kv-tier`, and `--kv-gpu-tokens` to split memory between GPU and RAM.
+*   **RPC**: Use `--rpc` to connect to remote servers for distributed computing.

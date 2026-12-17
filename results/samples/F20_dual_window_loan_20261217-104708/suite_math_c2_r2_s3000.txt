@@ -1,0 +1,113 @@
+# Solving the Tank Problem Step by Step
+
+## The Original Problem
+
+**Given:**
+- Pipe A fills the tank in 6 hours
+- Pipe B fills the tank in 4 hours
+- Pipe C drains the tank in 12 hours
+- All three open at 8:00
+- Pipe B closes at 9:30
+- Find: When is the tank full?
+
+---
+
+## Step 1: Define the Rates
+
+Let the tank's capacity be 1 unit. The rates are:
+
+- **Pipe A:** +1/6 tank per hour
+- **Pipe B:** +1/4 tank per hour
+- **Pipe C:** −1/12 tank per hour
+
+---
+
+## Step 2: Identify Two Phases
+
+**Phase 1 (8:00 to 9:30):** All three pipes open — duration = 1.5 hours
+
+**Phase 2 (9:30 onward):** Only pipes A and C open — duration unknown
+
+---
+
+## Step 3: Calculate How Much is Filled in Phase 1
+
+Combined rate during Phase 1:
+
+$$r_1 = \frac{1}{6} + \frac{1}{4} - \frac{1}{12}$$
+
+Finding a common denominator (12):
+
+$$r_1 = \frac{2}{12} + \frac{3}{12} - \frac{1}{12} = \frac{4}{12} = \frac{1}{3} \text{ tank/hour}$$
+
+Amount filled in 1.5 hours:
+
+$$\text{Filled}_1 = \frac{1}{3} \times 1.5 = \frac{1}{2} \text{ tank}$$
+
+---
+
+## Step 4: Calculate Remaining Work for Phase 2
+
+Remaining to fill:
+
+$$1 - \frac{1}{2} = \frac{1}{2} \text{ tank}$$
+
+---
+
+## Step 5: Calculate Rate During Phase 2
+
+Only A and C are open:
+
+$$r_2 = \frac{1}{6} - \frac{1}{12} = \frac{2}{12} - \frac{1}{12} = \frac{1}{12} \text{ tank/hour}$$
+
+---
+
+## Step 6: Find Time Needed in Phase 2
+
+$$t_2 = \frac{1/2}{1/12} = \frac{1}{2} \times 12 = 6 \text{ hours}$$
+
+---
+
+## Step 7: Determine the Final Time
+
+Tank is full at 9:30 + 6 hours = **3:30 PM**
+
+---
+
+## ✅ Answer: The tank is full at **15:30 (3:30 PM)**
+
+---
+
+# Generalization of the Method
+
+**General procedure for multi-pipe, multi-phase problems:**
+
+1. **Define rates** as ±1/time for each pipe (positive = filling, negative = draining).
+2. **Break the timeline into phases** where the set of open pipes is constant.
+3. **For each phase**, compute the net rate and multiply by duration to get volume filled.
+4. **Accumulate volume** across phases until it reaches 1 (the full tank). If it doesn't reach 1 in the last phase, solve for the exact time within that phase.
+
+Formally, if phase $i$ has net rate $r_i$ and duration $d_i$:
+
+$$\text{Cumulative volume after phase } i = \sum_{k=1}^{i} r_k \cdot d_k$$
+
+If the tank isn't full after the final phase, and we need additional time $t$ at rate $r_{\text{final}}$:
+
+$$t = \frac{1 - \text{cumulative volume}}{r_{\text{final}}}$$
+
+---
+
+# Variation 1
+
+**Problem:** A pool is filled by pipe X in 5 hours and pipe Y in 10 hours, and drained by pipe Z in 20 hours. All three open at 6:00 AM. Pipe X closes at 10:00 AM (4 hours later). When is the pool full?
+
+**Solution:**
+
+**Rates:**
+- X: +1/5
+- Y: +1/10
+- Z: −1/20
+
+**Phase 1 (6:00–10:00):** All three open, duration = 4 hours
+
+$$r_1 = \frac{1}{5} + \frac{1}{10} - \frac{1}{20} = \frac{

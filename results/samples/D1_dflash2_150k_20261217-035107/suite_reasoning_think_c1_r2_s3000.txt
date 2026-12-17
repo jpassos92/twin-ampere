@@ -1,0 +1,110 @@
+<think>
+We have five friends: Ana, Bruno, Carla, Diego, Elisa. Pets: cat, dog, fish, parrot, rabbit. Houses 1-5.
+
+Clues:
+1. Ana lives next to the dog owner.
+2. Fish in house 3.
+3. Bruno in house 1.
+4. Carla owns parrot and lives right of Diego (Diego's house number < Carla's).
+5. Elisa is not at an end (not house 1 or 5).
+6. Rabbit in house 5.
+
+Let's deduce.
+
+Bruno house 1. Elisa in 2,3,4. Carla right of Diego, so Diego ≠ 5, Carla ≠ 1.
+
+Ana: Ana next to dog owner — so Ana doesn't own the dog (can't be next to herself). Ana ≠ ... Ana could be any house except maybe... Ana next to dog owner means Ana isn't in house 1 or 5? Actually Ana could be in house 5 and dog in house 4 — that's fine. "Ana lives next to the dog owner" just means |Ana - dog| = 1.
+
+Rabbit in house 5, fish in house 3.
+
+Case analysis on Diego/Carla positions. Houses available: 2,3,4,5 for Ana, Carla, Diego, Elisa.
+
+Elisa in 2,3,4.
+
+Carla ≠ 1 (fine), Diego ≠ 5.
+
+Possible Carla/Diego pairs (Diego < Carla) from {2,3,4,5}: (2,3),(2,4),(2,5),(3,4),(3,5),(4,5).
+
+Remaining two houses go to Ana and Elisa, with Elisa in {2,3,4}.
+
+Case A: Diego=2, Carla=3 → remaining {4,5} for Ana, Elisa. Elisa must be in 2,3,4 → Elisa=4, Ana=5. Ana=5, next to house 4 = Elisa. So Elisa owns dog. Ana in 5 owns rabbit. Diego in 2 owns parrot. Carla in 3 owns fish. Bruno 1 owns cat. Check: Ana next to dog owner (Elisa in 4) ✓. Fish in 3 ✓. Bruno 1 ✓. Carla parrot right of Diego ✓. Elisa not at end ✓ (house 4). Rabbit in 5 ✓. All pets distinct: Ana rabbit, Bruno cat, Carla fish, Diego parrot, Elisa dog. Works!
+
+But wait — need to check uniqueness; let's examine other cases.
+
+Case B: Diego=2, Carla=4 → remaining {3,5} for Ana, Elisa. Elisa ∈{2,3,4} → Elisa=3, Ana=5. Ana=5, dog owner in house 4 = Carla. But Carla owns parrot. Contradiction. Unless Ana=5 dog... Ana can't own dog. So contradiction. Alternatively Elisa=5 not allowed. So Case B fails.
+
+Case C: Diego=2, Carla=5 → remaining {3,4} for Ana, Elisa. Elisa ∈ {2,3,4}: both possible.
+ - Sub C1: Elisa=3, Ana=4. Ana next to dog owner: houses 3 or 5. Carla(5) parrot, Elisa(3) has fish. So dog owner must be in 3 or 5 — neither has dog (fish and parrot). Contradiction.
+ - Sub C2: Elisa=4, Ana=3. Ana=3 has fish (house 3 fish). Next to dog: house 2 (Diego) or 4 (Elisa). Elisa=4 not end ✓. Ana fish, Elisa could have dog or cat, Diego could have dog or cat, Bruno the remaining. Rabbit in 5 = Carla? Carla owns parrot. Contradiction! House 5 rabbit but Carla owns parrot. So Case C fails since Carla=5 owns parrot but rabbit in 5. Indeed Carla ≠ 5 in general.
+
+So Carla ≠ 5. Similarly Carla can't be 3 (fish) and can't be 1.
+
+Case D: Diego=3, Carla=4 → remaining {2,5} for Ana, Elisa. Elisa must be 2, Ana=5. Ana=5 rabbit; neighbor house 4 = Carla (parrot). No dog adjacent. Contradiction.
+
+Case E: Diego=3, Carla=5 → Carla=5 contradiction (rabbit).
+
+Case F: Diego=4, Carla=5 → contradiction.
+
+So unique solution: Bruno 1 cat, Diego 2 parrot, Carla 3 fish, Elisa 4 dog, Ana 5 rabbit.
+
+Let me present reasoning cleanly.
+
+Key deductions:
+- House 5 has rabbit, so Carla (parrot) ≠ 5. House 3 has fish, so Carla ≠ 3. Bruno=1, so Carla ∈ {2,4}.
+- Elisa ∈ {2,3,4}.
+- Ana next to dog owner.
+
+If Carla = 2: then Diego < 2 → Diego = 1 = Bruno, impossible. So Carla = 4. Then Diego ∈ {2,3}.
+ - If Diego = 3: houses left {2,5} for Ana & Elisa; Elisa must be 2 → Ana = 5. Ana's only neighbor is 4 = Carla (parrot), not dog. Contradiction.
+ - So Diego = 2. Houses left {3,5} for Ana, Elisa; Elisa ∈{3} → Elisa=3, Ana=5. Ana neighbor is house 4 = Carla... wait Carla=4 owns parrot. Hmm! Let me recheck.
+
+Wait — in case A I had Carla=3, Diego=2. Let me recheck: I derived Carla ∈ {2,4}? House 3 has fish, so the fish owner is in house 3. Carla owns parrot, so Carla ≠ 3. House 5 rabbit → Carla ≠ 5. Bruno=1. So Carla ∈ {2,4}. But in Case A I had Diego=2, Carla=3, Ana=5, Elisa=4. That contradicts Carla ≠ 3!
+
+Let me recheck Case A: Diego=2, Carla=3, Carla owns parrot but house 3 has fish. Contradiction! I made an error. Let me redo.
+
+Right: fish in house 3 means whoever lives in house 3 owns the fish. So Carla ≠ 3. Good catch.
+
+So redo: Carla ∈ {2,4}. If Carla=2, Diego must be <2 → Diego=1, but Bruno is 1. Contradiction. So Carla = 4.
+
+Diego < 4: Diego ∈ {2,3} (not 1 since Bruno).
+
+Case Diego=3: remaining houses for Ana, Elisa: {2,5}. Elisa not at end → Elisa=2, Ana=5. Ana's neighbor: house 4 = Carla, who owns parrot. So the dog owner is not adjacent to Ana. Contradiction.
+
+Case Diego=2: remaining houses
+</think>
+## Setting up
+
+Houses: 1–5. People: Ana, Bruno, Carla, Diego, Elisa. Pets: cat, dog, fish, parrot, rabbit.
+
+**Step 1 — Anchor the fixed facts.**
+- Bruno lives in house **1** (given).
+- House **3** holds the fish.
+- House **5** holds the rabbit.
+
+**Step 2 — Where can Carla live?**
+Carla owns the parrot, so she can't be in house 3 (fish) or house 5 (rabbit). She's not in house 1 (Bruno). So Carla is in house **2 or 4**.
+
+Since Carla is right of Diego, Diego's number is smaller.
+- If Carla = 2, Diego would need house 1 — taken by Bruno. ✗
+- Therefore **Carla lives in house 4**.
+
+**Step 3 — Where does Diego live?**
+Diego < 4, and house 1 is Bruno, so Diego is in house **2 or 3**. The leftover houses go to Ana and Elisa, and Elisa can't be at an end (not 1 or 5).
+
+- *Diego = 3:* Remaining houses are 2 and 5 for Ana and Elisa. Elisa must be 2, so Ana = 5. Ana's only neighbor is house 4 — Carla, the parrot owner. But Ana must live next to the **dog** owner. ✗
+- *Diego = 2:* Remaining houses are 3 and 5. Elisa must be in house 3, so **Ana = 5**.
+
+So: Bruno 1, Diego 2, Elisa 3, Carla 4, Ana 5.
+
+**Step 4 — Assign the pets.**
+- Ana (house 5) has the **rabbit** (house 5).
+- Elisa (house 3) has the **fish** (house 3).
+- Carla (house 4) has the **parrot** (given).
+- Ana lives next to the dog owner; her only neighbor is house 4 (Carla, parrot). So the dog must be house 3's owner: **Elisa has the dog**.
+- By elimination, **Bruno has the cat**.
+
+## The solution
+
+| House | Person | Pet |
+|---|---|---|
+| 

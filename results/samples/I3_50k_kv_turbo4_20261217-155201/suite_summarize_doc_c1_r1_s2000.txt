@@ -1,0 +1,19 @@
+- **Help & Info:** `-h` / `--help` prints usage; `--version` shows build info; `--completion-bash` enables bash tab-completion; `-cl` lists cached models; `--list-devices` shows available devices.
+
+- **Thread Control:** `-t` sets CPU threads for generation; `-tb` sets threads for batch/prompt processing; `--prio` adjusts process/thread priority (low to realtime); `--poll` sets the polling level to wait for work.
+
+- **CPU Affinity:** `-C` / `-Cr` define a CPU affinity mask or range; `-Cb` / `-Crb` do the same for batch processing; `--cpu-strict` enforces strict placement; these complement each other for fine-grained scheduling.
+
+- **Context & Generation Size:** `-c` sets the prompt context size (0 = model default); `-n` sets the number of tokens to predict (-1 = unlimited); `-b` sets logical batch size; `-ub` sets physical batch size; `--ub-auto` dynamically adjusts the ub ladder; `--keep` preserves tokens from the initial prompt.
+
+- **Flash Attention & RoPE Scaling:** `-fa` toggles Flash Attention on/off/auto; `--rope-scaling` selects the scaling method (none, linear, yarn); `--rope-scale`, `--rope-freq-base`, and `--rope-freq-scale` control frequency expansion; YaRN-specific options (`--yarn-orig-ctx`, `--yarn-ext-factor`, etc.) tune attention extrapolation.
+
+- **KV Cache Data Types:** `-ctk` and `-ctv` set the K and V cache types (f32, f16, bf16, q8_0, turbo variants, etc.); `-cts` sets the recurrent state cache type for gated delta-net layers; `--kv-offload` / `-nkvo` toggles KV cache offloading; `--kv-stream-arena-mib` configures a shared CUDA arena for streaming.
+
+- **SJ-KVaRN Cache Options:** A large family of `--sjkvarn-*` flags controls a tiered compression scheme — `--sjkvarn-tail` / `--sjkvarn-tail-max` manage adaptive tail sizes; `--sjkvarn-sink` / `--sjkvarn-flush-chunk` control leading positions and flush batching; `--sjkvarn-edge-layers` / `--sjkvarn-edge-bits` set per-layer compression; `--kv-tier` enables dynamic tiered VRAM+RAM spillover; `--kv-gpu-tokens` controls how many KV cells stay on GPU.
+
+- **Model Loading & Memory:** `-lm` selects load mode (mmap, mlock, dio, etc.); `-lzm` enables on-demand tensor reading; `--numa` optimizes for NUMA systems (distribute, isolate, or numactl); `--repack` / `-nr` toggles weight repacking; `--no-host` bypasses host buffers.
+
+- **Device & Tensor Placement:** `-dev` selects which devices to offload to; `-ot` overrides tensor buffer types by pattern; `--rpc` specifies remote RPC servers for distributed inference.
+
+- **Mo

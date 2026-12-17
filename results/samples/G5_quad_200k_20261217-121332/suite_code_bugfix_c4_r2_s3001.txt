@@ -1,0 +1,25 @@
+## Bugs
+
+1. **Mutable default argument (`seen=[]`):** The list `seen` is created once when the function is defined and persists across all calls, accumulating targets from every invocation (a classic Python pitfall).
+
+2. **Wrong binary-search update (`lo = mid`):** When the target is greater than `sorted_items[mid]`, the search should continue in the right half by setting `lo = mid + 1`; using `lo = mid` means `mid` is re-examined forever, causing an infinite loop.
+
+## Corrected Function
+
+```python
+def find_index(sorted_items, target, seen=None):
+    """Return the index of target in sorted_items, or -1. Remember every target looked up."""
+    if seen is None:
+        seen = []
+    seen.append(target)
+    lo, hi = 0, len(sorted_items)
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if sorted_items[mid] == target:
+            return mid
+        if sorted_items[mid] < target:
+            lo = mid + 1
+        else:
+            hi = mid - 1
+    return -1
+```

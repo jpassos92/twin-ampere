@@ -1,0 +1,136 @@
+```python
+"""
+ttl_lru_cache.py — A thread-safe, per-entry TTL LRU cache.
+
+Features:
+    * Fixed maximum size with LRU eviction.
+    * Per-entry time-to-live (TTL) in seconds.
+    * Thread-safe via a reentrant lock.
+    * Full type annotations and docstrings.
+
+Usage:
+    cache = TTLCache(maxsize=128, default_ttl=60.0)
+    cache.set("key", "value", ttl=30)
+    value = cache.get("key")
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from typing import Any, Callable, Dict, Optional, Tuple
+
+__all__ = ["TTLCache", "CacheMiss", "CacheExpired"]
+
+
+class CacheMiss(KeyError):
+    """Raised (or returned) when a key is absent from the cache."""
+
+
+class CacheExpired(CacheMiss):
+    """Raised (or returned) when a key existed but its TTL has elapsed."""
+
+
+class TTLCache:
+    """Thread-safe LRU cache with per-entry TTL expiration.
+
+    Parameters
+    ----------
+    maxsize : int
+        Maximum number of entries the cache may hold.  When the cache is
+        full and a new key is inserted, the least-recently-used entry is
+        evicted.  Must be a positive integer.
+    default_ttl : float
+        Default time-to-live in seconds applied to entries when no explicit
+        ``ttl`` is provided to :pymethod:`set`.  ``None`` means entries never
+        expire by themselves.
+    time_func : callable, optional
+        A function returning the current time as a float (e.g.
+        ``time.monotonic``).  Useful for testing with a mock clock.
+        Defaults to :func:`time.monotonic`.
+
+    Raises
+    ------
+    ValueError
+        If *maxsize* is not a positive integer or *default_ttl* is negative.
+    """
+
+    def __init__(
+        self,
+        maxsize: int,
+        default_ttl: Optional[float] = None,
+        time_func: Callable[[], float] = time.monotonic,
+    ) -> None:
+        if not isinstance(maxsize, int) or maxsize < 1:
+            raise ValueError("maxsize must be a positive integer")
+        if default_ttl is not None and default_ttl < 0:
+            raise ValueError("default_ttl must be non-negative or None")
+
+        self._maxsize: int = maxsize
+        self._default_ttl: Optional[float] = default_ttl
+        self._time_func: Callable[[], float] = time_func
+
+        # Maps key -> (value, expires_at | None)
+        # OrderedDict gives O(1) LRU eviction via move_to_end / popitem.
+        self._store: OrderedDict[Any, Tuple[Any, Optional[float]]] = OrderedDict()
+        self._lock: threading.RLock = threading.RLock()
+
+        # Statistics
+        self._hits: int = 0
+        self._misses: int = 0
+        self._evictions: int = 0
+        self._expirations: int = 0
+
+    # ------------------------------------------------------------------
+    # Public API
+    # ------------------------------------------------------------------
+
+    def get(
+        self,
+        key: Any,
+        default: Any = None,
+        raise_on_expired: bool = False,
+    ) -> Any:
+        """Retrieve the value associated with *key*.
+
+        Parameters
+        ----------
+        key :
+            The cache key.
+        default :
+            Value returned when *key* is not found or has expired.
+        raise_on_expired : bool
+            If ``True``, raise :class:`CacheExpired` instead of returning
+            *default* when the entry has expired.
+
+        Returns
+        -------
+        The cached value, or *default* on miss/expiry.
+        """
+        with self._lock:
+            entry = self._store.get(key)
+            if entry is None:
+                self._misses += 1
+                return default
+
+            value, expires_at = entry
+
+            if expires_at is not None and self._time_func() >= expires_at:
+                # Expired — remove lazily.
+                del self._store[key]
+                self._expirations += 1
+                self._misses += 1
+                if raise_on_expired:
+                    raise CacheExpired(
+                        f"Key {key!r} has expired"
+                    )
+                return default
+
+            # Mark as recently used.
+            self._store.move_to_end(key)
+            self._hits += 1
+            return value
+
+    def set(
+        self,

@@ -1,0 +1,71 @@
+# Solving the Tank Problem Step by Step
+
+## Part 1: The Original Problem
+
+### Setting Up the Rates
+
+| Pipe | Role | Time | Rate (tank/hour) |
+|------|------|------|-------------------|
+| A | Fills | 6 hrs | +1/6 |
+| B | Fills | 4 hrs | +1/4 |
+| C | Drains | 12 hrs | −1/12 |
+
+### Phase 1: All Three Open (8:00 AM – 9:30 AM = 1.5 hours)
+
+Combined rate:
+$$r_1 = \frac{1}{6} + \frac{1}{4} - \frac{1}{12} = \frac{2}{12} + \frac{3}{12} - \frac{1}{12} = \frac{4}{12} = \frac{1}{3} \text{ tank/hour}$$
+
+Amount filled in Phase 1:
+$$W_1 = \frac{1}{3} \times \frac{3}{2} = \frac{1}{2} \text{ tank}$$
+
+### Phase 2: Pipes A and C Only (after 9:30 AM)
+
+Combined rate:
+$$r_2 = \frac{1}{6} - \frac{1}{12} = \frac{2}{12} - \frac{1}{12} = \frac{1}{12} \text{ tank/hour}$$
+
+Remaining work needed:
+$$W_{\text{remaining}} = 1 - \frac{1}{2} = \frac{1}{2}$$
+
+Time required in Phase 2:
+$$t_2 = \frac{1/2}{1/12} = 6 \text{ hours}$$
+
+### Verification
+
+- 8:00 → 9:30 (1.5 hrs): ½ tank filled ✓
+- 9:30 → 3:30 (6 hrs): ½ tank filled ✓
+- Total: 1 full tank ✓
+
+## ✅ The tank is full at **3:30 PM**
+
+---
+
+## Part 2: Generalized Method
+
+For a problem with pipes A, B (filling in times $a$, $b$) and C (draining in time $c$), where all open at time $t_0$, and pipe B closes after $T_1$ hours:
+
+**Phase 1** (all open, duration $T_1$):
+$$W_1 = \left(\frac{1}{a} + \frac{1}{b} - \frac{1}{c}\right) \cdot T_1$$
+
+**Phase 2** (A and C only, duration $t_2$):
+$$t_2 = \frac{1 - W_1}{\frac{1}{a} - \frac{1}{c}}$$
+
+**Answer**: Tank fills at $t_0 + T_1 + t_2$.
+
+---
+
+## Part 3: Two Variations
+
+### Variation 1
+
+> A tank is filled by pipe A in **5 hours** and by pipe B in **8 hours**, and drained by pipe C in **10 hours**. All three open at **6:00 AM**, and pipe C closes at **8:20 AM**. When is the tank full?
+
+**Setup:**
+- Rate A = 1/5, Rate B = 1/8, Rate C = −1/10
+
+**Phase 1** (all three open, 6:00 → 8:20 = 2⅓ hrs = 7/3 hrs):
+$$r_1 = \frac{1}{5} + \frac{1}{8} - \frac{1}{10} = \frac{8}{40} + \frac{5}{40} - \frac{4}{40} = \frac{9}{40}$$
+$$W_1 = \frac{9}{40} \times \frac{7}{3} = \frac{63}{120} = \frac{21}{40}$$
+
+**Phase 2** (A and B only, after 8:20 AM):
+$$r_2 = \frac{1}{5} + \frac{1}{8} = \frac{8}{40} + \frac{5}{40} = \frac{13}{40}$$
+$$t_2 = \frac{1 - 21/40}{13/40} =

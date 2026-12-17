@@ -1,0 +1,11 @@
+```javascript
+async function loadDashboard(userId) {
+  const user = await getUser(userId);
+  const orders = await getOrders(user.id);
+  const invoices = await getInvoices(orders.map(o => o.id));
+  const shipping = await getShipping(orders);
+  return { user, orders, invoices, shipping };
+}
+```
+
+**What changed:** The deeply nested callback pyramid was replaced with sequential `await` calls, and the `done(err)` error-handling pattern was eliminated because any rejection from a promise-returning function will now propagate as a thrown error that the caller can handle with `try/catch`. The function signature changed from accepting a callback to returning a promise (implicitly, via `async`), so callers must use `.then()`/`await` or a `try/catch` block instead of passing `done`.

@@ -1,0 +1,19 @@
+## Refactored Code
+
+```javascript
+async function loadDashboard(userId, done) {
+  try {
+    const user = await getUser(userId);
+    const orders = await getOrders(user.id);
+    const invoices = await getInvoices(orders.map(o => o.id));
+    const shipping = await getShipping(orders);
+    done(null, { user, orders, invoices, shipping });
+  } catch (err) {
+    done(err);
+  }
+}
+```
+
+## What Changed
+
+The nested callbacks were replaced with sequential `await` calls inside a single `try/catch` block, which flattens the logic into a linear, top-to-bottom flow while preserving the same four sequential data-fetching steps. Error handling remains equivalent because any rejection from any of the four `await` calls is caught by the single `catch` block and forwarded to the `done` callback, exactly as each individual `if (err)` guard did before.

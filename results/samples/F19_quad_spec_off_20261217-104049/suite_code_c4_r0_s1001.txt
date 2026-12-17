@@ -1,0 +1,133 @@
+```python
+"""
+Thread-safe LRU cache with per-entry TTL (time-to-live) expiration.
+
+Provides:
+    - LRUCache: A thread-safe, bounded LRU cache where each entry has an
+      independent TTL. Expired entries are evicted lazily on access and
+      eagerly on insertion.
+    - CacheMiss: Raised when a required key is not found.
+
+Usage:
+    cache = LRUCache(maxsize=128, default_ttl=60.0)
+    cache.set("key", "value", ttl=30.0)
+    value = cache.get("key")
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from typing import (
+    Any,
+    Callable,
+    Dict,
+    Generic,
+    Hashable,
+    Iterator,
+    Optional,
+    Tuple,
+    TypeVar,
+)
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+__all__ = ["LRUCache", "CacheMiss"]
+
+
+class CacheMiss(KeyError):
+    """Raised when a cache lookup fails for a required key."""
+
+    def __init__(self, key: Any) -> None:
+        self.key = key
+        super().__init__(f"Key not found in cache: {key!r}")
+
+
+@dataclass
+class _CacheEntry(Generic[V]):
+    """Internal storage container for a single cache entry.
+
+    Attributes:
+        value: The cached value.
+        expires_at: Monotonic timestamp at which this entry expires.
+            ``math.inf`` means the entry never expires.
+    """
+
+    value: V
+    expires_at: float = field(default=float("inf"))
+
+    def is_expired(self, now: Optional[float] = None) -> bool:
+        """Return True if this entry has expired."""
+        if self.expires_at == float("inf"):
+            return False
+        t = now if now is not None else time.monotonic()
+        return t >= self.expires_at
+
+
+class LRUCache(Generic[K, V]):
+    """Thread-safe LRU cache with per-entry TTL expiration.
+
+    This cache combines a Least-Recently-Used eviction policy with
+    time-to-live expiration on a per-entry basis. It is safe for use
+    from multiple threads.
+
+    Parameters:
+        maxsize: Maximum number of entries in the cache. Must be > 0.
+            When the cache is full, the least-recently-used entry is
+            evicted.
+        default_ttl: Default time-to-live in seconds for entries that
+            do not specify a TTL. Use ``None`` or ``0`` for no expiration.
+        eviction_callback: Optional callable invoked with (key, value)
+            when an entry is evicted (whether due to LRU pressure or TTL
+            expiration).
+
+    Raises:
+        ValueError: If maxsize is not a positive integer.
+
+    Example:
+        >>> cache = LRUCache[str, int](maxsize=2, default_ttl=60)
+        >>> cache.set("a", 1)
+        >>> cache.set("b", 2)
+        >>> cache.get("a")
+        1
+        >>> cache.set("c", 3)  # evicts "b" (LRU)
+        >>> cache.get("b")
+        Traceback (most recent call last):
+            ...
+        CacheMiss: Key not found in cache: 'b'
+    """
+
+    def __init__(
+        self,
+        maxsize: int,
+        default_ttl: Optional[float] = None,
+        eviction_callback: Optional[Callable[[K, V], None]] = None,
+    ) -> None:
+        if not isinstance(maxsize, int) or maxsize <= 0:
+            raise ValueError(f"maxsize must be a positive integer, got {maxsize!r}")
+
+        self._maxsize = maxsize
+        self._default_ttl = default_ttl
+        self._eviction_callback = eviction_callback
+        self._store: OrderedDict[K, _CacheEntry[V]] = OrderedDict()
+        self._lock = threading.RLock()
+        self._hits = 0
+        self._misses = 0
+
+    # ------------------------------------------------------------------
+    # Public API
+    # ------------------------------------------------------------------
+
+    def get(self, key: K, default: Optional[V] = None) -> Optional[V]:
+        """Retrieve the value for *key*.
+
+        If the entry has expired, it is treated as a miss and removed.
+
+        Args:
+            key: The cache key.
+            default: Value to return if the key is not found or expired.
+
+       

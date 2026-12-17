@@ -1,0 +1,97 @@
+# Solving the Tank Problem
+
+## Part 1: Original Problem
+
+### Setting Up Rates
+
+Let me define rates as "tank fraction per hour":
+
+| Pipe | Action | Time | Rate |
+|------|--------|------|------|
+| A | Fills | 6 hrs | +1/6 |
+| B | Fills | 4 hrs | +1/4 |
+| C | Drains | 12 hrs | −1/12 |
+
+### Phase 1: All three pipes open (8:00 – 9:30 = 1.5 hours)
+
+Combined rate:
+
+$$r_1 = \frac{1}{6} + \frac{1}{4} - \frac{1}{12}$$
+
+Finding a common denominator (12):
+
+$$r_1 = \frac{2}{12} + \frac{3}{12} - \frac{1}{12} = \frac{4}{12} = \frac{1}{3} \text{ tank/hour}$$
+
+Fraction filled in 1.5 hours:
+
+$$\text{Filled}_1 = \frac{1}{3} \times 1.5 = \frac{1}{3} \times \frac{3}{2} = \frac{1}{2}$$
+
+### Phase 2: Only pipes A and C (B closes at 9:30)
+
+Combined rate:
+
+$$r_2 = \frac{1}{6} - \frac{1}{12} = \frac{2}{12} - \frac{1}{12} = \frac{1}{12} \text{ tank/hour}$$
+
+Remaining fraction to fill:
+
+$$1 - \frac{1}{2} = \frac{1}{2}$$
+
+Time needed:
+
+$$t_2 = \frac{1/2}{1/12} = \frac{1}{2} \times 12 = 6 \text{ hours}$$
+
+### When is the tank full?
+
+$$9{:}30 + 6 \text{ hours} = \boxed{3{:}30 \text{ PM}}$$
+
+---
+
+## Generalized Method
+
+The general approach for such problems:
+
+1. **Define rates** for each pipe as fractions of the tank per unit time.
+2. **Identify phases** where the set of open pipes changes.
+3. **For each phase**, compute the net rate and multiply by duration to get the fraction filled.
+4. **Accumulate** the fraction filled across phases.
+5. **Find the final phase** duration needed to reach 1 (full tank), then compute the total time.
+
+**Formula for Phase 2 (or any final partial phase):**
+
+$$t_{\text{final}} = \frac{1 - \text{accumulated fraction}}{\text{net rate in final phase}}$$
+
+---
+
+## Variation 1: Different Timing
+
+**Problem:** A tank is filled by pipe A in 8 hours and by pipe B in 6 hours, and drained by pipe C in 10 hours. All three open at 7:00. Pipe C closes at 8:20. When is the tank full?
+
+### Setup
+
+- Pipe A: +1/8
+- Pipe B: +1/6
+- Pipe C: −1/10
+
+### Phase 1: All three open (7:00 – 8:20 = 4/3 hours)
+
+$$r_1 = \frac{1}{8} + \frac{1}{6} - \frac{1}{10}$$
+
+LCD = 120:
+
+$$r_1 = \frac{15}{120} + \frac{20}{120} - \frac{12}{120} = \frac{23}{120} \text{ tank/hour}$$
+
+Fraction filled:
+
+$$\text{Filled}_1 = \frac{23}{120} \times \frac{4}{3} = \frac{92}{360} = \frac{23}{90}$$
+
+### Phase 2: Only A and B (C closed)
+
+$$r_2 = \frac{1}{8} + \frac{1}{6} = \frac{3}{24} + \frac{4}{24} = \frac{7}{24} \text{ tank/hour}$$
+
+Remaining:
+
+$$1 - \frac{23}{90} = \frac{67}{90}$$
+
+Time needed:
+
+$$t_2 = \frac{

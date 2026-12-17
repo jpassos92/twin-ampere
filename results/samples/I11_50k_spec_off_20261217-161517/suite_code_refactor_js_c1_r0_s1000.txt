@@ -1,0 +1,15 @@
+```javascript
+async function loadDashboard(userId, done) {
+  try {
+    const user = await getUser(userId);
+    const orders = await getOrders(user.id);
+    const invoices = await getInvoices(orders.map(o => o.id));
+    const shipping = await getShipping(orders);
+    done(null, { user, orders, invoices, shipping });
+  } catch (err) {
+    done(err);
+  }
+}
+```
+
+**What changed:** The nested callbacks were replaced with sequential `await` calls inside a `try`/`catch`, so each result is assigned to a `const` in a flat, readable flow instead of being buried inside multiple levels of arrow-function nesting. Error handling is preserved by wrapping the entire chain in a single `try`/`catch` that forwards any thrown error to the same `done` callback, maintaining the original "first error wins" behaviour.

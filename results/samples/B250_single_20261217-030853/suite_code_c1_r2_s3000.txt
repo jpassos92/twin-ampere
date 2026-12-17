@@ -1,0 +1,129 @@
+```python
+"""
+ttl_lru_cache.py — Thread-safe LRU cache with per-entry TTL expiration.
+
+Provides `TTLCache`, a generic, thread-safe LRU cache where each entry
+carries its own time-to-live (TTL). Expired entries are lazily evicted
+on access and eagerly cleaned on insertion.
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from typing import Generic, Hashable, Optional, TypeVar
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+class TTLCache(Generic[K, V]):
+    """Thread-safe LRU cache with per-entry TTL.
+
+    Parameters
+    ----------
+    maxsize : int
+        Maximum number of entries. Must be >= 1.
+    default_ttl : float
+        Default time-to-live in seconds for entries when no explicit
+        ``ttl`` is provided at insertion time. Must be > 0.
+    time_fn : callable, optional
+        A monotonic time function (default: ``time.monotonic``).
+        Exposed for testing / dependency injection.
+
+    Notes
+    -----
+    * All public methods are safe to call from multiple threads.
+    * Entries are evicted in LRU order when ``maxsize`` is exceeded.
+    * Expired entries are treated as misses and removed.
+    """
+
+    __slots__ = ("_cache", "_lock", "_maxsize", "_default_ttl", "_time_fn",
+                 "_hits", "_misses", "_evictions", "_expirations")
+
+    def __init__(
+        self,
+        maxsize: int,
+        default_ttl: float,
+        time_fn=time.monotonic,
+    ) -> None:
+        if maxsize < 1:
+            raise ValueError(f"maxsize must be >= 1, got {maxsize}")
+        if default_ttl <= 0:
+            raise ValueError(f"default_ttl must be > 0, got {default_ttl}")
+        self._maxsize = maxsize
+        self._default_ttl = default_ttl
+        self._time_fn = time_fn
+        # OrderedDict maps key -> (value, expires_at)
+        self._cache: OrderedDict[K, tuple[V, float]] = OrderedDict()
+        self._lock = threading.Lock()
+        # Statistics
+        self._hits = 0
+        self._misses = 0
+        self._evictions = 0
+        self._expirations = 0
+
+    # ------------------------------------------------------------------
+    # Public API
+    # ------------------------------------------------------------------
+
+    def get(self, key: K, default: Optional[V] = None) -> Optional[V]:
+        """Retrieve the value for *key*.
+
+        Moves the entry to the end (most-recently-used position).
+        Returns *default* if the key is missing or expired.
+        """
+        with self._lock:
+            return self._get_internal(key, default)
+
+    def put(self, key: K, value: V, ttl: Optional[float] = None) -> None:
+        """Insert or update *key* with *value*.
+
+        Parameters
+        ----------
+        key : K
+            Cache key.
+        value : V
+            Value to store.
+        ttl : float, optional
+            Per-entry TTL in seconds. Falls back to ``default_ttl``.
+        """
+        if ttl is not None and ttl <= 0:
+            raise ValueError(f"ttl must be > 0, got {ttl}")
+        effective_ttl = ttl if ttl is not None else self._default_ttl
+        now = self._time_fn()
+        with self._lock:
+            self._put_internal(key, value, effective_ttl, now)
+
+    def delete(self, key: K) -> bool:
+        """Remove *key* from the cache.
+
+        Returns True if the key existed (and was not expired), else False.
+        """
+        with self._lock:
+            return self._delete_internal(key)
+
+    def clear(self) -> None:
+        """Remove all entries from the cache."""
+        with self._lock:
+            self._cache.clear()
+
+    def purge_expired(self) -> int:
+        """Eagerly remove all expired entries.
+
+        Returns the number of entries removed.
+        """
+        now = self._time_fn()
+        removed = 0
+        with self._lock:
+            expired_keys = [
+                k for k, (_, exp) in self._cache.items() if now >= exp
+            ]
+            for k in expired_keys:
+                del self._cache[k]
+                removed += 1
+            self._expirations += removed
+        return removed
+
+    def __contains__(self

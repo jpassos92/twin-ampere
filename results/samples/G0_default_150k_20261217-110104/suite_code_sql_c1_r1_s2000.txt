@@ -1,0 +1,66 @@
+### (1) Revenue per author in 2025, highest first
+
+```sql
+-- Total revenue per author for orders placed in 2025, sorted by revenue descending.
+SELECT
+    a.id,
+    a.name,
+    SUM(b.price * oi.quantity) AS revenue
+FROM authors a
+JOIN books b         ON b.author_id = a.id
+JOIN order_items oi  ON oi.book_id = b.id
+JOIN orders o        ON o.id = oi.order_id
+WHERE o.created_at >= '2025-01-01'
+  AND o.created_at <  '2026-01-01'
+GROUP BY a.id, a.name
+ORDER BY revenue DESC;
+```
+
+### (2) 5 best-selling books by quantity
+
+```sql
+-- Top 5 books ranked by total units sold across all orders.
+SELECT
+    b.id,
+    b.title,
+    SUM(oi.quantity) AS total_quantity_sold
+FROM books b
+JOIN order_items oi ON oi.book_id = b.id
+GROUP BY b.id, b.title
+ORDER BY total_quantity_sold DESC
+LIMIT 5;
+```
+
+### (3) Customers with more than 3 orders
+
+```sql
+-- Distinct customers whose total number of orders exceeds 3.
+SELECT
+    customer_email,
+    COUNT(*) AS order_count
+FROM orders
+GROUP BY customer_email
+HAVING COUNT(*) > 3;
+```
+
+### (4) Books never ordered
+
+```sql
+-- Books that have zero entries in the order_items table (using LEFT JOIN to detect gaps).
+SELECT
+    b.id,
+    b.title
+FROM books b
+LEFT JOIN order_items oi ON oi.book_id = b.id
+WHERE oi.book_id IS NULL;
+```
+
+**Key design notes:**
+
+| Aspect | Detail |
+|---|---|
+| **Date filtering** | Query (1) uses a half-open range (`>= '2025-01-01' AND < '2026-01-01'`) to avoid timezone issues and correctly include all of 2025. |
+| **Revenue calculation** | `price * quantity` is summed at the `order_items` level, then grouped by author. |
+| **Best-selling metric** | Query (2) uses `SUM(quantity)` (units sold), not revenue. Switch to `SUM(price * quantity)` if you want best-*selling* by dollar amount. |
+| **Never-ordered books** | A `LEFT JOIN` + `IS NULL` check is used instead of `NOT EXISTS` or `NOT IN` for clarity and consistent PostgreSQL performance with modern planners. |
+| **HAVING vs WHERE** | Query (3) uses `HAVING` because the filter applies to an aggregate, not individual rows. |

@@ -1,0 +1,128 @@
+```python
+"""
+threadsafe_lru_cache.py
+
+A thread-safe Least-Recently-Used (LRU) cache with per-entry TTL support.
+
+Features:
+- Thread-safe operations via reentrant locking
+- Configurable maximum capacity with LRU eviction
+- Per-entry time-to-live (TTL) expiration
+- Type hints and full docstrings
+- Context manager support
+- Statistics tracking (hits, misses, evictions)
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from typing import Any, Generic, Hashable, Optional, TypeVar
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+@dataclass(frozen=True)
+class CacheStats:
+    """Statistics for cache operations."""
+
+    hits: int = 0
+    misses: int = 0
+    evictions: int = 0
+    expirations: int = 0
+    sets: int = 0
+
+    @property
+    def total_requests(self) -> int:
+        """Total number of get requests."""
+        return self.hits + self.misses
+
+    @property
+    def hit_rate(self) -> float:
+        """Cache hit rate as a float between 0 and 1."""
+        if self.total_requests == 0:
+            return 0.0
+        return self.hits / self.total_requests
+
+
+@dataclass
+class _CacheEntry(Generic[K, V]):
+    """Internal cache entry storing value and expiration metadata."""
+
+    key: K
+    value: V
+    created_at: float
+    ttl: Optional[float]  # None means no expiration
+
+    def is_expired(self, now: Optional[float] = None) -> bool:
+        """Check whether this entry has expired."""
+        if self.ttl is None:
+            return False
+        if now is None:
+            now = time.monotonic()
+        return (now - self.created_at) >= self.ttl
+
+    def remaining_ttl(self) -> Optional[float]:
+        """Return remaining TTL in seconds, or None if no TTL set."""
+        if self.ttl is None:
+            return None
+        elapsed = time.monotonic() - self.created_at
+        remaining = self.ttl - elapsed
+        return max(0.0, remaining)
+
+
+class ThreadSafeLRUCache(Generic[K, V]):
+    """
+    A thread-safe LRU cache with per-entry TTL expiration.
+
+    This implementation provides:
+    - O(1) get, set, and delete operations
+    - Automatic eviction of least-recently-used entries when capacity is exceeded
+    - Per-entry TTL with lazy expiration on access
+    - Thread safety through reentrant locking
+    - Context manager protocol for deterministic cleanup
+
+    Args:
+        capacity: Maximum number of entries to store. Must be positive.
+        default_ttl: Default TTL in seconds for entries. If None, entries
+            do not expire unless a per-call TTL is provided.
+        use_monotonic_clock: Whether to use monotonic clock for TTL tracking.
+            Defaults to True (immune to system clock changes).
+
+    Raises:
+        ValueError: If capacity is not a positive integer.
+
+    Example:
+        >>> cache = ThreadSafeLRUCache[str, int](capacity=100, default_ttl=60.0)
+        >>> cache.set("answer", 42)
+        >>> cache.get("answer")
+        42
+        >>> cache.get("missing") is None
+        True
+    """
+
+    def __init__(
+        self,
+        capacity: int,
+        default_ttl: Optional[float] = None,
+        use_monotonic_clock: bool = True,
+    ) -> None:
+        if not isinstance(capacity, int) or capacity <= 0:
+            raise ValueError(f"capacity must be a positive integer, got {capacity!r}")
+        if default_ttl is not None and (not isinstance(default_ttl, (int, float)) or default_ttl <= 0):
+            raise ValueError(f"default_ttl must be a positive number or None, got {default_ttl!r}")
+
+        self._capacity: int = capacity
+        self._default_ttl: Optional[float] = float(default_ttl) if default_ttl is not None else None
+        self._use_monotonic: bool = use_monotonic_clock
+        self._lock: threading.RLock = threading.RLock()
+        self._store: OrderedDict[K, _CacheEntry[K, V]] = OrderedDict()
+        self._stats: CacheStats = CacheStats()
+        self._closed: bool = False
+
+    @property
+    def capacity(self) -> int:
+        """Maximum number of entries the cache can hold

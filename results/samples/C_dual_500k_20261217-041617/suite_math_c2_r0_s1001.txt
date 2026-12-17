@@ -1,0 +1,84 @@
+# Solving the Tank Filling Problem
+
+## Part 1: The Given Problem
+
+### Setting Up Rates
+
+| Pipe | Action | Time | Rate (tank/hour) |
+|------|--------|------|-------------------|
+| A | Fills | 6 hrs | +1/6 |
+| B | Fills | 4 hrs | +1/4 |
+| C | Drains | 12 hrs | −1/12 |
+
+---
+
+### Phase 1: All Three Pipes Open (8:00 → 9:30)
+
+**Duration:** 1.5 hours
+
+**Combined rate:**
+$$\frac{1}{6} + \frac{1}{4} - \frac{1}{12} = \frac{2}{12} + \frac{3}{12} - \frac{1}{12} = \frac{4}{12} = \frac{1}{3} \text{ tank/hr}$$
+
+**Tank filled in Phase 1:**
+$$\frac{1}{3} \times \frac{3}{2} = \frac{1}{2}$$
+
+> **Tank is exactly half full at 9:30.**
+
+---
+
+### Phase 2: Pipes A & C Only (9:30 → tank full)
+
+**Remaining to fill:** $\dfrac{1}{2}$
+
+**Combined rate of A and C:**
+$$\frac{1}{6} - \frac{1}{12} = \frac{2}{12} - \frac{1}{12} = \frac{1}{12} \text{ tank/hr}$$
+
+**Time needed:**
+$$t = \frac{1/2}{1/12} = \frac{1}{2} \times 12 = 6 \text{ hours}$$
+
+---
+
+### ✅ Answer
+
+$$9\text{:}30 + 6\text{ hrs} = \boxed{3\text{:}30 \text{ PM}}$$
+
+---
+
+## Part 2: Generalized Method
+
+**Step 1:** Assign each pipe a rate = ±1/(time to fill or drain).
+
+**Step 2:** Break the timeline into **phases** where the set of open pipes is constant.
+
+**Step 3:** For each phase, compute:
+$$\text{Net rate} = \sum \text{individual rates}$$
+$$\text{Fraction filled} = \text{net rate} \times \text{duration}$$
+
+**Step 4:** Track cumulative fill. When the cumulative total reaches 1, solve for the exact time within the current phase.
+
+---
+
+## Part 3: Variation 1 — All Three Open, Then B Closes
+
+> *A tank is filled by pipe A (6 hrs), pipe B (4 hrs), and drained by pipe C (12 hrs). All three open at 8:00 AM. Pipe C closes at 10:00 AM. When is the tank full?*
+
+**Phase 1: All three open (8:00 → 10:00), duration = 2 hrs**
+
+$$\text{Rate} = \frac{1}{6} + \frac{1}{4} - \frac{1}{12} = \frac{1}{3} \text{ tank/hr}$$
+$$\text{Filled} = \frac{1}{3} \times 2 = \frac{2}{3}$$
+
+**Phase 2: A and B only (10:00 → ???)**
+
+$$\text{Rate} = \frac{1}{6} + \frac{1}{4} = \frac{2}{12} + \frac{3}{12} = \frac{5}{12} \text{ tank/hr}$$
+$$\text{Remaining} = \frac{1}{3}$$
+$$t = \frac{1/3}{5/12} = \frac{1}{3} \times \frac{12}{5} = \frac{4}{5} \text{ hr} = 48 \text{ min}$$
+
+### ✅ Answer: **10:48 AM**
+
+---
+
+## Part 4: Variation 2 — A Opens First, B Opens Later
+
+> *A tank is filled by pipe A (8 hrs) and pipe B (6 hrs), and drained by pipe C (10 hrs). Pipe A opens at 9:00 AM. Pipe B opens at 11:00 AM. Pipe C is open the entire time. When is the tank full?*
+
+**Phase 1: A and C only (9:

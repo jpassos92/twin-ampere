@@ -1,0 +1,24 @@
+Here is a summary of the documentation for a new user, grouped by topic:
+
+**General & Basic Configuration**
+*   **Help & Info:** Use `-h` for usage details, `--version` for build info, and `-cl` to list cached models.
+*   **Generation Parameters:** Control the context window with `-c` (prompt context size), `-n` (number of tokens to predict), and `-b` (logical batch size).
+*   **Model Loading:** Use `-lm` (load-mode) to decide how the model is loaded (e.g., `mmap` to save RAM, `mlock` to prevent swapping) and `-dev` to select specific devices for offloading.
+
+**CPU & Performance Management**
+*   **Threading:** Define processing power with `-t` (CPU threads for generation) and `-tb` (threads for batch/prompt processing).
+*   **CPU Affinity:** Use `-C` (mask) or `-Cr` (range) to pin the process to specific CPU cores, and `--numa` to optimize for Non-Uniform Memory Access systems.
+*   **Priority & Polling:** Adjust system resource priority with `--prio` and polling behavior with `--poll`.
+
+**Memory & Acceleration**
+*   **Flash Attention:** Enable or disable via `-fa` to optimize memory usage and speed.
+*   **KV Cache:** Manage memory usage by setting cache data types with `-ctk` (Key) and `-ctv` (Value); options range from standard `f16` to compressed formats like `q8_0` or `turbo`.
+*   **MoE Management:** For Mixture of Experts models, use `-cmoe` to keep weights in CPU RAM or `-ncmoe` to define how many layers stay on the CPU versus the GPU.
+
+**Advanced RoPE & Scaling**
+*   **Frequency Scaling:** Use `--rope-scaling` (none, linear, yarn) and `--rope-scale` to expand context capabilities.
+*   **YaRN Tuning:** Fine-tune context expansion with `--yarn-orig-ctx`, `--yarn-ext-factor`, and `--yarn-attn-factor`.
+
+**Specialized Cache Systems (SJ-KVaRN)**
+*   **Tiered Caching:** Use `--kv-tier` to enable "SJ-KVaRN," a system that offloads older cache data to RAM while keeping recent data on the GPU.
+*   **Cache Tuning:** specific flags like `--sjkvarn-tail` (recent positions kept unsealed) and `--kv-gpu-tokens` (cells kept in GPU memory) allow granular control over how much data stays in fast VRAM versus slower system RAM.

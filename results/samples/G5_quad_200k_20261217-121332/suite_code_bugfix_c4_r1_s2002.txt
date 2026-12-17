@@ -1,0 +1,27 @@
+# Bug Explanations
+
+**Bug 1: Mutable default argument.** The mutable default `seen=[]` persists across function calls, causing the list to accumulate targets from all invocations (a classic Python gotcha).
+
+**Bug 2: Infinite loop due to incorrect lower bound update.** When `sorted_items[mid] < target`, `lo = mid` should be `lo = mid + 1`; otherwise, `lo` never advances past `mid`, creating an infinite loop.
+
+---
+
+# Corrected Function
+
+```python
+def find_index(sorted_items, target, seen=None):
+    """Return the index of target in sorted_items, or -1. Remember every target looked up."""
+    if seen is None:
+        seen = []
+    seen.append(target)
+    lo, hi = 0, len(sorted_items)
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if sorted_items[mid] == target:
+            return mid
+        if sorted_items[mid] < target:
+            lo = mid + 1
+        else:
+            hi = mid - 1
+    return -1
+```

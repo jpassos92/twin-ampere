@@ -1,0 +1,82 @@
+# Solving the Tank-Filling Problem
+
+## Part 1: The Original Problem
+
+### Setting Up Rates
+
+I'll work with the fraction of the tank filled per hour.
+
+| Pipe | Function | Rate (tank/hour) |
+|------|----------|-----------------|
+| A | Fills | +1/6 |
+| B | Fills | +1/4 |
+| C | Drains | −1/12 |
+
+### Phase 1: All Three Pipes Open (8:00 – 9:30)
+
+**Duration:** 1.5 hours (from 8:00 to 9:30)
+
+**Combined rate:**
+$$\frac{1}{6} + \frac{1}{4} - \frac{1}{12} = \frac{2}{12} + \frac{3}{12} - \frac{1}{12} = \frac{4}{12} = \frac{1}{3} \text{ tank/hour}$$
+
+**Fraction filled in Phase 1:**
+$$\frac{1}{3} \times 1.5 = \frac{1}{2} \text{ tank}$$
+
+### Phase 2: Pipes A and C Only (9:30 onward)
+
+**Combined rate:**
+$$\frac{1}{6} - \frac{1}{12} = \frac{2}{12} - \frac{1}{12} = \frac{1}{12} \text{ tank/hour}$$
+
+**Remaining to fill:**
+$$1 - \frac{1}{2} = \frac{1}{2} \text{ tank}$$
+
+**Time needed:**
+$$\frac{1/2}{1/12} = \frac{1}{2} \times 12 = 6 \text{ hours}$$
+
+### Answer
+
+The tank is full 6 hours after 9:30, i.e., at **3:30 PM**.
+
+---
+
+## Part 2: The Generalized Method
+
+**Algorithm:**
+
+1. **Identify all rates** as tank/hour (positive = filling, negative = draining).
+2. **Identify phases** — time intervals where the set of open pipes changes.
+3. **For each phase**, compute the net rate and multiply by the phase duration to get the fraction filled during that phase.
+4. **Accumulate** the fraction filled across phases.
+5. **Find the phase** where the remaining fraction to fill is completed, then solve for the exact time within that phase.
+
+---
+
+## Variation 1
+
+> A tank is filled by pipe A in 8 hours, pipe B in 5 hours, and drained by pipe C in 10 hours. All three open at 7:00 AM. Pipe C closes at 9:00 AM, and pipe B closes at 10:00 AM. When is the tank full?
+
+### Step 1: Rates
+
+| Pipe | Rate |
+|------|------|
+| A | +1/8 |
+| B | +1/5 |
+| C | −1/10 |
+
+### Step 2: Phase 1 — All Three Open (7:00–9:00, duration = 2 hours)
+
+$$\text{Rate} = \frac{1}{8} + \frac{1}{5} - \frac{1}{10} = \frac{5}{40} + \frac{8}{40} - \frac{4}{40} = \frac{9}{40}$$
+
+$$\text{Filled} = \frac{9}{40} \times 2 = \frac{18}{40} = \frac{9}{20}$$
+
+### Step 3: Phase 2 — Pipes A and B (9:00–10:00, duration = 1 hour)
+
+$$\text{Rate} = \frac{1}{8} + \frac{1}{5} = \frac{5}{40} + \frac{8}{40} = \frac{13}{40}$$
+
+$$\text{Filled} = \frac{13}{40} \times 1 = \frac{13}{40}$$
+
+**Cumulative:** $\frac{9}{20} + \frac{13}{40} = \frac{18}{40} + \frac{13}{40} = \frac{31}{40}$
+
+### Step 4: Phase 3 — Pipe A Only (10:00 onward)
+
+$$\text{

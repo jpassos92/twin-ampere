@@ -1,0 +1,269 @@
+```python
+"""
+Thread-safe LRU Cache with per-entry TTL.
+
+Usage:
+    cache = LRUCache[str, int](max_size=128, default_ttl=60.0)
+    cache.set("key", 42, ttl=30.0)
+    value = cache.get("key")
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from typing import Generic, Hashable, Optional, TypeVar
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+class LRUCache(Generic[K, V]):
+    """Thread-safe Least-Recently-Used cache with per-entry TTL expiration.
+
+    Entries are evicted when the cache exceeds *max_size* or when their
+    individual TTL expires.  All public methods are safe to call from
+    multiple threads concurrently.
+
+    Parameters
+    ----------
+    max_size : int
+        Maximum number of entries the cache may hold.  Must be > 0.
+    default_ttl : float
+        Default time-to-live in **seconds** applied when a caller does not
+        supply an explicit *ttl* to :meth:`set`.  Use ``float("inf")`` for
+        entries that never expire.
+    time_func : callable, optional
+        A function returning the current time in seconds (monotonic).
+        Defaults to :func:`time.monotonic`.  Useful for testing.
+    """
+
+    def __init__(
+        self,
+        max_size: int = 128,
+        default_ttl: float = 300.0,
+        time_func=time.monotonic,
+    ) -> None:
+        if max_size <= 0:
+            raise ValueError("max_size must be a positive integer")
+        if default_ttl <= 0:
+            raise ValueError("default_ttl must be positive")
+
+        self._max_size = max_size
+        self._default_ttl = default_ttl
+        self._time = time_func
+        self._lock = threading.Lock()
+        # OrderedDict maps key -> (value, expires_at)
+        # Most-recently-used items are at the *end*.
+        self._store: OrderedDict[K, tuple[V, float]] = OrderedDict()
+
+    # ------------------------------------------------------------------
+    # Public API
+    # ------------------------------------------------------------------
+
+    def get(self, key: K, default: Optional[V] = None) -> Optional[V]:
+        """Retrieve the value for *key*, returning *default* if missing or expired.
+
+        A successful lookup marks the entry as most-recently-used.
+        """
+        with self._lock:
+            if key not in self._store:
+                return default
+
+            value, expires_at = self._store[key]
+
+            if self._is_expired(expires_at):
+                del self._store[key]
+                return default
+
+            # Mark as recently used.
+            self._store.move_to_end(key)
+            return value
+
+    def set(self, key: K, value: V, ttl: Optional[float] = None) -> None:
+        """Insert or update *key* with *value* and an optional per-entry *ttl* (seconds).
+
+        If the cache is at capacity after insertion the least-recently-used
+        entry is evicted.
+        """
+        effective_ttl = ttl if ttl is not None else self._default_ttl
+        if effective_ttl <= 0:
+            raise ValueError("ttl must be positive")
+
+        expires_at = self._time() + effective_ttl
+
+        with self._lock:
+            if key in self._store:
+                self._store.move_to_end(key)
+                self._store[key] = (value, expires_at)
+                return
+
+            # Evict expired entries before checking capacity (opportunistic).
+            self._evict_expired()
+
+            while len(self._store) >= self._max_size:
+                self._store.popitem(last=False)
+
+            self._store[key] = (value, expires_at)
+
+    def delete(self, key: K) -> bool:
+        """Remove *key* from the cache.  Returns ``True`` if it existed."""
+        with self._lock:
+            if key in self._store:
+                del self._store[key]
+                return True
+            return False
+
+    def clear(self) -> None:
+        """Remove all entries from the cache."""
+        with self._lock:
+            self._store.clear()
+
+    def __contains__(self, key: K) -> bool:
+        """Return ``True`` if *key* is present **and** not expired."""
+        with self._lock:
+            if key not in self._store:
+                return False
+            _, expires_at = self._store[key]
+            if self._is_expired(expires_at):
+                del self._store[key]
+                return False
+            return True
+
+    def __len__(self) -> int:
+        """Return the number of *non-expired* entries currently stored.
+
+        This performs a lazy sweep of expired entries.
+        """
+        with self._lock:
+            self._evict_expired()
+            return len(self._store)
+
+    def __repr__(self) -> str:
+        with self._lock:
+            return (
+                f"LRUCache(max_size={self._max_size}, "
+                f"default_ttl={self._default_ttl}, "
+                f"size={len(self._store)})"
+            )
+
+    # ------------------------------------------------------------------
+    # Internal helpers (must be called while holding the lock)
+    # ------------------------------------------------------------------
+
+    def _is_expired(self, expires_at: float) -> bool:
+        return self._time() >= expires_at
+
+    def _evict_expired(self) -> None:
+        """Remove all expired entries from the internal store."""
+        now = self._time()
+        expired_keys = [
+            k for k, (_, exp) in self._store.items() if now >= exp
+        ]
+        for k in expired_keys:
+            del self._store[k]
+
+
+# ======================================================================
+# Test suite (pytest)
+# ======================================================================
+
+import pytest
+import threading
+import time as _time_module
+
+
+# ------------------------------------------------------------------ #
+# Fixtures / helpers
+# ------------------------------------------------------------------ #
+
+class FakeTime:
+    """Deterministic clock for testing TTL behaviour."""
+
+    def __init__(self, start: float = 0.0) -> None:
+        self.now = start
+
+    def __call__(self) -> float:
+        return self.now
+
+    def advance(self, seconds: float) -> None:
+        self.now += seconds
+
+
+@pytest.fixture()
+def clock():
+    return FakeTime()
+
+
+@pytest.fixture()
+def cache(clock):
+    return LRUCache[str, int](max_size=3, default_ttl=10.0, time_func=clock)
+
+
+# ------------------------------------------------------------------ #
+# Basic set / get
+# ------------------------------------------------------------------ #
+
+class TestBasicOperations:
+    def test_set_and_get(self, cache: LRUCache):
+        cache.set("a", 1)
+        assert cache.get("a") == 1
+
+    def test_get_missing_key_returns_default(self, cache: LRUCache):
+        assert cache.get("nope") is None
+        assert cache.get("nope", 42) == 42
+
+    def test_overwrite_existing_key(self, cache: LRUCache):
+        cache.set("a", 1)
+        cache.set("a", 2)
+        assert cache.get("a") == 2
+        assert len(cache) == 1
+
+    def test_delete_existing(self, cache: LRUCache):
+        cache.set("a", 1)
+        assert cache.delete("a") is True
+        assert cache.get("a") is None
+
+    def test_delete_missing(self, cache: LRUCache):
+        assert cache.delete("ghost") is False
+
+    def test_clear(self, cache: LRUCache):
+        cache.set("a", 1)
+        cache.set("b", 2)
+        cache.clear()
+        assert len(cache) == 0
+        assert cache.get("a") is None
+
+    def test_contains(self, cache: LRUCache):
+        cache.set("x", 10)
+        assert "x" in cache
+        assert "y" not in cache
+
+    def test_len(self, cache: LRUCache):
+        cache.set("a", 1)
+        cache.set("b", 2)
+        cache.set("c", 3)
+        assert len(cache) == 3
+
+    def test_repr(self, cache: LRUCache):
+        cache.set("a", 1)
+        r = repr(cache)
+        assert "LRUCache" in r
+        assert "max_size=3" in r
+
+
+# ------------------------------------------------------------------ #
+# TTL expiration
+# ------------------------------------------------------------------ #
+
+class TestTTL:
+    def test_entry_expires_after_ttl(self, cache: LRUCache, clock: FakeTime):
+        cache.set("a", 1, ttl=5.0)
+        assert cache.get("a") == 1
+        clock.advance(5.0)
+        assert cache.get("a") is None
+
+    def test_entry_still_valid_before_ttl(self, cache: LRUCache, clock: FakeTime):
+        cache.set("a", 1, ttl=10.0)
+        clock.advance(9.9
